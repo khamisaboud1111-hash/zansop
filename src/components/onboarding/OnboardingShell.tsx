@@ -77,12 +77,17 @@ export default function OnboardingShell({ children }: { children: React.ReactNod
 
         {/* ── Header ───────────────────────────────────────────────────── */}
         <header className="relative z-10 flex items-center justify-between px-5 py-4 sm:px-8">
-          <Link href="/" className="flex items-center gap-3 sm:gap-4" aria-label="Zanshop home">
+          <Link
+            href="/"
+            className="flex items-center gap-3 sm:gap-4 group"
+            aria-label="Zanshop home"
+          >
+            {/* Transparent DJ logo mark — no box, just the lettermark with a soft glow */}
             <motion.span
-              initial={{ opacity: 0, scale: 0.7, rotate: -6 }}
-              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              initial={{ opacity: 0, scale: 0.8, y: 4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.7, ease: [0.25, 0.1, 0.25, 1] }}
-              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-cyan-500 font-display text-sm font-black text-white shadow-glow-brand"
+              className="flex h-10 w-10 items-center justify-center font-display text-sm font-bold text-brand-300 group-hover:text-brand-200 transition-colors drop-shadow-[0_0_12px_rgba(20,184,166,0.45)]"
             >
               DJ
             </motion.span>
@@ -90,7 +95,7 @@ export default function OnboardingShell({ children }: { children: React.ReactNod
               Duka <span className="text-brand-300">Janja</span>
             </span>
           </Link>
-          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 p-1 backdrop-blur-glass">
+          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 p-1 backdrop-blur-glass backdrop-blur-md">
             <LanguageSwitcher variant="icon" />
           </div>
         </header>
@@ -110,13 +115,17 @@ export default function OnboardingShell({ children }: { children: React.ReactNod
           </div>
 
           {/* Glass card column */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1], delay: 0.35 }}
-          >
-            <div className="flex justify-center">{children}</div>
-          </motion.div>
+          <div className="flex justify-center">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1], delay: 0.35 }}
+              className="relative z-10 w-full max-w-md"
+            >
+              <div className="absolute inset-0 -z-10 rounded-[3rem] bg-brand-500/10 blur-[60px] pointer-events-none" />
+              {children}
+            </motion.div>
+          </div>
         </main>
 
         {/* ── Footer ───────────────────────────────────────────────────── */}
