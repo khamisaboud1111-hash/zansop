@@ -7,22 +7,24 @@ import { useUser } from '@/hooks/useUser'
 import { PageLoader } from '@/components/ui'
 import { cn } from '@/utils'
 import { useLangStore } from '@/store'
-import { t, type Language, type TranslationKey } from '@/i18n/translations'
+import { t, type Language } from '@/i18n/translations'
 import { useThemeStore } from '@/store'
 import { useState } from 'react'
+import RoleMobileNav, { type RoleNavItem } from '@/components/shared/RoleMobileNav'
 
-const NAV: { href: string; labelKey: TranslationKey; icon: React.ElementType; label: string }[] = [
-  { href: '/rider/dashboard', labelKey: 'riderDashboard', icon: LayoutDashboard, label: 'Dashibodi' },
-  { href: '/rider/available', labelKey: 'availableDeliveries', icon: Package, label: 'Zinapatikana' },
-  { href: '/rider/deliveries', labelKey: 'riderDeliveries', icon: History, label: 'Historia' },
-  { href: '/rider/wallet', labelKey: 'riderWallet', icon: Wallet, label: 'Pochi' },
-  { href: '/rider/profile', labelKey: 'profile', icon: User, label: 'Wasifu' },
+const NAV: RoleNavItem[] = [
+  { href: '/rider/dashboard', labelKey: 'navDashboard', icon: LayoutDashboard },
+  { href: '/rider/available', labelKey: 'navAvailable', icon: Package },
+  { href: '/rider/deliveries', labelKey: 'navHistory', icon: History },
+  { href: '/rider/wallet', labelKey: 'navWallet', icon: Wallet },
+  { href: '/rider/profile', labelKey: 'navProfile', icon: User },
 ]
 
 const LANGUAGES: { code: Language; label: string }[] = [
   { code: 'en', label: 'English' },
   { code: 'sw', label: 'Kiswahili' },
   { code: 'ar', label: 'العربية' },
+  { code: 'fr', label: 'Français' },
 ]
 
 function Flag({ code }: { code: Language }) {
@@ -105,17 +107,17 @@ export default function RiderLayout({ children }: { children: React.ReactNode })
               {profile.full_name?.charAt(0)?.toUpperCase() ?? 'D'}
             </div>
             <div className="min-w-0">
-              <p className="font-semibold text-sm text-white truncate">{profile.full_name ?? 'Dereva'}</p>
+              <p className="font-semibold text-sm text-white truncate">{profile.full_name ?? t('riderName', lang)}</p>
               <p className="text-xs text-emerald-400 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Online
+                {t('onlineStatus', lang)}
               </p>
             </div>
           </div>
         </div>
         <nav className="flex-1 p-3 space-y-1">
-          {NAV.map(({ href, labelKey, icon: Icon, label }) => (
-            <Link key={href} href={href}
+          {NAV.map(({ href, labelKey, icon: Icon }) => (
+            <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all',
                 pathname.startsWith(href)
@@ -124,22 +126,22 @@ export default function RiderLayout({ children }: { children: React.ReactNode })
               )}>
               <Icon className="w-5 h-5" />
               <span>{t(labelKey, lang)}</span>
-              {pathname.startsWith(href) && <ChevronRight className="w-4 h-4 ml-auto" />}
+              {(pathname === href || pathname.startsWith(`${href}/`)) && <ChevronRight className="w-4 h-4 ml-auto" />}
             </Link>
           ))}
         </nav>
         <div className="p-4 border-t border-neutral-800 space-y-3">
           <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-neutral-400 hover:bg-neutral-900 hover:text-white transition-all"
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+            aria-label={t(theme === 'dark' ? 'switchToLightMode' : 'switchToDarkMode', lang)}>
             {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            {t(theme === 'dark' ? 'switchToLightMode' : 'switchToDarkMode', lang)}
           </button>
           <div className="relative">
             <button
               onClick={() => setLangOpen((v) => !v)}
               className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm text-neutral-400 hover:bg-neutral-900 hover:text-white transition-all"
-              aria-label="Change language"
+              aria-label={t('changeLanguage', lang)}
               aria-haspopup="menu"
               aria-expanded={langOpen}>
               <Languages className="w-5 h-5" />
@@ -173,25 +175,12 @@ export default function RiderLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main */}
-      <main className="flex-1 min-h-screen pb-20 sm:pb-0">
+      <main className="flex-1 min-h-screen pb-24 sm:pb-0">
         {children}
       </main>
 
       {/* Bottom nav — mobile */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-50 bg-neutral-950 border-t border-neutral-800 safe-bottom">
-        <div className="flex items-center justify-around h-16 px-2">
-          {NAV.map(({ href, labelKey, icon: Icon }) => (
-            <Link key={href} href={href}
-              className={cn(
-                'flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium transition-all min-w-[56px]',
-                pathname.startsWith(href) ? 'text-white' : 'text-neutral-500 hover:text-neutral-300'
-              )}>
-              <Icon className="w-5 h-5" />
-              <span className="truncate">{t(labelKey, lang)}</span>
-            </Link>
-          ))}
-        </div>
-      </nav>
+      <RoleMobileNav items={NAV} lang={lang} label={t('riderDashboard', lang)} tone="dark" />
     </div>
   )
 }
