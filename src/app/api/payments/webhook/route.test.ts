@@ -5,7 +5,10 @@ vi.mock('@/lib/supabase/admin', () => ({
 }))
 
 vi.mock('@/lib/payments/aggregator', () => ({
-  isValidWebhookSignature: vi.fn(),
+  isValidWebhookSignature: vi.fn((headerValue: string | null) => {
+    const expected = process.env.FLUTTERWAVE_SECRET_HASH;
+    return Boolean(expected && headerValue === expected);
+  }),
   verifyTransaction: vi.fn(),
 }))
 

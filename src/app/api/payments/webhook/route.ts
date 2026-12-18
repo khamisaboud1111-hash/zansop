@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyTransaction } from '@/lib/payments/aggregator';
+import { verifyTransaction, isValidWebhookSignature } from '@/lib/payments/aggregator';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 const SUCCESSFUL_STATUSES = ['successful', 'completed'];
@@ -18,9 +18,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing signature' }, { status: 401 });
     }
 
-    const secretHash = process.env.FLUTTERWAVE_SECRET_HASH;
-
-    if (!secretHash || signature !== secretHash) {
+    if (!isValidWebhookSignature(signature)) {
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
 
@@ -115,7 +113,8 @@ export async function POST(req: NextRequest) {
     await supabase
       .from('orders')
       .update({ payment_confirmed: true, status: 'confirmed' })
-      .eq('id', orderId);
+      .eq('id', orderId)
+      .eq('payment_confirmed', false);
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {

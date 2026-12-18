@@ -26,7 +26,7 @@ function Headline({ size = 'lg' }: { size?: 'sm' | 'lg' }) {
 
       <h1
         className={cn(
-          'font-display font-black text-white',
+          'font-display font-black text-white tracking-tight',
           size === 'lg'
             ? 'mt-5 text-4xl leading-[1.08] xl:text-5xl'
             : 'mt-4 text-[1.7rem] leading-[1.12] sm:text-3xl',
@@ -38,7 +38,7 @@ function Headline({ size = 'lg' }: { size?: 'sm' | 'lg' }) {
         </span>
       </h1>
 
-      <p className={cn('mt-4 text-white/75', size === 'lg' ? 'text-xl' : 'text-base sm:text-lg')}>
+      <p className={cn('mt-5 text-white/75 tracking-wide', size === 'lg' ? 'text-xl' : 'text-base sm:text-lg')}>
         Shopping Made Easy.
       </p>
     </motion.div>
@@ -77,11 +77,16 @@ export default function OnboardingShell({ children }: { children: React.ReactNod
 
         {/* ── Header ───────────────────────────────────────────────────── */}
         <header className="relative z-10 flex items-center justify-between px-5 py-4 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5" aria-label="Zanshop home">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-cyan-500 font-display text-sm font-black text-white shadow-glow-brand">
+          <Link href="/" className="flex items-center gap-3 sm:gap-4" aria-label="Zanshop home">
+            <motion.span
+              initial={{ opacity: 0, scale: 0.7, rotate: -6 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              transition={{ duration: 0.7, ease: [0.25, 0.1, 0.25, 1] }}
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-cyan-500 font-display text-sm font-black text-white shadow-glow-brand"
+            >
               DJ
-            </span>
-            <span className="font-display text-lg font-black text-white">
+            </motion.span>
+            <span className="hidden sm:inline font-display text-lg font-black tracking-tight text-white">
               Duka <span className="text-brand-300">Janja</span>
             </span>
           </Link>
@@ -105,7 +110,13 @@ export default function OnboardingShell({ children }: { children: React.ReactNod
           </div>
 
           {/* Glass card column */}
-          <div className="flex justify-center">{children}</div>
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1], delay: 0.35 }}
+          >
+            <div className="flex justify-center">{children}</div>
+          </motion.div>
         </main>
 
         {/* ── Footer ───────────────────────────────────────────────────── */}

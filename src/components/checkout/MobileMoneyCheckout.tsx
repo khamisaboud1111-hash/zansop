@@ -46,7 +46,7 @@ function formatPhone(phone: string) {
 export default function MobileMoneyCheckout({
   amount,
   currency = "TZS",
-  orderId = "DJ-ORD-100293",
+  orderId,
   onPaymentSuccess,
 }: MobileMoneyCheckoutProps) {
   const [provider, setProvider] = useState<MobileProvider>("mpesa");
@@ -81,7 +81,7 @@ export default function MobileMoneyCheckout({
           filter: `id=eq.${orderId}`,
         },
         (payload: any) => {
-          if (payload.new.payment_status === 'paid') {
+           if (payload.new.payment_confirmed === true) {
             setStep("success");
             if (onPaymentSuccess) onPaymentSuccess(payload.new.payment_reference);
           }
@@ -98,6 +98,11 @@ export default function MobileMoneyCheckout({
     e.preventDefault();
     setError(null);
     setFailureReason(null);
+
+    if (!orderId) {
+      setError("Order reference is missing.");
+      return;
+    }
 
     const phoneRegex = /^(0|\+255|255)(6|7)[0-9]{8}$/;
     if (!phoneRegex.test(phoneNumber)) {
@@ -125,26 +130,8 @@ export default function MobileMoneyCheckout({
       });
 
       if (!response.ok) {
-        // Fallback simulation behavior if backend endpoint is still pending configuration
-        setTimeout(() => {
-          const mockTxId = `TX-${Math.floor(100000 + Math.random() * 900000)}`;
-          const mockRef = `DJ-20260725-${Math.floor(100000 + Math.random() * 900000)}`;
-          setTransactionId(mockTxId);
-          setPaymentRef(mockRef);
-          setStep("waiting");
-
-          // Simulate polling status upgrade to success after 4 seconds
-          setTimeout(async () => {
-            setStep("success");
-            if (onPaymentSuccess) onPaymentSuccess(mockRef);
-
-            // Step 13: Order table status update
-            await supabase
-              .from("orders")
-              .update({ payment_status: "paid", payment_reference: mockRef })
-              .eq("id", orderId);
-          }, 4000);
-        }, 2000);
+        setStep("failed");
+        setFailureReason("Payment service unavailable. Please try again later.");
         return;
       }
 
