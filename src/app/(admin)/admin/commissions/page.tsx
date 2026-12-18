@@ -44,6 +44,18 @@ export default function AdminCommissionsPage() {
 
   const totalUnpaid = commissions.filter((c) => !c.is_paid).reduce((s, c) => s + c.commission_amount, 0)
   const totalPaid = commissions.filter((c) => c.is_paid).reduce((s, c) => s + c.commission_amount, 0)
+  const unpaidCount = commissions.filter((c) => !c.is_paid).length
+
+  async function markAllPaid() {
+    const unpaid = commissions.filter((c) => !c.is_paid)
+    if (unpaid.length === 0) return
+    if (!window.confirm(`Mark ${unpaid.length} commission(s) as paid?`)) return
+    await Promise.all(unpaid.map((c) =>
+      supabase.from('commissions').update({ is_paid: true, paid_at: new Date().toISOString() }).eq('id', c.id)
+    ))
+    toast.success(`Imepokea ${unpaid.length} kamisheni kama zimeshifadhiwa`)
+    load()
+  }
 
   const bySeller: Record<string, { name: string; total: number; count: number; records: CommissionRecord[] }> = {}
   commissions.forEach((c) => {
@@ -64,6 +76,14 @@ export default function AdminCommissionsPage() {
         <StatCard label="Kamisheni Isiyolipwa" value={formatTZS(totalUnpaid)} icon={<DollarSign className="w-5 h-5" />} accent="spice" />
         <StatCard label="Kamisheni Iliyolipwa" value={formatTZS(totalPaid)} icon={<Percent className="w-5 h-5" />} accent="green" />
       </div>
+
+      {totalUnpaid > 0 && (
+        <div className="flex justify-end mb-4">
+          <button onClick={markAllPaid} className="px-4 py-2.5 rounded-xl bg-brand-500 text-white font-semibold hover:bg-brand-600 transition-colors flex items-center gap-2">
+            <DollarSign className="w-4 h-4" /> Lipa Yote ({unpaidCount} kamisheni)
+          </button>
+        </div>
+      )}
 
       <div className="flex gap-2 mb-5">
         {(['unpaid', 'paid', 'all'] as const).map(f => (

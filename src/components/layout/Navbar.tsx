@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState, Component } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -31,6 +31,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { useUser } from "@/hooks/useUser";
 import { createClient } from "@/lib/supabase/client";
 import { formatTZS, cn } from "@/utils";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -205,15 +206,7 @@ export default function Navbar({ categories = [] }: NavbarProps) {
             >
               {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
-            <Link href="/" className="flex flex-col items-center gap-0.5 group">
-              <Image src="/zanshop-logo.svg" alt="Zanshop" width={32} height={32} className="mx-auto" priority />
-              <span className="text-lg font-black tracking-tight bg-gradient-to-r from-brand-600 via-brand-500 to-amber-500 bg-clip-text text-transparent">
-                Zanshop
-              </span>
-              <span className="text-brand-600 dark:text-brand-400 font-semibold text-[10px] tracking-wide mx-auto">
-                Buy and seller made easy
-              </span>
-            </Link>
+            <BrandLogo href="/" variant="wordmark" size="md" />
           </div>
 
           {/* Search Bar with live suggestions */}

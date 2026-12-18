@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MapPin, Mail, Send } from "lucide-react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export default function Footer() {
   const socialLinks = [
@@ -45,10 +46,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand-500 via-brand-400 to-amber-400 flex items-center justify-center shadow-lg">
-                <span className="text-white font-black text-sm">DJ</span>
-              </div>
-              <span className="font-display font-black text-xl text-ink-900 dark:text-white">Zanshop</span>
+              <BrandLogo variant="wordmark" size="lg" />
             </div>
             <p className="text-sm text-ink-500 dark:text-ink-400 max-w-xs">
               Your trusted marketplace in Zanzibar
@@ -131,7 +129,7 @@ export default function Footer() {
 
         <div className="border-t border-ink-200 dark:border-ink-800 mt-10 pt-6 flex flex-col sm:flex-row justify-between gap-4 text-xs text-ink-500 dark:text-ink-400">
           <span>
-            &copy; {new Date().getFullYear()} Zanshop. All rights reserved.
+            &copy; {new Date().getFullYear()} Duka Janja. All rights reserved.
           </span>
           <span className="sm:text-right">Zanzibar, Tanzania</span>
         </div>

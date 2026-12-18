@@ -33,10 +33,10 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteOrigin()),
-  applicationName: 'Zanshop',
-  authors: [{ name: 'Zanshop Team' }],
-  creator: 'Zanshop',
-  publisher: 'Zanshop',
+  applicationName: 'Duka Janja',
+  authors: [{ name: 'Duka Janja Team' }],
+  creator: 'Duka Janja',
+  publisher: 'Duka Janja',
   robots: {
     index: true,
     follow: true,
@@ -46,15 +46,15 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   title: {
-    default: 'Zanshop - Soko Kuu la Mtandaoni Zanzibar na Tanzania',
-    template: '%s | Zanshop',
+    default: 'Duka Janja - Soko Kuu la Mtandaoni Zanzibar na Tanzania',
+    template: '%s | Duka Janja',
   },
   description: 'Nunua na uuze bidhaa za mtandaoni kama vifaa vya umeme, mitindo, vyakula, samani na bidhaa za urembo kote Zanzibar na Tanzania kwa malipo salama na usafirishaji wa haraka.',
   openGraph: {
-    title: 'Zanshop - Soko Kuu la Mtandaoni Zanzibar na Tanzania',
+    title: 'Duka Janja - Soko Kuu la Mtandaoni Zanzibar na Tanzania',
     description: 'Buy electronics, fashion, groceries, furniture, beauty products and more across Zanzibar and Tanzania with secure payments and fast delivery.',
     url: getSiteOrigin(),
-    siteName: 'Zanshop',
+    siteName: 'Duka Janja',
     locale: 'sw_TZ',
     type: 'website',
     images: [
@@ -68,14 +68,14 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Zanshop - Zanzibar Marketplace',
+    title: 'Duka Janja - Zanzibar Marketplace',
     description: 'Soko la kuaminika Zanzibar na Tanzania.',
     images: ['/og-image.png'],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Zanshop',
+    title: 'Duka Janja',
   },
 }
 
@@ -96,7 +96,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "name": "Zanshop",
+    "name": "Duka Janja",
     "url": getSiteOrigin(),
     "potentialAction": {
       "@type": "SearchAction",

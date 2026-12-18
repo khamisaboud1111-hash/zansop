@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { ShoppingBag, ArrowRight, Waves } from 'lucide-react'
 import { useLangStore } from '@/store'
@@ -46,9 +47,11 @@ export default function WelcomePage() {
           className="flex flex-col items-center"
         >
           <div className="relative w-32 h-32 sm:w-36 sm:h-36">
-            <img
+            <Image
               src="/zanshop-logo.jpeg"
               alt="Zanshop - Zanzibar Multivendor Marketplace"
+              fill
+              sizes="128px"
               className="w-full h-full object-contain mix-blend-multiply"
               style={{ filter: 'contrast(1.1) brightness(0.95)' }}
             />
