@@ -84,7 +84,7 @@ export default function SellerDashboardPage() {
       newAlerts.push({
         id: 'commissions',
         type: 'warning',
-        message: `$${stats.unpaidCommissions.toFixed(2)} in commissions are pending payout`,
+        message: `${formatTZS(stats.unpaidCommissions)} in commissions are pending payout`,
         actionLabel: 'Pay Now',
         action: () => window.location.href = '/seller/wallet'
       })
@@ -100,11 +100,11 @@ export default function SellerDashboardPage() {
       })
     }
     
-    if (stats.totalRevenue < stats.recentRevenue * 0.8 && !dismissedAlerts.has('revenue')) {
+    if (stats.totalRevenue > 0 && stats.recentRevenue === 0 && !dismissedAlerts.has('revenue')) {
       newAlerts.push({
         id: 'revenue',
         type: 'warning',
-        message: 'Revenue has decreased by 20% this week. Consider promotional campaigns.',
+        message: 'No recent sales this week. Consider running a promotion to re-engage customers.',
         actionLabel: 'View Insights',
         action: () => window.location.href = '/seller/analytics'
       })

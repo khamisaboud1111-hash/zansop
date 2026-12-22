@@ -26,7 +26,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <div className="w-8 h-8 bg-brand-500 rounded-lg flex items-center justify-center">
               <span className="text-white font-black text-sm">DJ</span>
             </div>
-            <span className="font-display font-black text-brand-300 text-xl">Zanshop</span>
+            <span className="font-display font-black text-brand-300 text-xl">Duka Janja</span>
           </Link>
           <div className="flex items-center gap-2">
             <button

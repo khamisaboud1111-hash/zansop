@@ -36,7 +36,12 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const body: CreateOrderBody = await req.json()
+  let body: CreateOrderBody
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  }
 
   if (!body.items?.length) return NextResponse.json({ error: 'Cart is empty' }, { status: 400 })
 

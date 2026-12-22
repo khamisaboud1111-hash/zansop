@@ -181,7 +181,7 @@ export default function CheckoutPage() {
         setSubmitting(false)
       }
     },
-    [items, lang, clearCart, pollPaymentStatus, t]
+    [items, lang, clearCart, pollPaymentStatus]
   )
 
   if (success && step === 'confirm') {
