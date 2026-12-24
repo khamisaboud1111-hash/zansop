@@ -88,15 +88,15 @@ export function SimplifiedOnboarding() {
               className={cn(
                 'w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-all',
                 step === s
-                  ? 'bg-white text-teal-900 border-white shadow-lg scale-110'
+                  ? 'bg-white text-orange-900 border-white shadow-lg scale-110'
                   : step > s
-                    ? 'bg-emerald-500 text-white border-emerald-500'
+                    ? 'bg-orange-500 text-white border-orange-500'
                     : 'bg-white/10 text-white/60 border-white/20'
               )}
             >
               {step > s ? <Check className="w-5 h-5" /> : s}
             </div>
-            {s < 3 && <div className={cn('w-8 h-0.5', step > s ? 'bg-emerald-400' : 'bg-white/20')} />}
+            {s < 3 && <div className={cn('w-8 h-0.5', step > s ? 'bg-orange-400' : 'bg-white/20')} />}
           </div>
         ))}
       </div>
@@ -122,17 +122,17 @@ export function SimplifiedOnboarding() {
                       onClick={() => setRole(r.id)}
                       className={cn(
                         'flex items-center gap-4 p-4 rounded-2xl border-2 text-left transition-all min-h-[64px]',
-                        selected ? 'bg-white text-teal-900 border-white shadow-lg' : 'bg-white/5 text-white border-white/10 hover:bg-white/10'
+                        selected ? 'bg-white text-orange-900 border-white shadow-lg' : 'bg-white/5 text-white border-white/10 hover:bg-white/10'
                       )}
                     >
-                      <span className={cn('w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0', selected ? 'bg-teal-100 text-teal-700' : 'bg-white/10')}>
+                      <span className={cn('w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0', selected ? 'bg-orange-100 text-orange-700' : 'bg-white/10')}>
                         <Icon className="w-6 h-6" />
                       </span>
                       <span className="flex-1">
                         <span className="block font-bold text-base">{isSw ? r.swLabel : r.enLabel}</span>
-                        <span className={cn('text-xs', selected ? 'text-teal-700/70' : 'text-white/60')}>{isSw ? r.swDesc : r.enDesc}</span>
+                        <span className={cn('text-xs', selected ? 'text-orange-700/70' : 'text-white/60')}>{isSw ? r.swDesc : r.enDesc}</span>
                       </span>
-                      {selected && <Check className="w-5 h-5 text-teal-600" />}
+                      {selected && <Check className="w-5 h-5 text-orange-600" />}
                     </button>
                   )
                 })}
@@ -140,7 +140,7 @@ export function SimplifiedOnboarding() {
               <button
                 onClick={() => setStep(2)}
                 disabled={!canNext1}
-                className="mt-2 w-full flex items-center justify-center gap-2 py-4 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 text-white font-bold shadow-glow-brand disabled:opacity-50 min-h-[48px]"
+                className="mt-2 w-full flex items-center justify-center gap-2 py-4 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-bold shadow-glow-brand disabled:opacity-50 min-h-[48px]"
               >
                 {isSw ? 'Endelea' : 'Continue'} <ArrowRight className="w-4 h-4" />
               </button>
@@ -155,26 +155,26 @@ export function SimplifiedOnboarding() {
                   <span className="text-xs font-semibold text-white/80 mb-1.5 block">{isSw ? 'Jina kamili' : 'Full name'}</span>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
-                    <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={isSw ? 'Juma Hassan' : 'John Doe'} className="w-full pl-10 pr-4 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-teal-300 min-h-[48px]" />
+                    <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={isSw ? 'Juma Hassan' : 'John Doe'} className="w-full pl-10 pr-4 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-orange-300 min-h-[48px]" />
                   </div>
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-white/80 mb-1.5 block">{isSw ? 'Namba ya simu' : 'Phone'}</span>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
-                    <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="255777000000" className="w-full pl-10 pr-4 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-teal-300 min-h-[48px]" />
+                    <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="255777000000" className="w-full pl-10 pr-4 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-orange-300 min-h-[48px]" />
                   </div>
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-white/80 mb-1.5 block">Email</span>
-                  <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" placeholder="you@example.com" className="w-full px-4 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-teal-300 min-h-[48px]" />
+                  <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" placeholder="you@example.com" className="w-full px-4 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-orange-300 min-h-[48px]" />
                 </label>
               </div>
               <div className="flex gap-3 pt-2">
                 <button onClick={() => setStep(1)} className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white font-semibold min-h-[48px]">
                   <ArrowLeft className="w-4 h-4" /> {isSw ? 'Rudi' : 'Back'}
                 </button>
-                <button onClick={() => setStep(3)} disabled={!canNext2} className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 text-white font-bold disabled:opacity-50 min-h-[48px]">
+                <button onClick={() => setStep(3)} disabled={!canNext2} className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-bold disabled:opacity-50 min-h-[48px]">
                   {isSw ? 'Endelea' : 'Continue'} <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -189,7 +189,7 @@ export function SimplifiedOnboarding() {
                 <span className="text-xs font-semibold text-white/80 mb-1.5 block">{isSw ? 'Nywila' : 'Password'}</span>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
-                  <input value={password} onChange={(e) => setPassword(e.target.value)} type={showPw ? 'text' : 'password'} placeholder="••••••••" className="w-full pl-10 pr-10 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-teal-300 min-h-[48px]" />
+                  <input value={password} onChange={(e) => setPassword(e.target.value)} type={showPw ? 'text' : 'password'} placeholder="••••••••" className="w-full pl-10 pr-10 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:border-orange-300 min-h-[48px]" />
                   <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-white/60">
                     {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -202,7 +202,7 @@ export function SimplifiedOnboarding() {
                 <button onClick={() => setStep(2)} className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white font-semibold min-h-[48px]">
                   <ArrowLeft className="w-4 h-4" /> {isSw ? 'Rudi' : 'Back'}
                 </button>
-                <button onClick={handleSubmit} disabled={!canSubmit || loading} className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 text-white font-bold disabled:opacity-50 min-h-[48px]">
+                <button onClick={handleSubmit} disabled={!canSubmit || loading} className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-bold disabled:opacity-50 min-h-[48px]">
                   {loading ? (isSw ? 'Inafungua...' : 'Creating...') : (isSw ? 'Fungua akaunti' : 'Create account')}
                   {!loading && <Check className="w-4 h-4" />}
                 </button>
@@ -213,7 +213,7 @@ export function SimplifiedOnboarding() {
       </div>
       <p className="text-center text-xs text-white/50 mt-4">
         {isSw ? 'Tayari una akaunti?' : 'Already have an account?'}{' '}
-        <a href="/onboarding?mode=signin" className="text-teal-200 underline">
+        <a href="/onboarding?mode=signin" className="text-orange-300 underline">
           {isSw ? 'Ingia hapa' : 'Sign in'}
         </a>
       </p>

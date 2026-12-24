@@ -65,7 +65,7 @@ const ROLES: {
 const glassInput =
   'w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 pl-9 pr-10 text-sm text-white ' +
   'placeholder:text-white/40 transition-colors duration-150 ' +
-  'focus:border-teal-300/70 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-teal-300/30 ' +
+  'focus:border-orange-300/70 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-orange-300/30 ' +
   'disabled:cursor-not-allowed disabled:opacity-60'
 
 function GlassField({ label, labelTrailing, icon, error, trailing, children }: {
@@ -83,7 +83,7 @@ function GlassField({ label, labelTrailing, icon, error, trailing, children }: {
         {labelTrailing}
       </div>
       <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-teal-200/70">{icon}</span>
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-orange-300/70">{icon}</span>
         {children}
         {trailing && <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</span>}
       </div>
@@ -114,7 +114,7 @@ function GlassSubmit({ loading, disabled, children }: {
     <button
       type="submit"
       disabled={loading || disabled}
-      className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 py-3 text-sm font-bold text-white shadow-glow-brand transition-all hover:brightness-110 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60"
+      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-500/30 hover:brightness-110 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60 transition-all font-display"
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
@@ -244,7 +244,7 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
         icon={<Lock className="h-4 w-4" />}
         error={errors.password?.message}
         labelTrailing={
-          <Link href="/forgot-password" className="text-xs font-medium text-teal-200/90 hover:text-white">
+          <Link href="/forgot-password" className="text-xs font-medium text-orange-300/90 hover:text-white">
             {t('forgotPassword', lang)}
           </Link>
         }
@@ -273,7 +273,7 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
 
       <p className="text-center text-sm text-white/70">
         {t('noAccount', lang)}{' '}
-        <button type="button" onClick={onSwitch} className="font-semibold text-teal-200 hover:text-white">
+        <button type="button" onClick={onSwitch} className="font-semibold text-orange-300 hover:text-white">
           {t('createAccount', lang)}
         </button>
       </p>
@@ -376,11 +376,11 @@ function SignUpForm({ onSwitch, initialType }: { onSwitch: () => void; initialTy
                   : 'border-white/10 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white',
               )}
             >
-              <span className={cn('flex h-9 w-9 items-center justify-center rounded-xl', selected ? 'bg-white/90 text-teal-700' : 'bg-white/10')}>
+              <span className={cn('flex h-9 w-9 items-center justify-center rounded-xl', selected ? 'bg-white/90 text-orange-700' : 'bg-white/10')}>
                 <Icon className="h-5 w-5" />
               </span>
               <span className="text-xs font-bold">{t(role.labelKey, lang)}</span>
-              {selected && <Check className="h-3.5 w-3.5 text-teal-200" strokeWidth={3} />}
+              {selected && <Check className="h-3.5 w-3.5 text-orange-300" strokeWidth={3} />}
             </button>
           )
         })}
@@ -444,7 +444,7 @@ function SignUpForm({ onSwitch, initialType }: { onSwitch: () => void; initialTy
 
       <p className="text-center text-sm text-white/70">
         {t('haveAccount', lang)}{' '}
-        <button type="button" onClick={onSwitch} className="font-semibold text-teal-200 hover:text-white">
+        <button type="button" onClick={onSwitch} className="font-semibold text-orange-300 hover:text-white">
           {t('loginHere', lang)}
         </button>
       </p>
@@ -482,7 +482,7 @@ export default function OnboardingCard({ initialMode = 'signup', initialType }: 
     >
       <div className="rounded-3xl border border-white/15 bg-white/10 p-6 shadow-glass backdrop-blur-glass sm:p-8">
         {/* Tab toggle */}
-        <div className="mb-7 grid grid-cols-2 rounded-2xl border border-white/15 bg-white/10 p-1">
+        <div className="mb-8 grid grid-cols-2 rounded-2xl border border-white/20 bg-white/5 p-1">
           {(['signup', 'signin'] as const).map((m) => {
             const active = mode === m
             return (
@@ -492,28 +492,25 @@ export default function OnboardingCard({ initialMode = 'signup', initialType }: 
                 onClick={() => setMode(m)}
                 aria-pressed={active}
                 className={cn(
-                  'relative rounded-xl py-2.5 text-sm font-bold transition-colors',
-                  active ? 'text-teal-950' : 'text-white/70 hover:text-white',
+                  'relative rounded-xl py-3 text-center transition-colors font-display',
+                  active
+                    ? 'text-ink-950 bg-white/90 shadow-lg'
+                    : 'text-white/60 hover:text-white hover:bg-white/10',
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="onboarding-pill"
-                    className="absolute inset-0 rounded-xl bg-white/95 shadow-lg"
-                    transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                  />
-                )}
-                <span className="relative z-10">{m === 'signup' ? t('createAccount', lang) : t('signInWith', lang)}</span>
+                <span className="relative z-10 block text-sm font-semibold leading-tight">
+                  {m === 'signup' ? t('createAccount', lang) : t('signInWith', lang)}
+                </span>
               </button>
             )
           })}
         </div>
 
         <div className="text-center">
-          <h1 className="font-display text-xl font-bold text-white sm:text-2xl">
+          <h1 className="font-display font-black text-2xl text-ink-900 dark:text-white tracking-tight sm:text-3xl">
             {mode === 'signup' ? t('startBuyingSellingToday', lang) : t('welcomeBack', lang)}
           </h1>
-          <p className="mt-1 text-sm text-white/65">
+          <p className="mt-2 text-base text-ink-500 dark:text-white/70 tracking-wide max-w-md mx-auto">
             {mode === 'signup' ? t('joinThousands', lang) : t('loginSubtitle', lang)}
           </p>
         </div>
