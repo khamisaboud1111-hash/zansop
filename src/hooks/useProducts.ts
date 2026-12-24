@@ -81,6 +81,6 @@ export function useProducts(filters: ProductFilters = {}) {
 
   useEffect(() => { fetch() }, [fetch])
 
-  return { products, count, loading, error, refetch: fetch, totalPages: Math.ceil(count / pageSize) }
+  return { products, count, loading, error, refetch: fetch, totalPages: Math.max(1, Math.ceil(count / pageSize)) }
 }
 

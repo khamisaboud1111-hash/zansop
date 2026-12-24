@@ -9,7 +9,14 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { confirm } = await req.json()
+  let body: { confirm: unknown }
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+  }
+
+  const { confirm } = body
   if (confirm !== 'DELETE') {
     return NextResponse.json({ error: 'Confirmation text did not match.' }, { status: 400 })
   }

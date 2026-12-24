@@ -49,7 +49,8 @@ export async function getDeliveryDays(zone: string): Promise<number> {
 }
 
 export function getDeliveryZoneInfo(zone: string): { nameEn: string; nameSw: string; fee: number; days: number } | null {
-  const zones = getDefaultDeliveryZones()
+  // Prefer DB-backed cache if already populated; fall back to hardcoded defaults
+  const zones = cachedZones ?? getDefaultDeliveryZones()
   const zoneConfig = zones.find(z => z.zone === zone)
   if (!zoneConfig) return null
   return {

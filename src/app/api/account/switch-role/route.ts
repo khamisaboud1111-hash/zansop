@@ -11,12 +11,19 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { role } = await req.json()
+  let body: { role: unknown }
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+  }
 
-  if (!ALLOWED_ROLES.includes(role)) {
+  const { role } = body
+
+  if (typeof role !== 'string' || !ALLOWED_ROLES.includes(role as AllowedRole)) {
     return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
   }
-  const targetRole = role as AllowedRole
+  const targetRole = role
 
   // Buyer is always available ΓÇö everyone can browse and buy.
   if (targetRole === 'seller') {

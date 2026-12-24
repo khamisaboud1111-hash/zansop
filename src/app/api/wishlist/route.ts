@@ -23,7 +23,14 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { product_id } = await req.json()
+  let body: { product_id: unknown }
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+  }
+
+  const { product_id } = body
   if (!product_id) return NextResponse.json({ error: 'product_id required' }, { status: 400 })
 
   const { data, error } = await supabase

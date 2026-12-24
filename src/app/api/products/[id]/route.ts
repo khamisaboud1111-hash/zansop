@@ -32,6 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const { data: product } = await supabase.from('products').select('seller_id, sellers(user_id)').eq('id', params.id).single()
+  if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 })
   const sellerUserId = (product as any)?.sellers?.user_id
   if (sellerUserId !== user.id) {
     const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
