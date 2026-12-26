@@ -146,6 +146,8 @@ export function RiderNavigationMap({ riderLocation, routeOrigin, destination, on
       onRouteState({status: !online?'offline':!end?'missing_destination':'waiting'})
       return
     }
+    const requestUrl=routeRequestUrl(start,end)
+    if (!requestUrl) { pending.current?.abort();pending.current=null;lastRequest.current=null;clearLine();onRouteState({status:'not_configured'});return }
     if (!mapReady) {
       onRouteState({status: mapUnavailable?'error':'routing'})
       return
@@ -164,7 +166,7 @@ export function RiderNavigationMap({ riderLocation, routeOrigin, destination, on
     const timeout = setTimeout(() => { timedOut=true; controller.abort() }, 12000)
     async function loadRoute() {
       try {
-        const res = await fetch(routeRequestUrl(start!,end!), {signal:controller.signal})
+        const res = await fetch(requestUrl!, {signal:controller.signal})
         if (!res.ok) throw new Error('route unavailable')
         const body = await res.json() as OsrmResult
         const route = body.routes?.[0]

@@ -2,6 +2,12 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 })
 const isProd = process.env.NODE_ENV === 'production';
+let routingOrigin = '';
+try {
+  const configured = new URL(process.env.NEXT_PUBLIC_ROUTING_ORIGIN || '');
+  if (configured.protocol === 'https:' && !configured.username && !configured.password && configured.pathname === '/' && !configured.search && !configured.hash && !['router.project-osrm.org','routing.openstreetmap.de'].includes(configured.hostname)) routingOrigin = ' ' + configured.origin;
+} catch {}
+
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -50,11 +56,8 @@ const nextConfig = {
               // https://*.supabase.co. Without it every realtime subscription
               // (chat messages, notifications) is blocked by the browser.
               //
-              // router.project-osrm.org is the routing service the rider
-              // navigation map calls for turn-by-turn directions. It was not
-              // listed, so the browser blocked every route request and the
-              // rider only ever saw "failed to calculate route".
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://server.arcgisonline.com https://router.project-osrm.org",
+              // Allow a contracted or self-hosted routing origin only when configured.
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://server.arcgisonline.com" + routingOrigin,
               "frame-ancestors 'none'",
               "object-src 'none'",
               "base-uri 'self'",

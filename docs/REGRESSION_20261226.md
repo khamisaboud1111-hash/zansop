@@ -25,3 +25,5 @@ This follow-up improves the four-stage seller product editor, private buyer/sell
 4. 20261226122702_notifications_owner_delete.sql
 
 The customer's GPS pin is optional and explicitly selected for that order. It is not saved as a default address or obtained silently. Existing orders with no coordinates use the written-address fallback.
+
+Production routing privacy: the public OSRM demo is not used for real customer GPS pins. The full-screen map shows live location, destination, actions and an explicit external-directions link. In-app road routes and ETA can be enabled by setting NEXT_PUBLIC_ROUTING_ORIGIN to an approved HTTPS OSRM-compatible routing service; its origin is added to CSP. No demo endpoint is accepted.

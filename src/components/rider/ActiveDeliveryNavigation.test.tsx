@@ -110,6 +110,8 @@ describe('navigation coordinates and links',()=>{
     expect(coordinate(91,0)).toBeNull()
     expect(getDestination('to_delivery',{lat:1,lng:2},null)).toBeNull()
     expect(mapsLink(null,'')).toBeNull()
-    expect(routeRequestUrl({lat:-6.16,lng:39.19},{lat:-6.17,lng:39.21})).toContain('39.19,-6.16;39.21,-6.17')
+    expect(routeRequestUrl({lat:-6.16,lng:39.19},{lat:-6.17,lng:39.21},'https://routing.example.test')).toContain('39.19,-6.16;39.21,-6.17')
   })
 })
+
+it('does not send coordinates to a public demo or unconfigured provider',()=>{const a={lat:-6.16,lng:39.19},b={lat:-6.17,lng:39.21};expect(routeRequestUrl(a,b,'')).toBeNull();expect(routeRequestUrl(a,b,'https://router.project-osrm.org')).toBeNull()})

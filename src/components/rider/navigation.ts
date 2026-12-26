@@ -2,7 +2,7 @@ export type Coordinate = { lat: number; lng: number }
 export type GpsState =
   | { status: 'locating' | 'denied' | 'unavailable'; point: null; accuracy: null }
   | { status: 'ready'; point: Coordinate; accuracy: number }
-export type RouteStatus = 'waiting' | 'routing' | 'ready' | 'error' | 'offline' | 'missing_destination'
+export type RouteStatus = 'waiting' | 'routing' | 'ready' | 'error' | 'offline' | 'missing_destination' | 'not_configured'
 export type RouteState = { status: RouteStatus; distanceMeters?: number; durationSeconds?: number }
 export type DeliveryLeg = 'to_pickup' | 'to_delivery'
 
@@ -25,6 +25,12 @@ export function mapsLink(destination: Coordinate | null, address: string): strin
   return `https://www.google.com/maps/search/?${new URLSearchParams({api:'1',query:address.trim()})}`
 }
 
-export function routeRequestUrl(start: Coordinate, destination: Coordinate) {
-  return `https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`
+// Production coordinates must not be sent to an unconfigured public demo.
+export function routeRequestUrl(start: Coordinate, destination: Coordinate, origin=process.env.NEXT_PUBLIC_ROUTING_ORIGIN):string|null {
+  if(!origin)return null
+  try {
+    const base=new URL(origin)
+    if(base.protocol!=='https:'||base.username||base.password||base.pathname!=='/'||base.search||base.hash||['router.project-osrm.org','routing.openstreetmap.de'].includes(base.hostname))return null
+    return `${base.origin}/route/v1/driving/${start.lng},${start.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`
+  } catch {return null}
 }

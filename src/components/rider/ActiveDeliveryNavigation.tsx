@@ -104,6 +104,7 @@ export default function ActiveDeliveryNavigation({
     : !accurate?txt('Waiting for accurate GPS to calculate route.','Inasubiri GPS sahihi ili kupata njia.')
     : route.status==='ready' && route.distanceMeters!==undefined && route.durationSeconds!==undefined
       ? `${Math.max(1,Math.ceil(route.durationSeconds/60))} min · ${(route.distanceMeters/1000).toFixed(1)} km · ${txt('estimate','makadirio')}`
+      : route.status==='not_configured'?txt('Road directions: open Maps. Live position and destination remain visible.','Maelekezo ya barabara: fungua Maps. Eneo lako na unakoenda vinaonekana.')
       : route.status==='error'?txt('Route unavailable; use Maps or retry.','Njia haipatikani; tumia Maps au jaribu tena.')
       : txt('Calculating driving route…','Inahesabu njia…')
 
