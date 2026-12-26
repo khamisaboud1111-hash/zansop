@@ -34,7 +34,7 @@ export default function AdminSellersPage() {
     requireAdminUpdate(await supabase.from('sellers').update({
       status: action,
       verified_at: action === 'approved' ? new Date().toISOString() : null,
-    }).eq('id', seller.id).eq('status', seller.status).select('id').maybeSingle())
+    }).eq('id', seller.id).eq('status', seller.status).select('id,status').maybeSingle(), {id:seller.id,status:action})
 
     // Notify seller
     const messages: Record<string, { titleEn: string; titleSw: string; bodyEn: string; bodySw: string; type: string }> = {
@@ -94,7 +94,7 @@ export default function AdminSellersPage() {
                       <p className="text-xs text-muted-foreground mt-0.5">Aliomba: {formatDate(seller.created_at)}</p>
                       {seller.average_rating > 0 && (
                         <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> {seller.average_rating.toFixed(1)} · Mauzo {seller.total_sales}
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> {Number(seller.average_rating || 0).toFixed(1)} · Mauzo {seller.total_sales}
                         </p>
                       )}
                     </div>

@@ -40,7 +40,7 @@ describe('admin seller queue',()=>{
     expect(mocks.insert).not.toHaveBeenCalled()
   })
   it('confirms before updating and notifies only after the affected row is returned',async()=>{
-    mocks.mutation.mockResolvedValue({data:{id:'s1'},error:null})
+    mocks.mutation.mockResolvedValue({data:{id:'s1',status:'approved'},error:null})
     const user=userEvent.setup()
     render(<StoresProvider><AdminSellersPage/></StoresProvider>)
     await screen.findByText('Test store')

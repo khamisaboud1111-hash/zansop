@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   // decrements, tracking, commissions, notifications) runs atomically inside
   // the create_order database function ΓÇö never trust the client's unit_price
   // or seller_id.
-  const { data, error } = await supabase.rpc('create_order_checked', {
+  const { data, error } = await supabase.rpc('create_order_with_pin', {
     p_checkout_id: body.checkout_id,
     p_expected_total: body.expected_total,
     // Must be the array itself, not JSON.stringify(...): p_items is jsonb, and
@@ -46,10 +46,13 @@ export async function POST(req: NextRequest) {
     p_delivery_phone: body.delivery_phone,
     p_payment_method: body.payment_method,
     p_notes: body.notes ?? null,
+    p_delivery_latitude:body.delivery_latitude,
+    p_delivery_longitude:body.delivery_longitude,
   })
 
   if (error) {
     const changed = error.message.includes('CHECKOUT_TOTAL_CHANGED')
+    if(error.message.includes('INVALID_DELIVERY_PIN')||error.message.includes('CHECKOUT_PIN_MISMATCH'))return NextResponse.json({error:'Delivery pin changed or is invalid. Please review your order.',code:'INVALID_DELIVERY_PIN'},{status:409})
     if(error.message.includes('MIXED_SELLERS')) return NextResponse.json({error:'Checkout one store at a time.',code:'MIXED_SELLERS'},{status:422})
     return NextResponse.json({ error: changed ? 'Order total changed. Review the updated quote before confirming.' : 'Unable to place order. Please review your cart and retry.', code: changed ? 'QUOTE_CHANGED' : 'ORDER_FAILED' }, { status: changed ? 409 : 400 })
   }

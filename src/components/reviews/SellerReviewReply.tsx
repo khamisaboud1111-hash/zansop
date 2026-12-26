@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { replyToSellerReview, type SellerReview } from '@/hooks/useSellerReviews'
@@ -19,10 +19,12 @@ export default function SellerReviewReply({
   onReplied?: () => void
 }) {
   const lang = useLangStore((s) => s.lang)
+  const replyId=useId()
   const [reply, setReply] = useState(review.seller_reply ?? '')
   const [saving, setSaving] = useState(false)
 
   async function handleSave() {
+    if(saving)return
     setSaving(true)
     const { error } = await replyToSellerReview(review.id, reply)
     setSaving(false)
@@ -36,8 +38,10 @@ export default function SellerReviewReply({
 
   return (
     <div className="mt-3">
-      <label className="label">{t('sellerReply', lang)}</label>
+      <label className="label" htmlFor={replyId}>{t('sellerReply', lang)}</label>
       <textarea
+        id={replyId}
+        disabled={saving}
         value={reply}
         onChange={(e) => setReply(e.target.value)}
         rows={2}

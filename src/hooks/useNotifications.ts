@@ -1,136 +1,63 @@
 'use client'
-
-import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
+import { useEffect,useMemo,useState,useCallback,useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import {useUser} from '@/hooks/useUser'
 import type { Notification } from '@/types'
 
-export function useNotifications() {
-  const supabase = useMemo(() => createClient(), [])
-  const [notifications, setNotifications] = useState<Notification[]>([])
-  const [unreadCount, setUnreadCount] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<Error | null>(null)
-  const mountedRef = useRef(true)
-  // Supabase channels are keyed by name. The navbar and the notifications
-  // page both mount this hook, so a fixed name makes the second mount reuse
-  // the already-subscribed channel and Supabase throws
-  // "cannot add postgres_changes callbacks ... after subscribe()".
-  const instanceId = useMemo(() => Math.random().toString(36).slice(2, 10), [])
-
-  const fetch = useCallback(async () => {
-    if (!mountedRef.current) return
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { 
-        if (mountedRef.current) setLoading(false)
-        return 
-      }
-
-      const { data, error: fetchError } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(50)
-
-      if (fetchError) throw fetchError
-
-      if (mountedRef.current) {
-        setNotifications(data ?? [])
-        setUnreadCount((data ?? []).filter((n: Notification) => !n.is_read).length)
-        setLoading(false)
-        setError(null)
-      }
-    } catch (err) {
-      if (mountedRef.current) {
-        console.error('useNotifications fetch error:', err)
-        setError(err instanceof Error ? err : new Error('Failed to fetch notifications'))
-        setLoading(false)
-      }
-    }
-  }, [supabase])
-
-  useEffect(() => {
-    mountedRef.current = true
-    let channel: ReturnType<typeof supabase.channel> | null = null
-    let cancelled = false
-
-    async function setup() {
-      if (!mountedRef.current) return
-      try {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (!user) { 
-          if (mountedRef.current) setLoading(false)
-          return 
-        }
-        if (cancelled || !mountedRef.current) return
-
-        await fetch()
-
-channel = supabase
-          .channel(`notifications-${instanceId}-${user.id}`)
-          .on('postgres_changes', {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'notifications',
-            filter: `user_id=eq.${user.id}`,
-          }, (payload: { new: Notification }) => {
-            if (!mountedRef.current) return
-            const n = payload.new
-            setNotifications((prev) => [n, ...prev])
-            setUnreadCount((c) => c + 1)
-          })
-          .subscribe()
-      } catch (err) {
-        if (mountedRef.current) {
-          console.error('useNotifications setup error:', err)
-          setError(err instanceof Error ? err : new Error('Failed to setup notifications'))
-          setLoading(false)
-        }
-      }
-    }
-
-    setup()
-
-    return () => {
-      mountedRef.current = false
-      cancelled = true
-      if (channel) supabase.removeChannel(channel)
-    }
-  }, [fetch, supabase, instanceId])
-
-  async function markRead(id: string) {
-    try {
-      await supabase.from('notifications').update({ is_read: true }).eq('id', id)
-      setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, is_read: true } : n))
-      setUnreadCount((c) => Math.max(0, c - 1))
-    } catch (err) {
-      console.error('markRead error:', err)
-    }
-  }
-
-  async function markAllRead() {
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false)
-      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
-      setUnreadCount(0)
-    } catch (err) {
-      console.error('markAllRead error:', err)
-    }
-  }
-
-  async function deleteNotification(id: string) {
-    try {
-      await supabase.from('notifications').delete().eq('id', id)
-      setNotifications((prev) => prev.filter((n) => n.id !== id))
-      setUnreadCount((c) => Math.max(0, c - 1))
-    } catch (err) {
-      console.error('deleteNotification error:', err)
-    }
-  }
-
-  return { notifications, unreadCount, loading, error, markRead, markAllRead, deleteNotification, refetch: fetch }
+export function useNotifications(){
+ const db=useMemo(()=>createClient(),[])
+ const {profile,loading:authLoading}=useUser();const userId=profile?.id
+ const [notifications,setNotifications]=useState<Notification[]>([])
+ const [unreadCount,setUnreadCount]=useState(0)
+ const [loading,setLoading]=useState(true)
+ const [error,setError]=useState<Error|null>(null)
+ const [mutationError,setMutationError]=useState(false)
+ const [busy,setBusy]=useState(false)
+ const generation=useRef(0);const request=useRef(0);const working=useRef(false)
+ const finished=useRef(false)
+ const refetch=useCallback(async()=>{
+  if(!userId)return
+  const g=generation.current;const r=++request.current
+  if(!finished.current)setLoading(true)
+  try{
+    const [rows,count]=await Promise.all([db.from('notifications').select('*').eq('user_id',userId).order('created_at',{ascending:false}).limit(50),db.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',userId).eq('is_read',false)])
+    if(rows.error||count.error)throw rows.error||count.error
+    if(generation.current!==g||request.current!==r)return
+    setNotifications(rows.data??[]);setUnreadCount(count.count??0);setError(null);finished.current=true
+  }catch(err){if(generation.current===g&&request.current===r)setError(err instanceof Error?err:new Error('Unable to load notifications'))}
+  finally{if(generation.current===g&&request.current===r)setLoading(false)}
+ },[db,userId])
+ useEffect(()=>{
+  generation.current++;finished.current=false;working.current=false
+  setNotifications([]);setUnreadCount(0);setError(null);setMutationError(false);setBusy(false);setLoading(!!userId)
+  if(!userId)return
+  void refetch()
+  let timer:ReturnType<typeof setTimeout>|undefined
+  function refresh(){if(timer)clearTimeout(timer);timer=setTimeout(()=>void refetch(),120)}
+  const channel=db.channel('notifications-'+userId+'-'+Math.random().toString(36).slice(2))
+    .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+userId},refresh).subscribe()
+  const interval=setInterval(()=>{if(document.visibilityState==='visible')void refetch()},20000)
+  window.addEventListener('zanshop:notifications-change',refresh)
+  return()=>{generation.current++;if(timer)clearTimeout(timer);clearInterval(interval);window.removeEventListener('zanshop:notifications-change',refresh);void db.removeChannel(channel)}
+ },[db,userId,refetch])
+ async function mutate(action:'read'|'all'|'delete',id?:string){
+  if(!userId||working.current)return false
+  const g=generation.current;working.current=true;setBusy(true);setMutationError(false)
+  try{
+   if(action==='all'){
+    const {error}=await db.from('notifications').update({is_read:true}).eq('user_id',userId).eq('is_read',false)
+    if(error)throw error
+   }else{
+    const base=db.from('notifications')
+    const {data,error}=await (action==='delete'?base.delete():base.update({is_read:true})).eq('id',id!).eq('user_id',userId).select('id').maybeSingle()
+    if(error||!data)throw error||new Error('Notification unchanged')
+   }
+   if(generation.current!==g)return false
+   await refetch()
+   window.dispatchEvent(new Event('zanshop:notifications-change'))
+   return true
+  }catch{if(generation.current===g)setMutationError(true);return false}
+  finally{if(generation.current===g){working.current=false;setBusy(false)}}
+ }
+ return {notifications,unreadCount,loading:authLoading||loading,error,mutationError,busy,markRead:(id:string)=>mutate('read',id),markAllRead:()=>mutate('all'),deleteNotification:(id:string)=>mutate('delete',id),refetch}
 }
-

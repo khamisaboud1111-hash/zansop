@@ -2,7 +2,6 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { z } from 'zod'
 
 const ALLOWED_BUCKETS = ['product-images', 'seller-logos', 'seller-banners', 'avatars'] as const
@@ -74,8 +73,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid folder name' }, { status: 400 })
   }
 
-  // Use admin client for upload to bypass RLS (already validated user)
-  const adminSupabase = createAdminClient()
+  // Upload through the authenticated client so Storage RLS is enforced.
+  let safeFolder = user.id
+  if(bucket !== 'avatars') {
+    const {data:seller,error:sellerError}=await supabase.from('sellers').select('id,status').eq('user_id',user.id).maybeSingle()
+    if(sellerError||!seller||(bucket==='product-images'&&seller.status!=='approved')) return NextResponse.json({error:'Store access required'},{status:403})
+    safeFolder = seller.id
+    if(folder && folder!==seller.id && folder!==user.id) return NextResponse.json({error:'Invalid upload folder'},{status:403})
+    if(folder) safeFolder=folder
+  } else if(folder && folder!==user.id) return NextResponse.json({error:'Invalid upload folder'},{status:403})
 
   // Generate safe filename
   const safeExt = ext && ALLOWED_MIME_TYPES.includes(file.type as any) && ext
@@ -83,15 +89,13 @@ export async function POST(req: NextRequest) {
     : (file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'gif')
   const timestamp = Date.now()
   const randomSuffix = Math.random().toString(36).substring(2, 8)
-  const safeFolder = folder ?? user.id
   const path = `${safeFolder}/${timestamp}-${randomSuffix}.${safeExt}`
 
   // Convert file to buffer
   const arrayBuffer = await file.arrayBuffer()
   const buffer = Buffer.from(arrayBuffer)
 
-  // Upload with admin client (bypasses RLS, we already validated user)
-  const { data, error } = await adminSupabase.storage.from(bucket).upload(path, buffer, {
+  const { data, error } = await supabase.storage.from(bucket).upload(path, buffer, {
     contentType: file.type,
     upsert: false,
   })
@@ -101,7 +105,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 400 })
   }
 
-  const { data: urlData } = adminSupabase.storage.from(bucket).getPublicUrl(data.path)
+  const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(data.path)
   return NextResponse.json({ url: urlData.publicUrl, path: data.path })
 }
 

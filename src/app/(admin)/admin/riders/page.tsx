@@ -62,13 +62,14 @@ export default function AdminRidersPage() {
   async function reviewRider() {
     if (!selection || processing) return
     const { rider, action } = selection
+    if (action !== 'suspend' && (!rider.selfie_url || !rider.license_scan_url)) {toast.error('Selfie na leseni zinahitajika kabla ya uthibitisho.');return}
     setProcessing(rider.id)
     try {
       const change = action === 'suspend'
         ? { is_verified: false, account_status: 'suspended', is_online: false }
         : { is_verified: true, account_status: 'active' }
       requireAdminUpdate(await supabase.from('rider_profiles').update(change)
-        .eq('id', rider.id).eq('is_verified', rider.is_verified).eq('account_status', rider.account_status).select('id').maybeSingle())
+        .eq('id', rider.id).eq('is_verified', rider.is_verified).eq('account_status', rider.account_status).select('id,is_verified,account_status,is_online').maybeSingle(), {id:rider.id,...change})
       toast.success(action === 'suspend' ? 'Dereva amesimamishwa' : 'Dereva amethibitishwa')
     } catch { toast.error('Imeshindikana kuhifadhi hali ya dereva.') }
     finally { setSelection(null); setProcessing(null); void load() }
@@ -97,7 +98,7 @@ export default function AdminRidersPage() {
                   {rider.total_deliveries > 0 && (
                     <div className="flex items-center gap-1 mt-2 text-xs text-amber-600">
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      {(rider.rating_average ?? 0).toFixed(1)} · {rider.total_deliveries} safari
+                      {Number(rider.rating_average ?? 0).toFixed(1)} · {rider.total_deliveries} safari
                     </div>
                   )}
                 </div>
@@ -111,11 +112,12 @@ export default function AdminRidersPage() {
                   </button>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2">
+                  {!rider.is_verified && (!rider.selfie_url || !rider.license_scan_url) && <p className="max-w-52 text-xs text-amber-700 dark:text-amber-300">Selfie na leseni zinahitajika kabla ya uthibitisho.</p>}
                   {!rider.is_verified && rider.account_status === 'active' && (
                     <>
                       <button
-                        disabled={!!processing}
+                        disabled={!!processing || !rider.selfie_url || !rider.license_scan_url}
                         onClick={() => setSelection({ rider, action: 'approve' })}
                         className="btn-primary min-h-11 px-3 text-xs gap-1"
                         title="Thibitisha"
@@ -143,7 +145,7 @@ export default function AdminRidersPage() {
                   )}
                   {rider.account_status === 'suspended' && (
                     <button
-                      disabled={!!processing}
+                      disabled={!!processing || !rider.selfie_url || !rider.license_scan_url}
                       onClick={() => setSelection({ rider, action: 'reactivate' })}
                       className="btn-primary min-h-11 px-3 text-xs"
                     >

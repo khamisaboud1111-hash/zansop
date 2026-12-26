@@ -19,9 +19,13 @@ export default function WishlistPage() {
   const supabase = useMemo(() => createClient(), [])
   const [items, setItems] = useState<WishlistItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [failed,setFailed]=useState(false)
+  const [attempt,setAttempt]=useState(0)
 
   useEffect(() => {
-    if (!profile) return
+    if (!profile) {setItems([]);return}
+    let live=true
+    setLoading(true);setFailed(false)
     ;(async () => {
       try {
         const { data, error } = await supabase
@@ -29,17 +33,21 @@ export default function WishlistPage() {
           .select(`*, product:products(*, seller:sellers(store_name, status, national_id_verified), images:product_images(*))`)
           .eq('user_id', profile.id)
           .order('created_at', { ascending: false })
-        if (error) {
-          console.error('Failed to load wishlist:', error.message)
-        }
-        setItems(data ?? [])
+        if (error) throw error
+        if(live)setItems((data??[]).filter((item:WishlistItem)=>Boolean(item.product)))
       } catch (err) {
-        console.error('Wishlist fetch failed:', err)
+        if(live)setFailed(true)
       } finally {
-        setLoading(false)
+        if(live)setLoading(false)
       }
     })()
-  }, [profile])
+    function changed(event:Event){
+      const detail=(event as CustomEvent).detail
+      if(detail?.saved===false)setItems(prev=>prev.filter(item=>item.product_id!==detail.productId))
+    }
+    window.addEventListener('zanshop:wishlist-change',changed)
+    return()=>{live=false;window.removeEventListener('zanshop:wishlist-change',changed)}
+  }, [profile?.id,supabase,attempt])
 
   if (authLoading) return <PageLoader />
   if (!profile) return (
@@ -49,7 +57,7 @@ export default function WishlistPage() {
         <EmptyState
           icon={<Heart className="w-10 h-10" />}
           title={t('loginToViewWishlist', lang)}
-          action={<Link href="/login" className="btn-primary">{t('login', lang)}</Link>}
+          action={<Link href="/login?redirect=%2Fwishlist" className="btn-primary">{t('login', lang)}</Link>}
         />
       </div>
     </main>
@@ -66,7 +74,7 @@ export default function WishlistPage() {
 
         {loading ? (
           <SkeletonGrid count={8} />
-        ) : items.length === 0 ? (
+        ) : failed ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p className="font-semibold">{lang==='sw'?'Imeshindwa kupakia orodha':'Unable to load saved products'}</p><button onClick={()=>setAttempt(v=>v+1)} className="btn-primary mt-4">{lang==='sw'?'Jaribu tena':'Try again'}</button></div>) : items.length === 0 ? (
           <EmptyState
             icon={<Heart className="w-10 h-10" />}
             title={t('emptyWishlist', lang)}

@@ -38,6 +38,7 @@ export default function RiderWalletPage() {
   const [payoutMethod, setPayoutMethod] = useState('')
   const [payoutAccountNumber, setPayoutAccountNumber] = useState('')
   const [loading, setLoading] = useState(true)
+  const [historyWarning,setHistoryWarning]=useState(false)
   const [loadError, setLoadError] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
   const [withdrawAmount, setWithdrawAmount] = useState('')
@@ -48,6 +49,8 @@ export default function RiderWalletPage() {
     if (!profile) return
     async function load() {
       setLoading(true)
+      setLoadError(false)
+      try {
       const [profileRes, transRes, withdrawalRes] = await Promise.all([
         supabase.from('rider_profiles').select('wallet_balance, payout_method, payout_account_number').eq('id', profile!.id).single(),
         supabase.from('rider_transactions').select('*').eq('rider_id', profile!.id).order('created_at', { ascending: false }).limit(100),
@@ -61,7 +64,7 @@ export default function RiderWalletPage() {
       }
       setTransactions((transRes.data ?? []) as Transaction[])
       setWithdrawals((withdrawalRes.data ?? []) as WithdrawalRequest[])
-      setLoading(false)
+      } catch { setLoadError(true) } finally { setLoading(false) }
     }
     load()
   }, [profile, supabase])
@@ -111,12 +114,14 @@ export default function RiderWalletPage() {
       toast.success('Ombi la kutoa pesa limetumwa')
       setWithdrawAmount('')
       setShowWithdrawForm(false)
-      const [{ data: txns }, { data }] = await Promise.all([
+      try {
+      const [{ data: txns,error:txnError }, { data,error:withdrawalError }] = await Promise.all([
         supabase.from('rider_transactions').select('*').eq('rider_id', profile!.id).order('created_at', { ascending: false }).limit(50),
         supabase.from('rider_withdrawals').select('*').eq('rider_id', profile!.id).order('created_at', { ascending: false }).limit(20),
       ])
-      setTransactions((txns ?? []) as Transaction[])
-      setWithdrawals((data ?? []) as WithdrawalRequest[])
+      if(txnError||withdrawalError) setHistoryWarning(true)
+      else {setHistoryWarning(false);setTransactions((txns ?? []) as Transaction[]);setWithdrawals((data ?? []) as WithdrawalRequest[])}
+      } catch { setHistoryWarning(true) }
     } catch {
       toast.error('Imeshindikana kutuma ombi')
     } finally {
@@ -136,6 +141,7 @@ export default function RiderWalletPage() {
       </header>
 
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+        {historyWarning && <p role="status" className="text-sm p-3 bg-neutral-800 text-amber-300 rounded-xl">{lang==='sw'?'Ombi limepokelewa, lakini historia haijapata sasisho.':'Withdrawal was submitted, but history could not refresh.'}</p>}
         <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 text-white">
           <p className="text-sm text-white/70 mb-1">{t('walletBalance', lang)}</p>
           <p className="font-display font-black text-4xl mb-4">{formatTZS(balance)}</p>

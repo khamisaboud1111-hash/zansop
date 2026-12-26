@@ -124,6 +124,8 @@ export default function RiderApplyPage() {
   }
 
   async function submit() {
+    if (submitting) return
+    setValidationError(null)
     setSubmitting(true)
     try {
       const res = await fetch('/api/rider/apply', {
@@ -133,15 +135,14 @@ export default function RiderApplyPage() {
       })
       const json = await res.json()
       if (!res.ok) {
-        toast.error(json.error ?? 'Imeshindikana kutuma maombi')
-        if (json.details?.length) console.error(json.details)
+        setValidationError(json.error ?? 'Imeshindikana kutuma maombi')
         setSubmitting(false)
         return
       }
       setSubmitted(true)
       setSubmitting(false)
     } catch {
-      toast.error('Hitilafu ya mtandao')
+      setValidationError(lang==='sw'?'Hitilafu ya mtandao. Jaribu tena.':'Network error. Try again.')
       setSubmitting(false)
     }
   }
@@ -221,8 +222,8 @@ export default function RiderApplyPage() {
           {step === 2 && (
             <>
               <div>
-                <label className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mb-1.5 block">Njia ya Malipo</label>
-                <select value={form.payout_method} onChange={(e) => update('payout_method', e.target.value as FormState['payout_method'])} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-brand-500 w-full">
+                <label htmlFor="rider-payout-method" className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider mb-1.5 block">Njia ya Malipo</label>
+                <select id="rider-payout-method" value={form.payout_method} onChange={(e) => update('payout_method', e.target.value as FormState['payout_method'])} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-brand-500 w-full">
                   <option value="mpesa">M-Pesa</option>
                   <option value="tigo_pesa">Tigo Pesa</option>
                   <option value="airtel_money">Airtel Money</option>

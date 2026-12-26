@@ -38,6 +38,7 @@ export default function SellerProductsPage() {
     if(product.status==='rejected' || busy) return
     setActionError(null)
     const next=product.status==='active'?'draft':'active'
+    if(next==='active'&&!(product.images??[]).length){setActionError(copy('Add a cover photo in the editor before publishing.','Ongeza picha kuu kwenye kihariri kabla ya kuchapisha.'));return}
     if(next==='active'&&product.stock_quantity<=0){setActionError(copy('Add stock before publishing.','Ongeza hisa kabla ya kuchapisha.'));return}
     try {await change.mutateAsync({id:product.id,data:{status:next}});toast.success(copy('Product updated','Bidhaa imesasishwa'));close()}catch(err){setActionError(err instanceof Error?err.message:copy('Please try again','Jaribu tena'))}
   }

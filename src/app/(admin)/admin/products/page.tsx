@@ -33,7 +33,7 @@ export default function AdminProductsPage() {
     const { product, status } = selection
     setProcessing(true)
     try {
-      requireAdminUpdate(await supabase.from('products').update({ status }).eq('id', product.id).eq('status', product.status).select('id').maybeSingle())
+      requireAdminUpdate(await supabase.from('products').update({ status }).eq('id', product.id).eq('status', product.status).select('id,status').maybeSingle(), {id:product.id,status})
 
     if ((status === 'active' || status === 'rejected') && product.seller?.user_id) {
       const { error: notifyError } = await supabase.from('notifications').insert({

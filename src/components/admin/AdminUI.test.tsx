@@ -55,5 +55,7 @@ describe('admin controls', () => {
     expect(()=> requireAdminUpdate({data:null,error:null})).toThrow()
     expect(()=> requireAdminUpdate({data:null,error:{message:'permission denied'}})).toThrow('permission denied')
     expect(()=> requireAdminUpdate({data:{id:'1'},error:null})).not.toThrow()
+    expect(()=> requireAdminUpdate({data:{id:'1',status:'pending'},error:null},{id:'1',status:'approved'})).toThrow()
+    expect(()=> requireAdminUpdate({data:{id:'1',status:'approved'},error:null},{id:'1',status:'approved'})).not.toThrow()
   })
 })

@@ -1,7 +1,8 @@
 'use client'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowLeft, ShoppingBag, MapPin } from 'lucide-react'
+import { ArrowLeft, MapPin } from 'lucide-react'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher'
 import { useLangStore } from '@/store'
 
@@ -9,7 +10,7 @@ export default function OnboardingShell({children}: {children: React.ReactNode})
   const sw = useLangStore(s=>s.lang) === 'sw'
   return <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
     <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-8 sm:py-6">
-      <Link href="/" className="flex min-h-11 items-center gap-2 font-display text-xl font-bold"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-teal-700 text-white"><ShoppingBag className="size-5" aria-hidden/></span>Zanshop<span className="-ms-1 text-brand-600">.</span></Link>
+      <BrandLogo href="/" variant="wordmark" size="md" className="min-h-11"/>
       <div className="flex items-center gap-2 sm:gap-5">
         <Link href="/search" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" aria-hidden/><span>{sw ? 'Dukani' : 'Back to shop'}</span></Link>
         <LanguageSwitcher variant="icon"/>

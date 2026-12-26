@@ -81,7 +81,7 @@ export function AdminConfirm({ open, onClose, onConfirm, title, description, con
 }
 
 /** PostgREST can successfully return zero affected rows after RLS or stale-state checks. */
-export function requireAdminUpdate(result: { data: { id: string } | null; error: { message: string } | null }) {
+export function requireAdminUpdate(result: { data: ({ id: string } & Record<string, unknown>) | null; error: { message: string } | null }, expected?: Record<string, unknown>) {
   if (result.error) throw new Error(result.error.message)
-  if (!result.data?.id) throw new Error('Rekodi haikubadilishwa. Onyesha ukurasa upya na ujaribu tena.')
+  if (!result.data?.id || (expected && Object.entries(expected).some(([key,value])=>result.data?.[key] !== value))) throw new Error('Rekodi haikubadilishwa. Onyesha ukurasa upya na ujaribu tena.')
 }

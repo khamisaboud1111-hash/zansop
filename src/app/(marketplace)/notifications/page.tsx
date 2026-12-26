@@ -1,7 +1,6 @@
 'use client'
 
-import { useState } from 'react'
-import { Bell, CheckCheck } from 'lucide-react'
+import { Bell, CheckCheck,ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useUser } from '@/hooks/useUser'
@@ -12,6 +11,7 @@ import { PageLoader, EmptyState } from '@/components/ui'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { cn } from '@/utils'
 import type { Notification } from '@/types'
+import {safeReturnPath} from '@/lib/auth/navigation'
 
 const TYPE_ICONS: Record<string, string> = {
   order_placed: '🛒', order_confirmed: '✅', order_packed: '📦',
@@ -23,16 +23,16 @@ const TYPE_ICONS: Record<string, string> = {
 export default function NotificationsPage() {
   const { profile, loading: authLoading } = useUser()
   const { lang } = useLangStore()
-  const { notifications, loading, markRead, markAllRead } = useNotifications()
+  const { notifications, unreadCount,loading,error,mutationError,busy,refetch,markRead,markAllRead } = useNotifications()
 
   if (authLoading) return <PageLoader />
   if (!profile) return (
     <div className="page-container py-16 text-center">
-      <Link href="/login" className="btn-primary inline-flex">{t('loginFirst', lang)}</Link>
+      <Link href="/login?redirect=%2Fnotifications" className="btn-primary inline-flex">{t('loginFirst', lang)}</Link>
     </div>
   )
 
-  const unread = notifications.filter(n => !n.is_read).length
+  const unread = unreadCount
 
   return (
     <main className="pb-20 sm:pb-8 min-h-screen">
@@ -40,14 +40,15 @@ export default function NotificationsPage() {
         <PageHeader
           title={<span className="flex items-center gap-3"><Bell className="w-6 h-6 text-brand-500" />{t('notifications', lang)} {unread > 0 && <span className="text-base font-normal text-muted-foreground">({unread} {t('new', lang)})</span>}</span>}
           actions={unread > 0 ? (
-            <button onClick={markAllRead} className="flex items-center gap-1.5 text-sm text-brand-600 font-medium hover:underline">
+            <button disabled={busy} onClick={()=>void markAllRead()} className="flex items-center gap-1.5 text-sm text-brand-600 font-medium hover:underline">
               <CheckCheck className="w-4 h-4" /> {t('markAllRead', lang)}
             </button>
           ) : undefined}
           className="mb-6"
         />
 
-        {loading ? (
+        {mutationError&&<p role="alert" className="mb-3 text-sm text-destructive">{lang==='sw'?'Arifa haijasasishwa. Jaribu tena.':'Notification could not be updated. Try again.'}</p>}
+        {error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p>{lang==='sw'?'Arifa hazijapakiwa.':'Unable to load notifications.'}</p><button className="btn-primary mt-3" onClick={()=>void refetch()}>{lang==='sw'?'Jaribu tena':'Retry'}</button></div>) : loading ? (
           <div className="space-y-2">
             {[1,2,3,4].map(i => (
               <div key={i} className="bg-card border border-border rounded-2xl p-4 flex gap-3">
@@ -70,9 +71,8 @@ export default function NotificationsPage() {
             {notifications.map((n: Notification) => (
               <div
                 key={n.id}
-                onClick={() => !n.is_read && markRead(n.id)}
                 className={cn(
-                  'bg-card border border-border rounded-2xl p-4 flex gap-3 transition-colors cursor-pointer',
+                  'bg-card border border-border rounded-2xl p-4 flex gap-3 transition-colors',
                   !n.is_read ? 'bg-brand-50 dark:bg-brand-950/20 border-brand-100 dark:border-brand-900/40 hover:bg-brand-100/60 dark:hover:bg-brand-950/30' : 'hover:bg-muted'
                 )}
               >
@@ -83,10 +83,14 @@ export default function NotificationsPage() {
                   <p className={cn('text-sm leading-snug text-foreground', !n.is_read && 'font-semibold')}>
                     {lang === 'sw' ? n.title_sw : n.title_en}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                  <p className="text-xs text-muted-foreground mt-0.5 break-words">
                     {lang === 'sw' ? n.body_sw : n.body_en}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">{formatDate(n.created_at)}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatDate(n.created_at,lang)}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-4">
+                  {!n.is_read&&<button disabled={busy} className="min-h-10 text-xs font-medium text-primary" onClick={()=>void markRead(n.id)}>{lang==='sw'?'Weka imesomwa':'Mark as read'}</button>}
+                  {safeReturnPath(n.link)&&<Link href={safeReturnPath(n.link)!} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-primary">{lang==='sw'?'Tazama':'View'}<ArrowRight className="size-3.5"/></Link>}
+                  </div>
                 </div>
                 {!n.is_read && (
                   <div className="w-2 h-2 bg-brand-500 rounded-full mt-1.5 flex-shrink-0" />

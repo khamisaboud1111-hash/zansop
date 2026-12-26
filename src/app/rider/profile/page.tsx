@@ -44,6 +44,7 @@ export default function RiderProfilePage() {
     if (!profile) return
     async function load() {
       setLoading(true)
+      setLoadError(false)
       try {
         const { data, error } = await supabase.from('rider_profiles').select('*').eq('id', profile!.id).single()
         if (error || !data) throw error
@@ -73,21 +74,28 @@ export default function RiderProfilePage() {
         (editField === 'payout_method' && !['mpesa','tigo_pesa','airtel_money','halopesa'].includes(value))) {
       setSaving(false); toast.error('Tafadhali weka taarifa sahihi'); return
     }
-    const { error } = await supabase.from(editField === 'full_name' ? 'profiles' : 'rider_profiles').update({ [editField]: value }).eq('id', profile.id)
-    if (error) {
-      toast.error('Imeshindikana kusasisha')
-    } else {
+    try {
+      const {data,error}=await supabase.from(editField === 'full_name' ? 'profiles' : 'rider_profiles').update({[editField]:value}).eq('id',profile.id).select('id').maybeSingle()
+      if(error || !data) throw new Error('Profile update failed')
       if (editField === 'full_name') setName(value)
       else setRiderProfile((prev) => prev ? { ...prev, [editField]: value } : prev)
       setEditField(null)
       toast.success('Imesasishwa')
+    } catch {
+      toast.error('Imeshindikana kusasisha')
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
   }
 
   async function handleSignOut() {
-    await supabase.auth.signOut()
-    router.push('/')
+    try {
+      const {error}=await supabase.auth.signOut()
+      if(error) throw error
+      router.push('/')
+    } catch {
+      toast.error(lang==='sw'?'Imeshindikana kutoka. Jaribu tena.':'Could not sign out. Try again.')
+    }
   }
 
   if (userLoading || loading) return <PageLoader />
@@ -123,7 +131,7 @@ export default function RiderProfilePage() {
           </div>
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4 text-center">
             <Star className="w-5 h-5 text-amber-400 mx-auto mb-1" />
-            <p className="font-display font-bold text-lg text-white">{(riderProfile?.rating_average || 0).toFixed(1)}</p>
+            <p className="font-display font-bold text-lg text-white">{Number(riderProfile?.rating_average || 0).toFixed(1)}</p>
             <p className="text-[10px] text-neutral-500">{t('rating', lang)}</p>
           </div>
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4 text-center">

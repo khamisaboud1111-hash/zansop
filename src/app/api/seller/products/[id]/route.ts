@@ -90,6 +90,15 @@ export async function PATCH(
     if (updateData.status && !['active','draft','out_of_stock'].includes(String(updateData.status))) return NextResponse.json({error:'Invalid status'}, {status:400})
     if (existingProduct.status === 'rejected' && updateData.status && updateData.status !== 'rejected') return NextResponse.json({error:'A rejected product cannot be published'}, {status:409})
     if (updateData.status==='active' && Number(updateData.stock_quantity ?? existingProduct.stock_quantity)<=0) return NextResponse.json({error:'Add stock before publishing'}, {status:400})
+    if(updateData.status==='active'){
+      if(images!==undefined && (!Array.isArray(images)||images.length===0))return NextResponse.json({error:'Add a cover photo before publishing'},{status:400})
+      if(images===undefined){
+        const {data:cover,error:coverError}=await supabase.from('product_images').select('id').eq('product_id',id).limit(1).maybeSingle()
+        if(coverError)throw coverError
+        if(!cover)return NextResponse.json({error:'Add a cover photo before publishing'},{status:400})
+      }
+    }
+
 
     // Update product
     const { data, error } = await supabase

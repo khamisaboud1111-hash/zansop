@@ -43,6 +43,8 @@ export default function RiderDeliveriesPage() {
     if (!profile) return
     async function load() {
       setLoading(true)
+      setLoadError(false)
+      try {
       // deliveries has no buyer_id column - the customer comes from the
       // order, so the profiles embed has to go through orders.
       const { data, error } = await supabase
@@ -54,7 +56,7 @@ export default function RiderDeliveriesPage() {
         .limit(200)
       if (error) setLoadError(true)
       else setDeliveries((data ?? []) as unknown as DeliveryRecord[])
-      setLoading(false)
+      } catch { setLoadError(true) } finally { setLoading(false) }
     }
     load()
   }, [profile, supabase])
@@ -77,15 +79,16 @@ export default function RiderDeliveriesPage() {
   const stats = useMemo(() => {
     const delivered = deliveries.filter(d => d.status === 'delivered')
     const totalEarnings = delivered.reduce((s, d) => s + (d.delivery_fee || 0), 0)
-    const avgDistance = delivered.length > 0
-      ? delivered.reduce((s, d) => s + (d.distance_meters || 0), 0) / delivered.length / 1000
-      : 0
+    const knownDistances = delivered.filter(d=>typeof d.distance_meters==='number' && d.distance_meters>=0)
+    const avgDistance = knownDistances.length > 0
+      ? knownDistances.reduce((s, d) => s + (d.distance_meters ?? 0), 0) / knownDistances.length / 1000
+      : null
     return {
       total: deliveries.length,
       delivered: delivered.length,
       cancelled: deliveries.filter(d => d.status === 'cancelled').length,
       totalEarnings,
-      avgDistance: avgDistance.toFixed(1),
+      avgDistance: avgDistance===null?'—':avgDistance.toFixed(1)+' km',
     }
   }, [deliveries])
 
@@ -153,9 +156,9 @@ export default function RiderDeliveriesPage() {
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <Navigation className="w-4 h-4 text-brand-400" />
-              <span className="text-xs text-neutral-500">{t('avgDistance', lang)}</span>
+              <span className="text-xs text-neutral-500">{lang==='sw'?'Makadirio ya umbali wa kuchukua':'Avg. pickup distance'}</span>
             </div>
-            <p className="font-display font-bold text-xl text-white">{stats.avgDistance} km</p>
+            <p className="font-display font-bold text-xl text-white">{stats.avgDistance}</p>
           </div>
         </div>
 
@@ -211,11 +214,11 @@ export default function RiderDeliveriesPage() {
 
                 <div className="flex items-center justify-between text-xs pt-2 border-t border-neutral-800">
                   <div className="flex items-center gap-3 text-neutral-500">
-                    {d.distance_meters && <span>{(d.distance_meters / 1000).toFixed(1)} km</span>}
+                    {d.distance_meters!=null && <span>{(d.distance_meters / 1000).toFixed(1)} km {lang==='sw'?'hadi kuchukua':'to pickup'}</span>}
                     {getDuration(d) && <span>{getDuration(d)}</span>}
                     {(d as any).seller?.store_name && <span className="truncate max-w-[120px]">{(d as any).seller.store_name}</span>}
                   </div>
-                  <span className="font-display font-bold text-brand-400">{formatTZS(d.delivery_fee)}</span>
+                  <span className="font-display font-bold text-brand-400">{d.status==='delivered'?formatTZS(d.delivery_fee):(lang==='sw'?'Hakuna mapato':'No earnings')}</span>
                 </div>
               </div>
             ))}

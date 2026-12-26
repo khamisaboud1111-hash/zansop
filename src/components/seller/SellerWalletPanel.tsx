@@ -52,6 +52,7 @@ export default function SellerWalletPage() {
     if (!seller) return
     setLoading(true)
     setError(false)
+    try{
     const [txRes, wdRes, sellerRes] = await Promise.all([
       supabase
         .from('seller_wallet_transactions')
@@ -71,7 +72,7 @@ export default function SellerWalletPage() {
     setRows((txRes.data ?? []) as WalletRow[])
     setWithdrawals((wdRes.data ?? []) as WithdrawalRow[])
     setBalance(sellerRes.data?.wallet_balance ?? 0)
-    setLoading(false)
+    }catch{setError(true)}finally{setLoading(false)}
   }, [seller, supabase])
 
   useEffect(() => { load() }, [load])
@@ -91,10 +92,6 @@ export default function SellerWalletPage() {
       toast.error(t('enterValidAmount', lang))
       return
     }
-    if (value > balance) {
-      toast.error(t('amountAboveBalance', lang))
-      return
-    }
     if (!/^\+?[0-9]{6,15}$/.test(accountNumber.trim().replace(/[\s-]/g,''))) {
       toast.error(t('enterPhoneNumber', lang))
       return
@@ -104,6 +101,7 @@ export default function SellerWalletPage() {
     const key=JSON.stringify([value,account])
     let saved = pendingRequest
     try { const stored=sessionStorage.getItem('seller-withdrawal:'+seller?.id); if(stored)saved=JSON.parse(stored) }catch{}
+    if(value>balance&&saved?.key!==key){toast.error(t('amountAboveBalance',lang));return}
     const id=saved?.key===key?saved.id:crypto.randomUUID()
     setPendingRequest({key,id})
     try { sessionStorage.setItem('seller-withdrawal:'+seller?.id,JSON.stringify({key,id})) }catch{}

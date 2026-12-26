@@ -126,6 +126,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
+    const requestedStatus=status||'draft'
+    if(!['draft','active'].includes(requestedStatus))return NextResponse.json({error:'Invalid status'},{status:400})
+    if(requestedStatus==='active'&&(!Array.isArray(images)||images.length===0||Number(stock_quantity)<=0))return NextResponse.json({error:'Add a cover photo and stock before publishing'},{status:400})
     // Generate slug and SKU
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') + '-' + Date.now().toString(36)
     const skuValue = sku || `${seller.id.slice(0, 4).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`
@@ -147,7 +150,7 @@ export async function POST(request: NextRequest) {
         location_area,
         pickup_available: pickup_available ?? false,
         delivery_available: delivery_available ?? true,
-        status: status || 'active',
+        status: 'draft',
         slug,
       })
       .select()
@@ -178,6 +181,11 @@ export async function POST(request: NextRequest) {
       if (videosError) throw videosError
     }
 
+    if(requestedStatus==='active'){
+      const {data:published,error:publishError}=await supabase.from('products').update({status:'active'}).eq('id',product.id).eq('seller_id',seller.id).select().single()
+      if(publishError)throw publishError
+      return NextResponse.json({product:published},{status:201})
+    }
     return NextResponse.json({ product }, { status: 201 })
   } catch (error) {
     console.error('Error creating product:', error)

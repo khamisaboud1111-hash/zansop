@@ -21,13 +21,14 @@ export function useWishlist(productId: string) {
         return
       }
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('wishlists')
         .select('id')
         .eq('user_id', user.id)
         .eq('product_id', productId)
         .single()
 
+      if(error && error.code!=='PGRST116')throw error
       setIsWishlisted(!!data)
     } catch (error: any) {
       // Ignore errors when no wishlist item is found (PGRST116)
@@ -51,21 +52,25 @@ export function useWishlist(productId: string) {
       }
 
       if (isWishlisted) {
-        await supabase
+        const {error}=await supabase
           .from('wishlists')
           .delete()
           .eq('user_id', user.id)
           .eq('product_id', productId)
+        if(error)throw error
         setIsWishlisted(false)
+        window.dispatchEvent(new CustomEvent('zanshop:wishlist-change',{detail:{productId,saved:false}}))
       } else {
-        await supabase
+        const {error}=await supabase
           .from('wishlists')
           .insert({ user_id: user.id, product_id: productId })
+        if(error)throw error
         setIsWishlisted(true)
+        window.dispatchEvent(new CustomEvent('zanshop:wishlist-change',{detail:{productId,saved:true}}))
       }
     } catch (error) {
       console.error('Error toggling wishlist:', error)
-      toast.error('Failed to update wishlist')
+      toast.error(lang==='sw'?'Imeshindwa kusasisha orodha. Jaribu tena.':'Failed to update wishlist. Try again.')
     } finally {
       setLoading(false)
     }
