@@ -1,145 +1,23 @@
 'use client'
-
-import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
-import type { Product } from '@/types'
-import type { HomeStats } from '@/components/home/HeroSection'
-import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary'
-import MobileLanguageSelector from '@/components/layout/MobileLanguageSelector'
-import Footer from '@/components/layout/Footer'
-import { t, type Language } from '@/i18n/translations'
-import HeroSection from '@/components/home/HeroSection'
-import QuickActionsCard from '@/components/home/QuickActionsCard'
-import TrustBadges from '@/components/home/TrustBadges'
-import GetStartedSteps from '@/components/home/GetStartedSteps'
-import FeaturedSellersShowcase from '@/components/home/FeaturedSellersShowcase'
-import ShippingSteps from '@/components/home/ShippingSteps'
-import CategoryGrid from '@/components/home/CategoryGrid'
-import TestimonialsSection from '@/components/home/TestimonialsSection'
-import ReelsFeed from '@/components/reels/ReelsFeed'
-import { FadeInView, StaggerGrid, StaggerItem } from '@/components/shared/FadeInView'
+import Image from 'next/image'
+import {ArrowRight,ArrowUpRight,ShoppingBag,PackageCheck,MapPin,Store,Truck,ChevronRight,Search} from 'lucide-react'
+import {useLangStore} from '@/store'
+import {formatTZS} from '@/utils'
+import type {Product} from '@/types'
+import type {HomeStats} from '@/components/home/HeroSection'
+import type {Language} from '@/i18n/translations'
 import ProductCard from '@/components/product/ProductCard'
-import { SectionHeading } from '@/components/shared/SectionHeading'
-import { SkeletonGrid } from '@/components/shared/SkeletonComposites'
-
-interface HomePageClientProps {
-  stats: HomeStats
-  featuredSellers: any[]
-  recentProducts: Product[]
-  categories: any[]
-  testimonials: any[]
-  lang: Language
-}
-
-export function HomePageClient({ stats, featuredSellers, recentProducts, categories, testimonials, lang }: HomePageClientProps) {
-  return (
-    <>
-      <MobileLanguageSelector />
-      <SectionErrorBoundary name="HeroSection" lang={lang}>
-        <HeroSection stats={stats} />
-      </SectionErrorBoundary>
-
-      <SectionErrorBoundary name="QuickActionsCard" lang={lang}>
-        <QuickActionsCard />
-      </SectionErrorBoundary>
-
-      <SectionErrorBoundary name="TrustBadges" lang={lang}>
-        <FadeInView>
-          <TrustBadges />
-        </FadeInView>
-      </SectionErrorBoundary>
-
-      <SectionErrorBoundary name="GetStartedSteps" lang={lang}>
-        <GetStartedSteps />
-      </SectionErrorBoundary>
-
-      <SectionErrorBoundary name="CategoryGrid" lang={lang}>
-        <CategoryGrid categories={categories} />
-      </SectionErrorBoundary>
-
-      {recentProducts.length > 0 && (
-        <SectionErrorBoundary name="NewProducts" lang={lang}>
-          <FadeInView>
-            <Suspense fallback={
-              <div className="section"><SkeletonGrid count={4} className="grid-cols-2 sm:grid-cols-4" /></div>
-            }>
-              <section className="section">
-                <div className="page-container">
-                  <SectionHeading
-                    title={t("newProducts", lang)}
-                    action={
-                      <Link href="/search?sort=newest" className="text-sm font-semibold text-brand-600 dark:text-brand-300 whitespace-nowrap hover:underline">
-                        {t("seeAll", lang)} →
-                      </Link>
-                    }
-                    className="mb-4"
-                  />
-                  <StaggerGrid className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                    {recentProducts.slice(0, 4).map((product) => (
-                      <StaggerItem key={product.id}>
-                        <ProductCard product={product} />
-                      </StaggerItem>
-                    ))}
-                  </StaggerGrid>
-                </div>
-              </section>
-            </Suspense>
-          </FadeInView>
-        </SectionErrorBoundary>
-      )}
-
-      <SectionErrorBoundary name="FeaturedSellersShowcase" lang={lang}>
-        <FadeInView>
-          <Suspense fallback={<div className="h-64 w-full rounded-2xl bg-muted animate-pulse" />}>
-            <FeaturedSellersShowcase sellers={featuredSellers} />
-          </Suspense>
-        </FadeInView>
-      </SectionErrorBoundary>
-
-      <SectionErrorBoundary name="ShippingSteps" lang={lang}>
-        <FadeInView>
-          <section className="section">
-            <div className="page-container">
-              <ShippingSteps />
-            </div>
-          </section>
-        </FadeInView>
-      </SectionErrorBoundary>
-
-      <SectionErrorBoundary name="TestimonialsSection" lang={lang}>
-        <TestimonialsSection testimonials={testimonials} />
-      </SectionErrorBoundary>
-
-      <SectionErrorBoundary name="ReelsFeed" lang={lang}>
-        <ReelsFeed lang={lang} />
-      </SectionErrorBoundary>
-
-      <SectionErrorBoundary name="BottomCTA" lang={lang}>
-        <section className="relative isolate overflow-hidden bg-gradient-to-r from-brand-600 via-brand-500 to-amber-500 py-14 sm:py-16 animate-gradient-pan">
-          <div className="absolute -top-10 -left-10 w-40 h-40 rounded-full bg-white/10 animate-pulse-glow" />
-          <div className="absolute -bottom-12 -right-12 w-48 h-48 rounded-full bg-white/10 animate-pulse-glow" style={{ animationDelay: '2s' }} />
-          <div className="page-container relative text-center">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-white/90 text-[11px] font-bold tracking-wide uppercase mb-4">
-              {t("limitedTimeOffer", lang)}
-            </span>
-            <h2 className="font-display font-black text-2xl sm:text-3xl text-white mb-2">
-              {t("bottomCtaTitleV2", lang)}
-            </h2>
-            <p className="text-white/85 text-sm sm:text-base mb-6 max-w-md mx-auto">
-              {t("bottomCtaSubtitleV2", lang)}
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Link href="/register" className="inline-flex items-center gap-2 px-6 py-3 bg-white text-brand-600 font-bold rounded-xl text-sm hover:bg-brand-50 transition-all shadow-lg hover:-translate-y-0.5 active:scale-95">
-                {t("gs1Cta", lang)}
-              </Link>
-              <Link href="/search" className="inline-flex items-center gap-2 px-6 py-3 bg-white/15 text-white font-semibold rounded-xl text-sm hover:bg-white/25 transition-all border border-white/30 hover:-translate-y-0.5 active:scale-95">
-                {t("browse", lang)}
-              </Link>
-            </div>
-          </div>
-        </section>
-      </SectionErrorBoundary>
-      <Footer />
-    </>
-  )
+import Footer from '@/components/layout/Footer'
+interface Props{stats:HomeStats;featuredSellers:any[];recentProducts:Product[];categories:any[];testimonials:any[];lang:Language}
+export function HomePageClient({stats,featuredSellers,recentProducts,categories}:Props){
+ const lang=useLangStore(s=>s.lang);const sw=lang==='sw';const featured=recentProducts.find(p=>/jewel|urembo|jewelry/i.test(p.name)&&p.images?.length)||recentProducts.find(p=>p.images?.length)||recentProducts[0];const photo=featured?.images?.find(i=>i.is_primary)??featured?.images?.[0];const products=recentProducts.filter(p=>p.stock_quantity>0);const visible=products.length?products:recentProducts
+ return <><div className="page-container pt-5 sm:pt-8 sm:pb-8">
+ <div className="hidden items-stretch overflow-hidden rounded-lg border sm:grid border-[#dbe2d9] bg-[#edf2e9] dark:border-border dark:bg-card md:grid-cols-[1.05fr_1fr]"><div className="flex flex-col justify-center px-6 py-7 sm:px-10 sm:py-9 lg:px-12"><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#38634f] dark:text-brand-300"><span className="h-px w-7 bg-[#38634f]"/>{sw?'Soko la Zanzibar':'Zanzibar marketplace'}</div><h1 className="mt-3 max-w-lg font-display text-[34px] font-semibold leading-[1.09] tracking-[-.045em] text-[#173e35] dark:text-white sm:text-[46px] lg:text-[52px]">{sw?'Bidhaa za karibu, kwa maisha yako.':'Local finds for everyday life.'}</h1><p className="mt-3 max-w-[390px] text-[15px] leading-relaxed text-[#4d6055] dark:text-muted-foreground">{sw?'Gundua bidhaa kutoka kwa maduka ya Zanzibar. Chagua unachopenda na agiza moja kwa moja.':'Discover products from Zanzibar shops. Find what you love and place your order directly.'}</p><div className="mt-5 flex flex-wrap items-center gap-4"><Link href="/search" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#17483c] px-5 text-sm font-semibold text-white hover:bg-[#0d3229]">{sw?'Nunua sasa':'Explore products'}<ArrowRight className="size-4"/></Link><Link href="/sellers" className="text-sm font-semibold text-[#17483c] underline underline-offset-4 dark:text-brand-300">{sw?'Tazama maduka':'Explore stores'}</Link></div></div>
+ <div className="relative min-h-[205px] overflow-hidden bg-white dark:bg-ink-900 md:min-h-[315px]">{featured&&photo?<Link href={`/products/${featured.slug}`} aria-label={featured.name} className="group block h-full min-h-[205px] md:min-h-[315px]"><Image src={photo.url} alt={featured.name} fill priority sizes="(min-width:768px) 50vw,100vw" className="object-contain p-6 transition-transform duration-500 group-hover:scale-[1.02]"/><span className="absolute left-4 top-4 rounded border border-[#dde3db] bg-white px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.09em] text-[#17483c]">{sw?'Kutoka dukani':'From the catalogue'}</span><div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 border-t border-[#e5e9e1] bg-white/95 px-5 py-3 dark:border-border dark:bg-card"><div className="min-w-0"><div className="truncate text-sm font-semibold text-foreground">{featured.name}</div><div className="text-sm font-bold text-[#17483c] dark:text-brand-300">{formatTZS(featured.price,lang)}</div></div><div className="grid size-9 shrink-0 place-items-center rounded border border-border"><ArrowUpRight className="size-4 text-foreground"/></div></div></Link>:<Image src="/dddd.webp" alt="Zanzibar" fill priority className="object-cover"/>}</div></div>
+ <div className="mb-4 sm:hidden"><p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Zanzibar, Tanzania</p><h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-foreground">{sw?'Tafuta unachohitaji':'Find what you need'}</h1><p className="mt-1 text-xs text-muted-foreground">{stats.products_available} {sw?'bidhaa sokoni':'products in the marketplace'}</p></div><section className="mt-3 sm:mt-7" aria-label={sw?'Vinjari kwa kategoria':'Browse categories'}><div className="flex items-center justify-between gap-4"><h2 className="text-sm font-semibold text-foreground">{sw?'Vinjari kwa kategoria':'Browse by category'}</h2><Link href="/search" className="text-xs font-semibold text-[#17483c] hover:underline dark:text-brand-300">{sw?'Ona zote':'View all'} <ChevronRight className="inline size-3.5"/></Link></div><div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-hide sm:flex-wrap">{categories.map((c:any)=><Link href={`/search?category=${encodeURIComponent(c.slug)}`} key={c.id} className="shrink-0 rounded-full border border-[#dce2da] bg-white px-3.5 py-2 sm:rounded-md text-[13px] font-medium text-foreground hover:border-[#17483c] hover:text-primary dark:border-border dark:bg-card">{sw?c.name_sw:c.name_en}</Link>)}</div></section>
+ <section className="mt-5 sm:mt-10"><div className="mb-4 flex items-end justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[.13em] text-[#607368] dark:text-muted-foreground">{sw?'Sokoni sasa':'Available now'}</p><h2 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-.03em] text-foreground sm:text-[30px]">{sw?'Gundua bidhaa':'Discover products'}</h2></div><Link href="/search?sort=newest" className="flex shrink-0 items-center gap-1 border-b border-[#17483c] pb-1 text-sm font-semibold text-[#17483c] dark:border-brand-300 dark:text-brand-300">{sw?'Ona bidhaa zote':'Shop all'}<ArrowRight className="size-4"/></Link></div>{visible.length?<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:gap-5">{visible.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<div className="rounded-lg border border-border bg-card p-10 text-center text-muted-foreground"><ShoppingBag className="mx-auto mb-3 size-9"/>{sw?'Bidhaa zitaonekana hapa zikichapishwa.':'Published products will appear here.'}</div>}</section>
+ {featuredSellers.length>0&&<section className="mt-10"><div className="mb-4 flex items-end justify-between"><h2 className="text-2xl font-semibold tracking-tight">{sw?'Maduka ya karibu':'Local stores'}</h2><Link href="/sellers" className="text-sm font-semibold text-primary">{sw?'Ona yote':'View all'} →</Link></div><div className="grid gap-3 sm:grid-cols-3">{featuredSellers.map(s=><Link key={s.id} href={`/sellers/${s.store_slug}`} className="flex items-center gap-3 rounded-lg border border-border bg-card p-4"><div className="relative grid size-12 place-items-center overflow-hidden rounded bg-muted">{s.logo_url?<Image src={s.logo_url} alt="" fill className="object-cover" sizes="48px"/>:<Store className="size-5"/>}</div><div className="flex-1"><p className="font-semibold">{s.store_name}</p><p className="text-xs text-muted-foreground">{sw?'Tembelea duka':'Visit store'}</p></div><ArrowUpRight className="size-4"/></Link>)}</div></section>}
+ <section className="mt-10 grid gap-0 divide-y divide-[#dce2da] rounded-lg border border-[#dce2da] bg-white px-5 dark:divide-border dark:border-border dark:bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0"><Link href="/help/shipping" className="flex gap-3 py-5 sm:px-4"><Truck className="mt-1 size-5 shrink-0 text-[#17483c] dark:text-brand-300"/><div><p className="font-semibold">{sw?'Usafirishaji':'Delivery'}</p><p className="text-sm text-muted-foreground">{sw?'Ona maeneo na gharama.':'See zones and delivery costs.'}</p></div></Link><Link href="/orders" className="flex gap-3 py-5 sm:px-4"><PackageCheck className="mt-1 size-5 shrink-0 text-[#17483c] dark:text-brand-300"/><div><p className="font-semibold">{sw?'Fuatilia maagizo':'Track your orders'}</p><p className="text-sm text-muted-foreground">{sw?'Tazama hali ya agizo lako.':'Check your order status.'}</p></div></Link><Link href="/contact" className="flex gap-3 py-5 sm:px-4"><MapPin className="mt-1 size-5 shrink-0 text-[#17483c] dark:text-brand-300"/><div><p className="font-semibold">{sw?'Msaada wa karibu':'Local help'}</p><p className="text-sm text-muted-foreground">{sw?'Wasiliana na Zanshop.':'Contact the Zanshop team.'}</p></div></Link></section>
+ </div><Footer/></>
 }

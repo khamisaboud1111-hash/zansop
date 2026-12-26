@@ -1,0 +1,10 @@
+import {describe,it,expect,vi,beforeEach} from 'vitest'
+vi.mock('@/lib/supabase/server',()=>({createServerClient:vi.fn()}))
+import {createServerClient} from '@/lib/supabase/server'
+import {GET,PUT} from './route'
+import {NextRequest} from 'next/server'
+const profile={full_name:'Buyer',phone:'0712345678',delivery_zone:'stone_town',delivery_address:'Stone Town market'}
+const saved={delivery_name:'Recipient',delivery_phone:'0712345678',delivery_zone:'west_zanzibar',delivery_address:'Mombasa Road',notes:'Call on arrival'}
+function mockDetails(savedDetails:typeof saved|null){const q=(data:any)=>({select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),maybeSingle:vi.fn().mockResolvedValue({data,error:null}),order:vi.fn().mockResolvedValue({data,error:null}),upsert:vi.fn().mockResolvedValue({error:null})});const customer=q(savedDetails);const from=vi.fn((t:string)=>t==='profiles'?q(profile):t==='customer_delivery_details'?customer:q([{zone:'stone_town',fee:2000}]));vi.mocked(createServerClient).mockReturnValue({auth:{getUser:vi.fn().mockResolvedValue({data:{user:{id:'buyer1'}}})},from} as unknown as ReturnType<typeof createServerClient>);return customer}
+beforeEach(()=>vi.clearAllMocks())
+describe('saved delivery details',()=>{it('uses existing profile information for first checkout',async()=>{mockDetails(null);const j=await (await GET()).json();expect(j.details.delivery_name).toBe('Buyer');expect(j.details.delivery_address).toBe(profile.delivery_address);expect(j.is_saved).toBe(false)});it('prefers explicitly saved recipient address',async()=>{mockDetails(saved);const j=await(await GET()).json();expect(j.details).toEqual(saved);expect(j.is_saved).toBe(true)});it('saves to the signed-in buyer only',async()=>{const c=mockDetails(null);const req=new NextRequest('http://localhost/api/checkout/details',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...saved,buyer_id:'other-person'})});expect((await PUT(req)).status).toBe(200);expect(c.upsert).toHaveBeenCalledWith(expect.objectContaining({buyer_id:'buyer1',delivery_address:saved.delivery_address}),{onConflict:'buyer_id'})})})

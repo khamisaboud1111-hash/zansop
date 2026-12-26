@@ -1,126 +1,19 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-
-vi.mock('@/lib/supabase/admin', () => ({
-  createAdminClient: vi.fn(),
-}))
-
-vi.mock('@/lib/payments/aggregator', () => ({
-  isValidWebhookSignature: vi.fn((headerValue: string | null) => {
-    const expected = process.env.FLUTTERWAVE_SECRET_HASH;
-    return Boolean(expected && headerValue === expected);
-  }),
-  verifyTransaction: vi.fn(),
-}))
-
-import { NextRequest } from 'next/server'
-import { POST } from './route'
-import { isValidWebhookSignature, verifyTransaction } from '@/lib/payments/aggregator'
-import { createAdminClient } from '@/lib/supabase/admin'
-
-const mockedIsValidSignature = isValidWebhookSignature as ReturnType<typeof vi.fn>
-const mockedVerifyTransaction = verifyTransaction as ReturnType<typeof vi.fn>
-const mockedCreateAdminClient = createAdminClient as ReturnType<typeof vi.fn>
-
-function makeRequest(body: any, headers: Record<string, string> = {}) {
-  return new NextRequest('http://localhost/api/payments/webhook', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-  })
-}
-
-describe('POST /api/payments/webhook', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    process.env.FLUTTERWAVE_SECRET_HASH = 'test-secret-hash'
-  })
-
-  afterEach(() => {
-    delete process.env.FLUTTERWAVE_SECRET_HASH
-  })
-
-  it('rejects request without valid signature', async () => {
-    const req = makeRequest({ data: { id: '123' } }, { 'verif-hash': 'invalid' })
-    const res = await POST(req)
-    expect(res.status).toBe(401)
-  })
-
-  it('rejects request with missing signature', async () => {
-    const req = makeRequest({ data: { id: '123' } })
-    const res = await POST(req)
-    expect(res.status).toBe(401)
-  })
-
-  it('rejects invalid JSON', async () => {
-    const req = new NextRequest('http://localhost/api/payments/webhook', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'verif-hash': 'test-secret-hash' },
-      body: 'not json',
-    })
-    const res = await POST(req)
-    expect(res.status).toBe(400)
-  })
-
-  it('rejects when transaction verification fails', async () => {
-    const { verifyTransaction } = await import('@/lib/payments/aggregator')
-    const mockedVerifyTransaction = vi.mocked(verifyTransaction)
-    mockedVerifyTransaction.mockResolvedValue({ verified: false })
-    
-    const req = makeRequest({ data: { id: 'tx-123' } }, { 'verif-hash': 'test-secret-hash' })
-    const res = await POST(req)
-    expect(res.status).toBe(502)
-  })
-
-  it('rejects when amount is less than order total', async () => {
-    const { verifyTransaction } = await import('@/lib/payments/aggregator')
-    const mockedVerifyTransaction = vi.mocked(verifyTransaction)
-    mockedVerifyTransaction.mockResolvedValue({
-      verified: true,
-      status: 'successful',
-      amount: 500,
-      orderId: undefined,
-      txRef: 'tx-ref-1',
-    })
-    const mockSupabase = {
-      from: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'order-1' } }),
-      single: vi.fn().mockResolvedValue({ data: { id: 'order-1', total_amount: 10000, payment_confirmed: false, status: 'pending' } }),
-      update: vi.fn().mockReturnThis(),
-    }
-    const { createAdminClient } = await import('@/lib/supabase/admin')
-    const mockedCreateAdminClient = vi.mocked(createAdminClient)
-    mockedCreateAdminClient.mockReturnValue(mockSupabase as unknown as ReturnType<typeof createAdminClient>)
-    const req = makeRequest({ data: { id: 'tx-123' } }, { 'verif-hash': 'test-secret-hash' })
-    const res = await POST(req)
-    expect(res.status).toBe(422)
-  })
-
-  it('accepts already-processed orders idempotently', async () => {
-    const { verifyTransaction } = await import('@/lib/payments/aggregator')
-    const mockedVerifyTransaction = vi.mocked(verifyTransaction)
-    mockedVerifyTransaction.mockResolvedValue({
-      verified: true,
-      status: 'successful',
-      amount: 10000,
-      orderId: 'order-1',
-      txRef: undefined,
-    })
-    const mockSupabase = {
-      from: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      single: vi.fn().mockResolvedValue({ data: { id: 'order-1', total_amount: 10000, payment_confirmed: true, status: 'confirmed' } }),
-    }
-    const { createAdminClient } = await import('@/lib/supabase/admin')
-    const mockedCreateAdminClient = vi.mocked(createAdminClient)
-    mockedCreateAdminClient.mockReturnValue(mockSupabase as unknown as ReturnType<typeof createAdminClient>)
-    const req = makeRequest({ data: { id: 'tx-123' } }, { 'verif-hash': 'test-secret-hash' })
-    const res = await POST(req)
-    expect(res.status).toBe(200)
-    const json = await res.json()
-    expect(json.already_processed).toBe(true)
-  })
+import {describe,it,expect,vi,beforeEach} from 'vitest'
+import {NextRequest} from 'next/server'
+vi.mock('@/lib/supabase/admin',()=>({createAdminClient:vi.fn()}))
+vi.mock('@/lib/payments/aggregator',()=>({isValidWebhookSignature:vi.fn((v)=>v==='valid'),verifyTransaction:vi.fn()}))
+import {POST} from './route'
+import {verifyTransaction} from '@/lib/payments/aggregator'
+import {createAdminClient} from '@/lib/supabase/admin'
+const rpc=vi.fn();const request=(body:unknown,signature='valid')=>new NextRequest('http://localhost/api/payments/webhook',{method:'POST',headers:{'verif-hash':signature,'content-type':'application/json'},body:JSON.stringify(body)})
+const good={verified:true,status:'successful',currency:'TZS',amount:1000,txRef:'ref'}
+beforeEach(()=>{vi.clearAllMocks();vi.mocked(createAdminClient).mockReturnValue({rpc} as unknown as ReturnType<typeof createAdminClient>)})
+describe('verified payment webhook',()=>{
+ it('rejects unauthenticated callback',async()=>expect((await POST(request({data:{id:1}},'bad'))).status).toBe(401))
+ it('rejects missing transaction',async()=>expect((await POST(request({}))).status).toBe(400))
+ it('fails closed when provider verification fails',async()=>{vi.mocked(verifyTransaction).mockResolvedValue({verified:false});expect((await POST(request({data:{id:1}}))).status).toBe(502);expect(rpc).not.toHaveBeenCalled()})
+ it('does not confirm cancelled or failed payment',async()=>{vi.mocked(verifyTransaction).mockResolvedValue({...good,status:'failed'});expect((await POST(request({data:{id:1}}))).status).toBe(200);expect(rpc).not.toHaveBeenCalled()})
+ it('rejects a wrong currency',async()=>{vi.mocked(verifyTransaction).mockResolvedValue({...good,currency:'USD'});expect((await POST(request({data:{id:1}}))).status).toBe(422);expect(rpc).not.toHaveBeenCalled()})
+ it('returns non-success for a mismatched payment',async()=>{vi.mocked(verifyTransaction).mockResolvedValue(good);rpc.mockResolvedValue({data:{success:false}});expect((await POST(request({data:{id:1}}))).status).toBe(422)})
+ it('records verified details idempotently via the DB',async()=>{vi.mocked(verifyTransaction).mockResolvedValue(good);rpc.mockResolvedValue({data:{success:true,already_processed:true}});const r=await POST(request({data:{id:1}}));expect(await r.json()).toEqual({success:true,already_processed:true});expect(rpc).toHaveBeenCalledWith('confirm_hosted_payment',{p_tx_ref:'ref',p_transaction_id:'1',p_amount:1000,p_currency:'TZS'})})
 })
-

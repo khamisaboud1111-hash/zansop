@@ -24,8 +24,13 @@ export async function GET(req: NextRequest) {
   const category = searchParams.get('category')
   const search   = searchParams.get('search')
   const sort     = searchParams.get('sort') ?? 'newest'
-  const page     = Number(searchParams.get('page') ?? '1')
-  const pageSize = Number(searchParams.get('pageSize') ?? '20')
+  const madeInZanzibar = searchParams.get('made_in_zanzibar') === 'true'
+  const min = searchParams.get('min_price'); const max = searchParams.get('max_price')
+  const inStock = searchParams.get('in_stock') === 'true'
+  const validPrice = (v: string|null) => v === null || (Number.isFinite(Number(v)) && Number(v) >= 0)
+  if (!validPrice(min) || !validPrice(max) || (min !== null && max !== null && Number(min)>Number(max))) return NextResponse.json({error:'Invalid price range'},{status:400})
+  const page     = Math.max(1, Math.min(10000, Math.floor(Number(searchParams.get('page')) || 1)))
+  const pageSize = Math.max(1, Math.min(60, Math.floor(Number(searchParams.get('pageSize')) || 20)))
   const from = (page - 1) * pageSize
   const to   = from + pageSize - 1
 
@@ -49,6 +54,10 @@ export async function GET(req: NextRequest) {
     .eq('status', 'active')
     .range(from, to)
 
+  if (madeInZanzibar) query = query.eq('is_made_in_zanzibar', true)
+  if (min !== null) query = query.gte('price',Number(min))
+  if (max !== null) query = query.lte('price',Number(max))
+  if (inStock) query = query.gt('stock_quantity',0)
   if (categoryId) query = query.eq('category_id', categoryId)
   if (search)     query = query.ilike('name', `%${search}%`)
 

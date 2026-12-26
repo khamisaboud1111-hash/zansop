@@ -6,7 +6,7 @@ const SELLER_ROUTES = ['/seller']
 const RIDER_ROUTES = ['/rider']
 const PROTECTED_ROUTES = ['/orders', '/wishlist', '/notifications', '/checkout', '/messages']
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password']
-const PUBLIC_PREFIXES = ['/products', '/sellers', '/search', '/categories', '/policies', '/onboarding', '/welcome', '/_next', '/api', '/favicon.ico', '/login', '/register', '/forgot-password', '/update-password']
+const PUBLIC_PREFIXES = ['/cart', '/category', '/about', '/contact', '/help', '/privacy', '/terms', '/products', '/sellers', '/search', '/categories', '/policies', '/onboarding', '/welcome', '/_next', '/api', '/favicon.ico', '/login', '/register', '/forgot-password', '/update-password']
 
 // Rate limiting is intentionally NOT enforced here on the Edge Runtime.
 // An in-memory Map would be per-instance and ineffective across serverless
@@ -39,9 +39,11 @@ export async function middleware(req: NextRequest) {
     url.search = ''
     url.searchParams.set('mode', authTarget)
     const redirect = req.nextUrl.searchParams.get('redirect')
-    if (redirect && redirect.startsWith('/')) {
+    if (redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\')) {
       url.searchParams.set('redirect', redirect)
     }
+    const type = req.nextUrl.searchParams.get('type')
+    if (type && ['buyer','seller','rider'].includes(type)) url.searchParams.set('type', type)
     return NextResponse.redirect(url)
   }
 
@@ -79,20 +81,6 @@ export async function middleware(req: NextRequest) {
   )
 
 const { data: { user } } = await supabase.auth.getUser()
-
-  // Welcome page logic: redirect unauthenticated users from root to /welcome
-  // and authenticated users from /welcome to root (marketplace)
-  if (pathname === '/') {
-    if (!user) {
-      return NextResponse.redirect(new URL('/welcome', req.url))
-    }
-    // Authenticated users stay at root (marketplace)
-    return res
-  }
-
-  if (pathname === '/welcome' && user) {
-    return NextResponse.redirect(new URL('/', req.url))
-  }
 
   // Protect routes that require authentication
   const needsAuth = 

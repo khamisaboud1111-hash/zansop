@@ -1,496 +1,68 @@
 'use client'
 
-import { useState, useCallback, useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { Package, MapPin, CreditCard, CheckCircle, Loader2, Phone } from 'lucide-react'
-import { useCartStore, useLangStore, selectCartSubtotal } from '@/store'
-import { PAYMENT_METHODS, toPaymentProvider } from '@/utils'
+import { MapPin, ChevronRight, Truck, Smartphone, Wallet, Check, ArrowLeft, LockKeyhole, Loader2, ShoppingBag, AlertCircle, Clock3, Package } from 'lucide-react'
+import { useCartStore, useLangStore } from '@/store'
 import { formatTZS } from '@/utils'
-import { t, type Language } from '@/i18n/translations'
-import type { DeliveryZone } from '@/types'
-import toast from 'react-hot-toast'
-import { PaymentStepperCompact } from '@/components/checkout/PaymentStepper'
+import { deliveryDetailsSchema, type DeliveryDetails, type CheckoutQuote } from '@/lib/checkout/schema'
 import { DeliveryZoneAutoDetect } from '@/components/checkout/DeliveryZoneAutoDetect'
-import { getDefaultDeliveryZones } from '@/lib/deliveryZones'
-import { PremiumCard } from '@/components/ui/PremiumCard'
-import { PremiumCardHeader } from '@/components/ui/PremiumCard'
-import { GlassInput, GlassSelect } from '@/components/ui/GlassInput'
-import { PremiumButton } from '@/components/ui/PremiumButton'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
+import toast from 'react-hot-toast'
+import type { DeliveryZone } from '@/types'
 
-function makeSchema(lang: Language) {
-  return z.object({
-    delivery_name: z.string().min(2, t('nameRequired', lang)),
-    delivery_phone: z.string().min(10, t('phoneRequired', lang)),
-    delivery_zone: z.string().min(1, t('selectZoneRequired', lang)),
-    delivery_address: z.string().min(5, t('addressRequired', lang)),
-    payment_method: z.string().min(1, t('paymentMethodRequired', lang)),
-    payment_reference: z.string().optional(),
-    notes: z.string().optional(),
-  })
+type Zone = {zone:DeliveryZone;name_sw:string;name_en:string;fee:number;estimated_days:number}
+type DraftDetails = Omit<DeliveryDetails,'delivery_zone'> & {delivery_zone:DeliveryZone|''}
+type Payment = 'cod'|'mpesa'
+const emptyDetails:DraftDetails={delivery_name:'',delivery_phone:'',delivery_address:'',delivery_zone:'',notes:''}
+const field='w-full rounded-xl border border-border bg-background px-3.5 py-3 text-base text-foreground outline-none focus:border-[#17483c] focus:ring-2 focus:ring-[#17483c]/20'
+const action='inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#17483c] px-5 text-sm font-semibold text-white hover:bg-[#0d3229] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary'
+
+async function checkoutKey(payload:object):Promise<string>{
+ // A transient retry or a page reload must use the same checkout ID. No address or phone is stored in the browser.
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)))
+ const signature=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
+ try{const previous=JSON.parse(sessionStorage.getItem('zanshop-checkout-request')??'null');if(previous?.signature===signature&&typeof previous?.id==='string')return previous.id;const id=crypto.randomUUID();sessionStorage.setItem('zanshop-checkout-request',JSON.stringify({signature,id}));return id}catch{return crypto.randomUUID()}
 }
 
-type FormData = z.infer<ReturnType<typeof makeSchema>>
+function DeliveryEditor({open,onOpenChange,details,zones,sw,onApply}: {open:boolean;onOpenChange:(open:boolean)=>void;details:DraftDetails;zones:Zone[];sw:boolean;onApply:(data:DeliveryDetails,save:boolean)=>Promise<void>}){
+ const [remember,setRemember]=useState(true);const [saving,setSaving]=useState(false);const [failure,setFailure]=useState('')
+ const {register,handleSubmit,reset,setValue,watch,formState:{errors}}=useForm<DeliveryDetails>({resolver:zodResolver(deliveryDetailsSchema),defaultValues:details as DeliveryDetails})
+ useEffect(()=>{if(open){reset(details as DeliveryDetails);setFailure('')}},[open,details,reset])
+ const zone=watch('delivery_zone');const err=(key:keyof DeliveryDetails)=>errors[key]&&<span role="alert" className="block text-xs font-medium text-red-600">{sw?'Jaza taarifa sahihi.':'Enter a valid value.'}</span>
+ return <Sheet open={open} onOpenChange={value=>{if(!saving)onOpenChange(value)}}><SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-[24px] bg-card p-5 sm:mx-auto sm:mb-3 sm:max-w-xl sm:rounded-2xl sm:p-7"><SheetHeader className="pr-8 text-left"><SheetTitle className="text-2xl font-semibold tracking-tight">{sw?'Fikisha wapi?':'Where should we deliver?'}</SheetTitle><SheetDescription>{sw?'Thibitisha eneo na mtu atakayepokea agizo.':'Confirm the delivery destination and the person receiving your order.'}</SheetDescription></SheetHeader><form className="mt-5 space-y-4" onSubmit={handleSubmit(async data=>{setSaving(true);setFailure('');try{await onApply(data,remember);onOpenChange(false)}catch(e){setFailure(e instanceof Error?e.message:'Could not save details')}finally{setSaving(false)}})}><div><div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="delivery-zone" className="text-sm font-semibold">{sw?'Eneo la usafirishaji':'Delivery zone'}</label><DeliveryZoneAutoDetect currentZone={zone} onDetected={v=>setValue('delivery_zone',v,{shouldValidate:true})}/></div><select id="delivery-zone" className={`${field} mt-2`} {...register('delivery_zone')}><option value="">{sw?'Chagua eneo':'Choose zone'}</option>{zones.map(v=><option key={v.zone} value={v.zone}>{sw?v.name_sw:v.name_en} · {formatTZS(v.fee,sw?'sw':'en')}</option>)}</select>{err('delivery_zone')}</div><label className="block space-y-1.5 text-sm font-semibold">{sw?'Anwani na alama ya karibu':'Address and nearby landmark'}<textarea rows={3} className={field} autoComplete="street-address" placeholder={sw?'Mfano: Mkunazini, karibu na soko':'For example: Mkunazini, near the market'} {...register('delivery_address')}/>{err('delivery_address')}</label><div className="grid gap-4 sm:grid-cols-2"><label className="block space-y-1.5 text-sm font-semibold">{sw?'Jina la mpokeaji':'Recipient name'}<input className={field} autoComplete="name" {...register('delivery_name')}/>{err('delivery_name')}</label><label className="block space-y-1.5 text-sm font-semibold">{sw?'Nambari ya simu':'Phone number'}<input className={field} type="tel" autoComplete="tel" placeholder="0712345678" {...register('delivery_phone')}/>{err('delivery_phone')}</label></div><label className="block space-y-1.5 text-sm font-semibold">{sw?'Maelekezo ya ziada (hiari)':'Delivery instructions (optional)'}<input className={field} {...register('notes')} placeholder={sw?'Mfano: nipigie simu ukifika':'For example: call on arrival'}/></label><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-muted p-3 text-sm"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} className="size-4 accent-teal-700"/>{sw?'Hifadhi anwani hii kwa maagizo yajayo':'Save these details for future orders'}</label>{failure&&<p role="alert" className="text-sm text-red-600">{failure}</p>}<button type="submit" disabled={saving} className={`${action} w-full`}>{saving&&<Loader2 className="size-4 animate-spin"/>}{sw?'Thibitisha anwani':'Confirm delivery address'}</button></form></SheetContent></Sheet>
+}
 
-type CheckoutStep = 'delivery' | 'payment' | 'confirm'
-
-export default function CheckoutPage() {
-  const router = useRouter()
-  const { lang } = useLangStore()
-  const items = useCartStore((s) => s.items)
-  const clearCart = useCartStore((s) => s.clearCart)
-  const removeItem = useCartStore((s) => s.removeItem)
-  const updateQuantity = useCartStore((s) => s.updateQuantity)
-  const subtotal = useCartStore(selectCartSubtotal)
-  const [submitting, setSubmitting] = useState(false)
-  const [success, setSuccess] = useState<string | null>(null)
-
-  const [step, setStep] = useState<CheckoutStep>('delivery')
-  const [orderId, setOrderId] = useState<string | null>(null)
-  const [polling, setPolling] = useState(false)
-  const [paymentStatus, setPaymentStatus] = useState<'pending' | 'success' | 'failed' | null>(null)
-
-  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormData>({
-    resolver: zodResolver(makeSchema(lang)),
-    defaultValues: { payment_method: 'cod' },
-  })
-
-  const selectedZone = watch('delivery_zone') as string
-  const paymentMethod = watch('payment_method') as string
-  const fallbackZones = getDefaultDeliveryZones()
-  const deliveryFee = selectedZone ? fallbackZones.find((z) => z.zone === selectedZone)?.fee ?? 0 : 0
-  const total = subtotal + deliveryFee
-
-  const pollPaymentStatusRef = useRef<((orderId: string) => Promise<void>) | null>(null)
-
-  const pollPaymentStatus = useCallback(async (orderId: string) => {
-    if (!polling) return
-    try {
-      const res = await fetch(`/api/orders/${orderId}`)
-      const json = await res.json()
-      if (json.data?.payment_confirmed) {
-        setPaymentStatus('success')
-        setStep('confirm')
-        setPolling(false)
-        setSuccess(orderId)
-        toast.success(t('paymentConfirmed', lang) ?? 'Malipo yamehakikishwa!')
-      } else if (json.data?.status === 'cancelled') {
-        setPaymentStatus('failed')
-        setStep('payment')
-        setPolling(false)
-        toast.error(t('paymentCancelled', lang) ?? 'Malipo yamekataliwa.')
-      } else {
-        setTimeout(() => pollPaymentStatusRef.current?.(orderId), 5000)
-      }
-    } catch {
-      setTimeout(() => pollPaymentStatusRef.current?.(orderId), 10000)
-    }
-  }, [polling, lang])
-
-  useEffect(() => {
-    pollPaymentStatusRef.current = pollPaymentStatus
-  }, [pollPaymentStatus])
-
-  const formatPhone = (value: string) => {
-    let v = value.replace(/\D/g, '')
-    if (v.startsWith('0')) v = '255' + v.slice(1)
-    if (!v.startsWith('255')) v = '255' + v
-    return v
-  }
-
-  const onSubmit = useCallback(
-    async (data: FormData) => {
-      if (items.length === 0) return
-      setSubmitting(true)
-      try {
-        const orderPayload = {
-          items: items.map((item) => ({
-            product_id: item.product.id,
-            quantity: item.quantity,
-          })),
-          delivery_zone: data.delivery_zone,
-          delivery_address: data.delivery_address,
-          delivery_name: data.delivery_name,
-          delivery_phone: formatPhone(data.delivery_phone),
-          payment_method: data.payment_method,
-          payment_reference: data.payment_reference || null,
-          notes: data.notes || null,
-        }
-
-        const res = await fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(orderPayload),
-        })
-        const json = await res.json()
-
-        if (!res.ok) {
-          toast.error(`${t('error', lang)}: ${json.error ?? 'Unknown'}`)
-          setSubmitting(false)
-          return
-        }
-
-        const order = json.data
-        setOrderId(order.id)
-        setSubmitting(false)
-
-        const provider = toPaymentProvider(data.payment_method)
-
-        if (provider === 'cash_on_delivery') {
-          setStep('confirm')
-          setPaymentStatus('success')
-          setPolling(false)
-          setSuccess(order.id)
-          clearCart()
-          return
-        }
-
-        setStep('payment')
-        setPaymentStatus('pending')
-        setPolling(true)
-
-        const payRes = await fetch('/api/payments/mobile-money', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            order_id: order.id,
-            phone_number: data.delivery_phone,
-            provider,
-          }),
-        })
-        const payJson = await payRes.json()
-
-        if (payRes.ok && payJson.checkout_url) {
-          window.location.href = payJson.checkout_url
-          return
-        }
-        if (payRes.ok && payJson.reference) {
-          pollPaymentStatus(order.id)
-          return
-        }
-
-        toast.error(t('paymentInitError', lang))
-        setStep('delivery')
-        setPolling(false)
-      } catch {
-        toast.error(t('networkError', lang))
-        setStep('delivery')
-        setPolling(false)
-        setSubmitting(false)
-      }
-    },
-    [items, lang, clearCart, pollPaymentStatus]
-  )
-
-  if (success && step === 'confirm') {
-    return (
-      <div className="page-container py-16 text-center">
-        <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
-        <h1 className="font-display font-black text-2xl text-ink-900 mb-2">
-          {t('orderPlaced', lang) ?? 'Order Placed'} 🎉
-        </h1>
-        <p className="text-ink-500 text-sm mb-8">
-          {paymentStatus === 'success'
-            ? lang === 'sw'
-              ? 'Agizo lako limepokea na malipo yamehakikishwa.'
-              : 'Your order has been received and payment confirmed.'
-            : lang === 'sw'
-            ? 'Asante kwa agizo lako. Tutakupigia simu kuthibitisha malipo.'
-            : 'Thanks for your order. We will call to confirm payment.'}
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row justify-center">
-          <PremiumButton
-            variant="primary"
-            fullWidth={false}
-            size="lg"
-            onClick={() => router.push(`/orders/${success}`)}
-          >
-            {t('trackOrder', lang) ?? 'Track Order'}
-          </PremiumButton>
-          <PremiumButton
-            variant="secondary"
-            fullWidth={false}
-            size="lg"
-            onClick={() => router.push('/')}
-          >
-            {t('continueShopping', lang) ?? 'Continue Shopping'}
-          </PremiumButton>
-        </div>
-      </div>
-    )
-  }
-
-  if (items.length === 0) {
-    return (
-      <div className="page-container py-16 text-center">
-        <Package className="w-12 h-12 text-ink-300 mx-auto mb-4" />
-        <h2 className="font-semibold text-ink-700 mb-2">
-          {t('emptyCart', lang) ?? 'Your cart is empty'}
-        </h2>
-        <PremiumButton variant="primary" size="lg" onClick={() => router.push('/')}>
-          {t('startShopping', lang) ?? 'Start Shopping'}
-        </PremiumButton>
-      </div>
-    )
-  }
-
-  return (
-    <main className="pb-24 sm:pb-8 min-h-screen">
-      <div className="page-container py-4 sm:py-6">
-        <h1 className="font-display font-black text-2xl text-ink-900 mb-6">
-          {t('checkout', lang) ?? 'Checkout'}
-        </h1>
-
-        <div className="mb-8">
-          <PaymentStepperCompact
-            currentStep={
-              step === 'delivery'
-                ? 'payment'
-                : step === 'payment' && paymentStatus === 'pending'
-                ? 'processing'
-                : step === 'confirm'
-                ? 'confirmed'
-                : ('payment' as const)
-            }
-            lang={lang}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 space-y-6">
-            {step === 'delivery' && (
-              <PremiumCard padding="md" hover={false}>
-                <PremiumCardHeader
-                  title={t('deliveryDetails', lang) ?? 'Delivery Details'}
-                  subtitle={t('deliverySubtitle', lang) ?? 'Tell us where to deliver your order'}
-                />
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-                  <div className="grid grid-cols-2 gap-4">
-                    <GlassInput
-                      label={t('fullName', lang) ?? 'Full Name'}
-                      error={errors.delivery_name?.message}
-                      leftIcon={<Phone className="w-4 h-4" />}
-                      {...register('delivery_name')}
-                      placeholder={t('yourName', lang) ?? 'John Doe'}
-                      required
-                    />
-                    <GlassInput
-                      label={t('phone', lang) ?? 'Phone'}
-                      error={errors.delivery_phone?.message}
-                      leftIcon={<Phone className="w-4 h-4" />}
-                      {...register('delivery_phone')}
-                      placeholder="255777000000"
-                      inputMode="tel"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-semibold text-white/80 mb-0">
-                        {t('selectZone', lang) ?? 'Delivery Zone'}
-                      </label>
-                      <DeliveryZoneAutoDetect
-                        currentZone={selectedZone}
-                        onDetected={(zone) =>
-                          setValue('delivery_zone', zone, { shouldValidate: true })
-                        }
-                      />
-                    </div>
-                    <GlassSelect
-                      label=""
-                      error={errors.delivery_zone?.message}
-                      {...register('delivery_zone')}
-                      required
-                    >
-                      <option value="">{t('chooseZone', lang) ?? 'Choose a zone'}</option>
-                      {fallbackZones.map((zone) => (
-                        <option key={zone.zone} value={zone.zone}>
-                          {lang === 'sw' ? zone.name_sw : zone.name_en} — {formatTZS(zone.fee, lang)} ({zone.estimated_days} {t('days', lang)})
-                        </option>
-                      ))}
-                    </GlassSelect>
-                    {errors.delivery_zone && (
-                      <p className="mt-1 text-xs text-rose-200">{errors.delivery_zone.message}</p>
-                    )}
-                  </div>
-                  <GlassInput
-                    label={t('deliveryAddress', lang) ?? 'Delivery Address'}
-                    error={errors.delivery_address?.message}
-                    {...register('delivery_address')}
-                    placeholder={t('addressPlaceholder', lang) ?? 'Street, building, area'}
-                    required
-                  />
-                  <PremiumButton
-                    type="submit"
-                    variant="primary"
-                    fullWidth
-                    size="lg"
-                    loading={submitting && step === 'delivery'}
-                    disabled={submitting}
-                  >
-                    {t('continueToPayment', lang) ?? 'Continue to Payment'}
-                  </PremiumButton>
-                </form>
-              </PremiumCard>
-            )}
-
-            {step === 'payment' && (
-              <PremiumCard padding="md" hover={false}>
-                <PremiumCardHeader
-                  title={t('paymentMethod', lang) ?? 'Payment Method'}
-                  subtitle={t('paymentSubtitle', lang) ?? 'Choose how you would like to pay'}
-                />
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    {PAYMENT_METHODS.map((pm) => {
-                      const current = paymentMethod === pm.id
-                      return (
-                        <label
-                          key={pm.id}
-                          className={
-                            current
-                              ? 'flex items-center gap-2 p-3 rounded-xl border-2 border-brand-500 bg-brand-50 dark:bg-brand-500/10 cursor-pointer transition-colors'
-                              : 'flex items-center gap-2 p-3 rounded-xl border-2 border-white/20 bg-white/5 hover:bg-white/10 dark:hover:bg-white/10 cursor-pointer transition-colors'
-                          }
-                        >
-                          <input
-                            {...register('payment_method')}
-                            type="radio"
-                            value={pm.id}
-                            className="sr-only"
-                            required
-                          />
-                          <span className="text-lg">{pm.icon}</span>
-                          <span className="font-semibold text-sm text-white">
-                            {pm.label}
-                          </span>
-                        </label>
-                      )
-                    })}
-                  </div>
-                  <GlassInput
-                    label={t('paymentReference', lang) ?? 'Payment Reference (MPESA code)'}
-                    hint={t('paymentReferenceHint', lang) ?? 'Enter the reference code you received'}
-                    {...register('payment_reference')}
-                    placeholder={t('paymentReferencePlaceholder', lang)}
-                    leftIcon={<Phone className="w-4 h-4" />}
-                  />
-                  <GlassInput
-                    label={t('additionalNotes', lang) ?? 'Additional Notes'}
-                    hint={t('notesHint', lang) ?? 'Any special delivery instructions?'}
-                    {...register('notes')}
-                    placeholder={t('notesPlaceholder', lang)}
-                  />
-                  <PremiumButton
-                    type="submit"
-                    variant="primary"
-                    fullWidth
-                    size="lg"
-                    loading={submitting && step === 'payment'}
-                    disabled={submitting || polling}
-                  >
-                    {paymentStatus === 'pending' && polling
-                      ? t('confirmingPayment', lang) ?? 'Confirming payment…'
-                      : t('placeOrder', lang) ?? 'Place Order'}
-                  </PremiumButton>
-                  <p className="text-xs text-ink-400 text-center mt-3">
-                    {t('callToConfirmPayment', lang) ?? 'We will call to confirm your payment.'}
-                  </p>
-                </form>
-              </PremiumCard>
-            )}
-          </div>
-
-          <div className="lg:col-span-5">
-            <div className="lg:sticky lg:top-24">
-              <PremiumCard padding="sm" hover={false}>
-                <PremiumCardHeader
-                  title={t('orderSummary', lang) ?? 'Order Summary'}
-                  className="mb-4"
-                />
-                <div className="space-y-3 text-sm mb-6">
-                  <div className="flex justify-between text-ink-400">
-                    <span>{t('items', lang) ?? 'Items'}</span>
-                    <span>{items.reduce((s, i) => s + i.quantity, 0)}</span>
-                  </div>
-                  {items.map(({ product, quantity }) => (
-                    <div key={product.id} className="flex items-center justify-between gap-3 mb-2">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-ink-700 dark:text-ink-300 truncate">
-                          {product.name}
-                        </p>
-                        <p className="text-[10px] text-ink-500 dark:text-ink-500">
-                          {quantity} × {formatTZS(product.price)}
-                        </p>
-                      </div>
-                      <span className="text-xs font-bold text-ink-700 dark:text-ink-300">
-                        {formatTZS(product.price * quantity)}
-                      </span>
-                    </div>
-                  ))}
-                  <div className="border-t border-white/20 pt-3 mt-3">
-                    <div className="flex justify-between text-ink-700 dark:text-ink-300 mb-1">
-                      <span>{t('subtotal', lang) ?? 'Subtotal'}</span>
-                      <span>{formatTZS(subtotal)}</span>
-                    </div>
-                    <div className="flex justify-between text-ink-700 dark:text-ink-300 mb-1">
-                      <span>{t('deliveryFee', lang) ?? 'Delivery Fee'}</span>
-                      <span>{deliveryFee > 0 ? formatTZS(deliveryFee) : '—'}</span>
-                    </div>
-                    <div className="flex justify-between font-bold text-base text-ink-900 dark:text-white pt-2 border-t border-white/10">
-                      <span>{t('total', lang) ?? 'Total'}</span>
-                      <span>{formatTZS(total)}</span>
-                    </div>
-                  </div>
-                </div>
-                <PremiumButton
-                  onClick={() => {
-                    if (step === 'delivery') setStep('payment')
-                  }}
-                  variant="primary"
-                  fullWidth
-                  size="lg"
-                  disabled={step === 'delivery' && submitting}
-                >
-                  {step === 'delivery'
-                    ? t('continueToPayment', lang) ?? 'Continue to Payment'
-                    : t('reviewOrder', lang) ?? 'Review Order'}
-                </PremiumButton>
-                {step === 'confirm' && (
-                  <p className="text-xs text-ink-500 mt-3 text-center">
-                    {t('placeOrderToConfirm', lang) ?? 'Review your order before confirming payment.'}
-                  </p>
-                )}
-              </PremiumCard>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-white/20 bg-ink-950/90 backdrop-blur-2xl p-4 safe-bottom">
-        <PremiumCard padding="none" hover={false} className="border-none bg-transparent shadow-none">
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-ink-400">{t('total', lang) ?? 'Total'}</span>
-              <span className="font-bold text-white">{formatTZS(total)}</span>
-            </div>
-            <PremiumButton
-              onClick={() => {
-                if (step === 'delivery') setStep('payment')
-              }}
-              variant="primary"
-              fullWidth
-              size="lg"
-            >
-              {step === 'delivery'
-                ? t('continueToPayment', lang) ?? 'Continue to Payment'
-                : t('reviewOrder', lang) ?? 'Review Order'}
-            </PremiumButton>
-          </div>
-        </PremiumCard>
-      </div>
-    </main>
-  )
+export default function CheckoutPage(){
+ const router=useRouter();const lang=useLangStore(s=>s.lang);const sw=lang==='sw';const hydrated=useCartStore(s=>s.hasHydrated);const cart=useCartStore(s=>s.items);const clearCart=useCartStore(s=>s.clearCart)
+ const [details,setDetails]=useState<DraftDetails>(emptyDetails);const [zones,setZones]=useState<Zone[]>([]);const [saved,setSaved]=useState(false);const [detailsLoading,setDetailsLoading]=useState(true);const [quote,setQuote]=useState<CheckoutQuote|null>(null);const [quoteLoading,setQuoteLoading]=useState(false);const [detailsOpen,setDetailsOpen]=useState(false);const [paymentOpen,setPaymentOpen]=useState(false);const [payment,setPayment]=useState<Payment>('cod');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [quoteError,setQuoteError]=useState('');const [createdOrder,setCreatedOrder]=useState<string|null>(null);const inFlight=useRef(false);const quoteRequest=useRef(0)
+ const lineKey=JSON.stringify(cart.map(i=>({product_id:i.product.id,quantity:i.quantity})).sort((a,b)=>a.product_id.localeCompare(b.product_id)))
+ const parsedDetails=deliveryDetailsSchema.safeParse(details);const ready=parsedDetails.success;const money=(n:number)=>formatTZS(n,lang);const selectedZone=zones.find(z=>z.zone===details.delivery_zone)
+ const loadDetails=useCallback(async()=>{setDetailsLoading(true);setError('');try{const r=await fetch('/api/checkout/details',{cache:'no-store'});const j=await r.json();if(r.status===401){router.replace('/login?redirect=%2Fcheckout');return}if(!r.ok)throw new Error(j.error??'Unable to load delivery details');setDetails({...emptyDetails,...j.details,notes:j.details?.notes??''});setSaved(Boolean(j.is_saved));setZones(j.zones??[])}catch(e){setError(e instanceof Error?e.message:'Unable to load details')}finally{setDetailsLoading(false)}},[router])
+ useEffect(()=>{loadDetails();try{const method=localStorage.getItem('zanshop-payment-preference');if(method==='mpesa'||method==='cod')setPayment(method)}catch{}},[loadDetails])
+ const loadQuote=useCallback(async()=>{const id=++quoteRequest.current;setQuote(null);setQuoteError('');if(!lineKey||lineKey==='[]'||!details.delivery_zone)return;setQuoteLoading(true);try{const r=await fetch('/api/checkout/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:JSON.parse(lineKey),delivery_zone:details.delivery_zone})});const j=await r.json();if(id!==quoteRequest.current)return;if(!r.ok)throw new Error(j.error??'Unable to calculate total');setQuote(j)}catch(e){if(id===quoteRequest.current)setQuoteError(e instanceof Error?e.message:'Unable to calculate your order')}finally{if(id===quoteRequest.current)setQuoteLoading(false)}},[lineKey,details.delivery_zone])
+ useEffect(()=>{if(hydrated&&!detailsLoading)loadQuote();return()=>{quoteRequest.current++}},[loadQuote,hydrated,detailsLoading])
+ async function applyDetails(data:DeliveryDetails,remember:boolean){if(remember){const r=await fetch('/api/checkout/details',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw new Error(j.error??'Could not save details');setSaved(true)}else setSaved(false);setDetails(data);setError('')}
+ function changePayment(method:Payment){setPayment(method);try{localStorage.setItem('zanshop-payment-preference',method)}catch{}setPaymentOpen(false)}
+ async function startPayment(id:string){const r=await fetch('/api/payments/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_id:id})});const j=await r.json();if(!r.ok||!j.payment_link)throw new Error(j.error??'Payment could not be started');window.location.assign(j.payment_link)}
+ async function confirm(){if(!parsedDetails.success){setDetailsOpen(true);return}if(!quote||quoteLoading||inFlight.current||!cart.length)return;inFlight.current=true;setBusy(true);setError('');let id=createdOrder;try{if(!id){const payload={...parsedDetails.data,items:JSON.parse(lineKey),payment_method:payment,expected_total:quote.total};const checkout_id=await checkoutKey(payload);const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,checkout_id})});const j=await r.json();if(!r.ok||!j.data?.id){if(j.code==='QUOTE_CHANGED'){await loadQuote();throw new Error(sw?'Bei imebadilika. Angalia jumla mpya kabla ya kuagiza.':'The total changed. Review the updated price and confirm again.')}throw new Error(j.error||'Order could not be created')}id=j.data.id as string;setCreatedOrder(id);clearCart();try{sessionStorage.removeItem('zanshop-checkout-request')}catch{}}
+  if(payment==='cod'){router.replace(`/orders/${id}`);return}await startPayment(id)
+ }catch(e){const msg=e instanceof Error?e.message:'Unable to complete your order';setError(msg);if(id){toast.error(sw?'Agizo limehifadhiwa. Unaweza kulipa kutoka kwenye agizo.':'Order saved. You can retry payment from your order.');router.replace(`/orders/${id}`)}}finally{inFlight.current=false;setBusy(false)}}
+ const disabled=busy||detailsLoading||quoteLoading||(!ready?zones.length===0:!quote)
+ const paymentTitle=payment==='cod'?(sw?'Lipa ukipokea':'Cash on delivery'):(sw?'Pesa ya simu / kadi':'Mobile money / card')
+ if(!hydrated||detailsLoading)return <div className="mx-auto max-w-5xl px-4 py-14" role="status"><Loader2 className="mx-auto size-7 animate-spin text-primary"/><p className="mt-3 text-center text-sm text-muted-foreground">{sw?'Inaandaa agizo lako…':'Preparing your order…'}</p></div>
+ if(!cart.length&&!createdOrder)return <section className="page-container py-20 text-center"><ShoppingBag className="mx-auto size-12 text-muted-foreground"/><h1 className="mt-4 text-2xl font-semibold">{sw?'Kikapu chako hakina bidhaa':'Your bag is empty'}</h1><Link href="/search" className={`${action} mt-6`}>{sw?'Vinjari bidhaa':'Browse products'}</Link></section>
+ return <section className="mx-auto max-w-5xl px-4 pb-28 pt-5 sm:px-6 sm:pt-8 lg:pb-10"><div className="mb-5 flex items-center gap-3"><Link href="/cart" className="grid size-10 place-items-center rounded-full border border-border bg-card" aria-label={sw?'Rudi kwenye kikapu':'Back to cart'}><ArrowLeft className="size-5"/></Link><div><h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{sw?'Thibitisha agizo':'Confirm order'}</h1><p className="text-xs text-muted-foreground">{sw?'Angalia taarifa zako kabla ya kuagiza.':'Review your details before you order.'}</p></div></div>
+ <div className="grid gap-4 lg:grid-cols-[1fr_350px] lg:gap-7"><div className="space-y-3"><div className="rounded-xl border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-4 py-3"><div className="flex items-center gap-2"><MapPin className="size-5 text-[#17483c] dark:text-brand-300"/><h2 className="font-semibold">{sw?'Fikisha hapa':'Deliver to'}</h2></div>{ready&&<span className="inline-flex items-center gap-1 text-xs font-medium text-[#17483c] dark:text-brand-300"><Check className="size-3.5"/>{saved?(sw?'Imehifadhiwa':'Saved'):(sw?'Tayari':'Ready')}</span>}</div><button type="button" onClick={()=>setDetailsOpen(true)} disabled={!zones.length} className="flex w-full items-center gap-3 px-4 py-4 text-left disabled:opacity-60"><div className="grid size-11 shrink-0 place-items-center rounded-full bg-[#edf2e9] text-[#17483c]"><MapPin className="size-5"/></div><div className="min-w-0 flex-1"><p className="font-semibold leading-snug">{ready?details.delivery_address:(sw?'Ongeza eneo la kupokea':'Add a delivery address')}</p>{ready?<><p className="mt-1 text-sm text-muted-foreground">{selectedZone&&(sw?selectedZone.name_sw:selectedZone.name_en)} · {details.delivery_name}</p><p className="mt-0.5 text-sm text-muted-foreground">{details.delivery_phone}</p>{details.notes&&<p className="mt-1 text-xs text-muted-foreground">{details.notes}</p>}</>:<p className="mt-1 text-sm text-muted-foreground">{sw?'Hifadhi mara moja kwa maagizo yajayo.':'Save once for faster future orders.'}</p>}</div><span className="text-xs font-semibold text-primary">{ready?(sw?'Badili':'Change'):(sw?'Ongeza':'Add')}</span><ChevronRight className="size-4 shrink-0 text-muted-foreground"/></button></div>
+ <div className="rounded-xl border border-border bg-card"><div className="flex items-center gap-2 border-b border-border px-4 py-3"><Truck className="size-5 text-[#17483c] dark:text-brand-300"/><h2 className="font-semibold">{sw?'Usafirishaji':'Delivery'}</h2></div><div className="flex items-center justify-between gap-4 px-4 py-4"><div className="flex items-center gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-full bg-muted"><Truck className="size-5"/></div><div><p className="text-sm font-semibold">{sw?'Fikisha kwenye anwani':'Deliver to your address'}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Clock3 className="size-3.5"/>{selectedZone?(sw?`Makadirio: siku ${selectedZone.estimated_days}`:`Estimated ${selectedZone.estimated_days} day${selectedZone.estimated_days===1?'':'s'}`):(sw?'Chagua eneo kupata gharama':'Select an address for delivery cost')}</p></div></div><span className="shrink-0 text-sm font-bold">{quoteLoading?'…':quote?money(quote.delivery_fee):'—'}</span></div></div>
+ <div className="rounded-xl border border-border bg-card"><div className="flex items-center gap-2 border-b border-border px-4 py-3"><Wallet className="size-5 text-[#17483c] dark:text-brand-300"/><h2 className="font-semibold">{sw?'Malipo':'Payment'}</h2></div><button type="button" onClick={()=>setPaymentOpen(true)} className="flex w-full items-center gap-3 px-4 py-4 text-left"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#edf2e9] text-[#17483c]">{payment==='cod'?<Wallet className="size-5"/>:<Smartphone className="size-5"/>}</span><div className="flex-1"><p className="font-semibold">{paymentTitle}</p><p className="mt-0.5 text-xs text-muted-foreground">{payment==='cod'?(sw?'Malipo bidhaa zikifika':'Pay when your order arrives'):(sw?'Lipa kupitia Flutterwave':'Secure hosted payment')}</p></div><span className="text-xs font-semibold text-primary">{sw?'Badili':'Change'}</span><ChevronRight className="size-4 text-muted-foreground"/></button></div>
+ <div className="rounded-xl border border-border bg-card p-4"><div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><Package className="size-5 text-primary"/>{sw?'Bidhaa zako':'Your items'}</h2><Link href="/cart" className="text-xs font-semibold text-primary">{sw?'Hariri kikapu':'Edit bag'}</Link></div><div className="divide-y divide-border">{cart.map(item=>{const p=item.product;const price=quote?.items.find(i=>i.product_id===p.id)?.price??p.price;const im=p.images?.find(i=>i.is_primary)??p.images?.[0];return <div key={p.id} className="flex items-center gap-3 py-3"><div className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-md border border-border bg-white">{im?<Image src={im.url} alt="" fill sizes="56px" className="object-contain"/>:<Package className="size-6 text-muted-foreground"/>}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{p.name}</p><p className="text-xs text-muted-foreground">{item.quantity} × {money(price)}</p></div><span className="shrink-0 text-sm font-semibold">{money(price*item.quantity)}</span></div>})}</div></div></div>
+ <aside className="h-fit rounded-xl border border-border bg-card p-5 lg:sticky lg:top-24"><h2 className="text-lg font-semibold">{sw?'Muhtasari wa agizo':'Price details'}</h2><dl className="mt-4 space-y-3 text-sm"><div className="flex justify-between"><dt className="text-muted-foreground">{sw?'Bidhaa':'Items'}</dt><dd>{quote?money(quote.subtotal):'—'}</dd></div><div className="flex justify-between"><dt className="text-muted-foreground">{sw?'Usafirishaji':'Delivery'}</dt><dd>{quote?money(quote.delivery_fee):'—'}</dd></div><div className="flex items-center justify-between border-t border-border pt-4"><dt className="font-semibold">{sw?'Jumla':'Total'}</dt><dd className="text-xl font-bold">{quoteLoading?'…':quote?money(quote.total):'—'}</dd></div></dl>{quoteError&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{quoteError} <Link href="/cart" className="font-semibold underline">{sw?'Hariri kikapu':'Edit bag'}</Link><button onClick={loadQuote} className="ml-2 font-semibold underline">{sw?'Jaribu tena':'Retry'}</button></p>}{error&&<div role="alert" className="mt-3 flex gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800"><AlertCircle className="size-4 shrink-0"/><div>{error}{!zones.length&&<button onClick={loadDetails} className="ml-2 font-semibold underline">{sw?'Jaribu tena':'Retry'}</button>}</div></div>}<button disabled={disabled} onClick={confirm} className={`${action} mt-5 hidden w-full lg:flex`}>{busy?<Loader2 className="size-4 animate-spin"/>:<LockKeyhole className="size-4"/>}{!ready?(sw?'Ongeza anwani':'Add delivery address'):payment==='cod'?(sw?'Weka agizo':'Place order'):(sw?'Agiza na ulipe':'Order & pay')}</button><p className="mt-3 text-xs leading-relaxed text-muted-foreground">{sw?'Utalipa jumla iliyoonyeshwa. Malipo ya mtandaoni yanathibitishwa na mtoa huduma.':'The displayed total is confirmed before ordering. Online payments are verified by the provider.'}</p></aside></div>
+ <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"><div className="mx-auto flex max-w-lg items-center justify-between gap-4"><div><p className="text-xs text-muted-foreground">{sw?'Jumla':'Total'}</p><p className="text-xl font-bold">{quoteLoading?'…':quote?money(quote.total):'—'}</p></div><button disabled={disabled} onClick={confirm} className={`${action} min-w-[52%]`}>{busy&&<Loader2 className="size-4 animate-spin"/>}{!ready?(sw?'Ongeza anwani':'Add address'):payment==='cod'?(sw?'Weka agizo':'Place order'):(sw?'Agiza na ulipe':'Order & pay')}</button></div></div>
+ <DeliveryEditor open={detailsOpen} onOpenChange={setDetailsOpen} details={details} zones={zones} sw={sw} onApply={applyDetails}/>
+ <Sheet open={paymentOpen} onOpenChange={setPaymentOpen}><SheetContent side="bottom" className="rounded-t-[24px] bg-card p-5 sm:mx-auto sm:mb-3 sm:max-w-xl sm:rounded-2xl sm:p-7"><SheetHeader className="pr-8 text-left"><SheetTitle className="text-2xl font-semibold">{sw?'Chagua njia ya malipo':'Choose payment method'}</SheetTitle><SheetDescription>{sw?'Badili wakati wowote kabla ya kuthibitisha.':'Change your choice any time before confirming your order.'}</SheetDescription></SheetHeader><div className="mt-5 space-y-2">{([{method:'cod',label:sw?'Lipa ukipokea':'Cash on delivery',desc:sw?'Lipa bidhaa zikifika.':'Pay on arrival.',Icon:Wallet},{method:'mpesa',label:sw?'Pesa ya simu / kadi':'Mobile money / card',desc:sw?'Utaelekezwa kwenye malipo salama.':'Continue to the secure payment provider.',Icon:Smartphone}] as const).map(({method,label,desc,Icon})=><button type="button" key={method} onClick={()=>changePayment(method)} className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left ${payment===method?'border-primary bg-[#edf2e9] dark:bg-muted':'border-border'}`}><Icon className="size-6 text-primary"/><div className="flex-1"><p className="font-semibold">{label}</p><p className="text-xs text-muted-foreground">{desc}</p></div>{payment===method&&<Check className="size-5 text-primary"/>}</button>)}</div></SheetContent></Sheet></section>
 }

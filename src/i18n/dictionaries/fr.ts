@@ -211,7 +211,7 @@ export const fr = {
   required: 'Ce champ est requis',
 
   // Search & Nav
-  searchPlaceholder: 'Recherchez des millions de produits, de boutiques vérifiées et de marques...',
+  searchPlaceholder: 'Rechercher des produits et boutiques locales…',
   searchButton: 'Rechercher',
   toggleMenu: 'Ouvrir le menu',
   closeMenu: 'Fermer le menu',
@@ -322,8 +322,7 @@ export const fr = {
   bottomCtaSubtitle: 'Rejoignez les milliers de Zanzibariens qui utilisent Zanshop.',
   bottomCtaTitleV2: 'Ne manquez rien — Achetez maintenant !',
   bottomCtaSubtitleV2: "Des milliers de produits de vendeurs vérifiés à Zanzibar. Paiements sécurisés, livraison rapide.",
-  limitedTimeOffer: 'Rejoignez 10 000+ clients satisfaits',
-
+  limitedTimeOffer: 'Découvrez Zanshop',
   // Categories
   browseCategories: 'Catégories',
   shopByCategory: 'Acheter par catégorie',

@@ -60,7 +60,7 @@ function Flag({ code }: { code: Language }) {
 const LINKS: { href: string; icon: any; labelKey: TranslationKey; sellerOnly?: boolean }[] = [
   { href: '/', icon: Home, labelKey: 'home' },
   { href: '/search', icon: LayoutGrid, labelKey: 'browse' },
-  { href: '/checkout', icon: ShoppingCart, labelKey: 'cart' },
+  { href: '/cart', icon: ShoppingCart, labelKey: 'cart' },
   { href: '/orders', icon: Package, labelKey: 'orders' },
   { href: '/wishlist', icon: Heart, labelKey: 'wishlist' },
   { href: '/seller/dashboard', icon: Store, labelKey: 'myStore', sellerOnly: true },

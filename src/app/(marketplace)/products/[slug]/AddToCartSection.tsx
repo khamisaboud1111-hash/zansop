@@ -1,68 +1,13 @@
 'use client'
-
-import { useState } from 'react'
-import { ShoppingCart, Minus, Plus } from 'lucide-react'
-import { useCartStore, useLangStore } from '@/store'
-import { t } from '@/i18n/translations'
-import type { Product } from '@/types'
+import {useState} from 'react'
+import {ShoppingBag,Minus,Plus,Check,ArrowRight} from 'lucide-react'
+import {useCartStore,useLangStore} from '@/store'
+import {formatTZS} from '@/utils'
+import {useRouter} from 'next/navigation'
+import type {Product} from '@/types'
 import toast from 'react-hot-toast'
-import { cn } from '@/utils'
-
-export default function AddToCartSection({ product }: { product: Product }) {
-  const [qty, setQty] = useState(1)
-  const { addItem } = useCartStore()
-  const { lang } = useLangStore()
-  const isSold = product.status === 'out_of_stock'
-  const inStock = product.stock_quantity > 0 && !isSold
-
-  function handleAdd() {
-    for (let i = 0; i < qty; i++) addItem(product)
-    toast.success(`${product.name} ${t('addedToCart', lang)}`)
-  }
-
-  if (isSold) {
-    return (
-      <div className="flex items-center gap-3">
-        <span className="inline-flex items-center gap-2 px-4 py-3 bg-red-600 text-white font-bold uppercase tracking-wide rounded-xl text-sm flex-1 justify-center">
-          {t('sold', lang)}
-        </span>
-      </div>
-    )
-  }
-
-  return (
-    <div className="flex items-center gap-3">
-      {/* Quantity selector */}
-      <div className="flex items-center gap-2 bg-muted rounded-xl p-1">
-        <button
-          onClick={() => setQty(Math.max(1, qty - 1))}
-          disabled={qty <= 1}
-          className="w-8 h-8 rounded-lg bg-card flex items-center justify-center text-foreground disabled:opacity-40 hover:bg-muted transition-colors shadow-sm"
-        >
-          <Minus className="w-3.5 h-3.5" />
-        </button>
-        <span className="w-6 text-center text-sm font-bold text-foreground">{qty}</span>
-        <button
-          onClick={() => setQty(Math.min(product.stock_quantity, qty + 1))}
-          disabled={qty >= product.stock_quantity}
-          className="w-8 h-8 rounded-lg bg-card flex items-center justify-center text-foreground disabled:opacity-40 hover:bg-muted transition-colors shadow-sm"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {/* Add button */}
-      <button
-        onClick={handleAdd}
-        disabled={!inStock}
-        className={cn(
-          'flex-1 btn-primary py-3',
-          !inStock && 'opacity-50 cursor-not-allowed bg-muted'
-        )}
-      >
-        <ShoppingCart className="w-4 h-4" />
-        {inStock ? t('addToCart', lang) : t('outOfStock', lang)}
-      </button>
-    </div>
-  )
+export default function AddToCartSection({product}:{product:Product}){
+ const router=useRouter();const [qty,setQty]=useState(1);const [added,setAdded]=useState(false);const lang=useLangStore(s=>s.lang);const sw=lang==='sw';const {addItem,hasHydrated}=useCartStore();const already=useCartStore(s=>s.items.find(i=>i.product.id===product.id)?.quantity??0);const remaining=Math.max(0,product.stock_quantity-already);const available=product.stock_quantity>0&&product.status!=='out_of_stock';const canAdd=hasHydrated&&available&&remaining>0
+ function add(){if(!canAdd)return;addItem(product,Math.min(qty,remaining));setAdded(true);toast.success(sw?`${product.name} imeongezwa kikapuni`:`${product.name} added to your bag`)}
+ return <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:rounded-xl lg:border-0 lg:bg-transparent lg:p-0"><div className="mx-auto flex max-w-lg items-center gap-2 lg:max-w-none"><div className="hidden min-w-fit lg:block"><p className="text-xs text-muted-foreground">{sw?'Idadi':'Quantity'}</p></div><div className="flex shrink-0 items-center rounded-md border border-border"><button type="button" aria-label={sw?'Punguza idadi':'Decrease quantity'} onClick={()=>{setQty(v=>Math.max(1,v-1));setAdded(false)}} disabled={qty<=1} className="grid size-10 place-items-center disabled:opacity-40"><Minus className="size-4"/></button><span className="w-6 text-center text-sm font-semibold">{qty}</span><button type="button" aria-label={sw?'Ongeza idadi':'Increase quantity'} disabled={!canAdd||qty>=remaining} onClick={()=>{setQty(v=>Math.min(remaining,v+1));setAdded(false)}} className="grid size-10 place-items-center disabled:opacity-40"><Plus className="size-4"/></button></div><button type="button" disabled={!added&&!canAdd&&remaining>0||!hasHydrated||!available} onClick={()=>added||remaining===0?router.push('/cart'):add()} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#17483c] px-3 py-3 text-sm font-semibold text-white disabled:opacity-50">{added||remaining===0?<><Check className="size-4"/>{sw?'Tazama kikapu':'View bag'}<ArrowRight className="size-4"/></>:<><ShoppingBag className="size-4"/>{available?(sw?'Ongeza kikapuni':'Add to bag'):(sw?'Haipatikani':'Out of stock')}<span className="ml-1 hidden sm:inline">· {formatTZS(product.price*Math.min(qty,Math.max(remaining,1)),lang)}</span></>}</button></div>{added&&<p className="mt-2 text-center text-xs font-medium text-[#17483c] dark:text-brand-300 lg:text-left">{sw?'Imeongezwa. Endelea kwenye kikapu.':'Added. Continue to your shopping bag.'}</p>}</div>
 }

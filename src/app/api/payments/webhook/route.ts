@@ -1,127 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { verifyTransaction, isValidWebhookSignature } from '@/lib/payments/aggregator';
-import { createAdminClient } from '@/lib/supabase/admin';
-
-const SUCCESSFUL_STATUSES = ['successful', 'completed'];
-
-type FlutterwaveWebhookPayload = {
-  data?: {
-    id?: string | number;
-  };
-} | null;
-
-export async function POST(req: NextRequest) {
-  try {
-    const signature = req.headers.get('verif-hash');
-
-    if (!signature) {
-      return NextResponse.json({ error: 'Missing signature' }, { status: 401 });
-    }
-
-    if (!isValidWebhookSignature(signature)) {
-      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
-    }
-
-    let payload: FlutterwaveWebhookPayload = null;
-
-    try {
-      payload = (await req.json()) as FlutterwaveWebhookPayload;
-    } catch {
-      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-    }
-
-    const rawId = payload?.data?.id;
-
-    if (rawId === undefined || rawId === null || rawId === '') {
-      return NextResponse.json(
-        { error: 'Missing transaction id' },
-        { status: 400 }
-      );
-    }
-
-    const transactionId = String(rawId);
-    const verification = await verifyTransaction(transactionId);
-
-    if (!verification || !verification.verified) {
-      return NextResponse.json(
-        { error: 'Payment verification failed' },
-        { status: 502 }
-      );
-    }
-
-    const supabase = createAdminClient();
-
-    let orderId = verification.orderId ?? null;
-
-    if (!orderId && verification.txRef) {
-      const orderByRef = await supabase
-        .from('orders')
-        .select('id')
-        .eq('tx_ref', verification.txRef)
-        .maybeSingle();
-
-      orderId = orderByRef?.data?.id ?? null;
-    }
-
-    if (!orderId) {
-      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-    }
-
-    const { data: existingOrder } = await supabase
-      .from('orders')
-      .select('*')
-      .eq('id', orderId)
-      .single();
-
-    if (!existingOrder) {
-      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
-    }
-
-    const expectedAmount = Number(existingOrder.total_amount ?? 0);
-    const receivedAmount = Number(verification.amount ?? 0);
-
-    if (receivedAmount < expectedAmount) {
-      return NextResponse.json(
-        {
-          error: 'Amount mismatch',
-          expected: expectedAmount,
-          received: receivedAmount,
-        },
-        { status: 422 }
-      );
-    }
-
-    if (existingOrder.payment_confirmed) {
-      return NextResponse.json(
-        { success: true, already_processed: true },
-        { status: 200 }
-      );
-    }
-
-    if (
-      verification.status &&
-      !SUCCESSFUL_STATUSES.includes(verification.status)
-    ) {
-      await supabase
-        .from('orders')
-        .update({ status: 'payment_failed' })
-        .eq('id', orderId);
-
-      return NextResponse.json({ success: true }, { status: 200 });
-    }
-
-    await supabase
-      .from('orders')
-      .update({ payment_confirmed: true, status: 'confirmed' })
-      .eq('id', orderId)
-      .eq('payment_confirmed', false);
-
-    return NextResponse.json({ success: true }, { status: 200 });
-  } catch (error) {
-    console.error('[payments/webhook] unexpected error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
-  }
+import {NextRequest,NextResponse} from 'next/server'
+import {verifyTransaction,isValidWebhookSignature} from '@/lib/payments/aggregator'
+import {createAdminClient} from '@/lib/supabase/admin'
+export async function POST(req:NextRequest){
+ if(!isValidWebhookSignature(req.headers.get('verif-hash')))return NextResponse.json({error:'Invalid signature'},{status:401})
+ const payload=await req.json().catch(()=>null);const rawId=payload?.data?.id
+ if(typeof rawId!=='number'&&typeof rawId!=='string')return NextResponse.json({error:'Invalid transaction'},{status:400})
+ const verified=await verifyTransaction(rawId)
+ if(!verified.verified)return NextResponse.json({error:'Payment verification failed'},{status:502})
+ if(verified.status!=='successful'&&verified.status!=='completed')return NextResponse.json({success:true,confirmed:false})
+ if(!verified.txRef||verified.currency!=='TZS'||!Number.isSafeInteger(verified.amount)||Number(verified.amount)<=0)return NextResponse.json({error:'Invalid verified transaction'},{status:422})
+ const admin=createAdminClient();const {data,error}=await admin.rpc('confirm_hosted_payment',{p_tx_ref:verified.txRef,p_transaction_id:String(rawId),p_amount:verified.amount,p_currency:verified.currency})
+ if(error)return NextResponse.json({error:'Unable to record payment'},{status:500})
+ if(!data?.success)return NextResponse.json({error:'Payment did not match an expected order'},{status:422})
+ return NextResponse.json(data)
 }

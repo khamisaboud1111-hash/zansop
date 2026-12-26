@@ -19,7 +19,7 @@ export function useUser() {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) { 
-          if (mountedRef.current) setLoading(false)
+          if (mountedRef.current) { setProfile(null); setLoading(false) }
           return 
         }
         if (cancelled || !mountedRef.current) return

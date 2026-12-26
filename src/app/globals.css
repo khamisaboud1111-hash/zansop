@@ -75,6 +75,7 @@
   }
 
   body {
+    font-family: var(--font-inter), system-ui, sans-serif;
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     -webkit-font-smoothing: antialiased;

@@ -10,6 +10,9 @@ export interface MarketplaceProductFilters {
   sort?: 'newest' | 'price_asc' | 'price_desc' | 'popular'
   page?: number
   pageSize?: number
+  minPrice?: number
+  maxPrice?: number
+  inStock?: boolean
 }
 
 interface MarketplaceProductsResponse {
@@ -26,7 +29,7 @@ export function useMarketplaceProducts(filters: MarketplaceProductFilters = {}) 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const { category, search, madeInZanzibar, sort = 'newest', page = 1, pageSize = 20 } = filters
+  const { category, search, madeInZanzibar, sort = 'newest', page = 1, pageSize = 20, minPrice, maxPrice, inStock } = filters
 
   // NOTE: must not be named `fetch` - that shadows the global fetch() and makes
   // the request below recurse into itself (stack overflow -> undefined response).
@@ -39,6 +42,9 @@ export function useMarketplaceProducts(filters: MarketplaceProductFilters = {}) 
     if (search) params.set('search', search)
     if (madeInZanzibar) params.set('made_in_zanzibar', 'true')
     if (sort !== 'newest') params.set('sort', sort)
+    if (typeof minPrice === 'number' && Number.isFinite(minPrice)) params.set('min_price', String(minPrice))
+    if (typeof maxPrice === 'number' && Number.isFinite(maxPrice)) params.set('max_price', String(maxPrice))
+    if (inStock) params.set('in_stock','true')
     params.set('page', page.toString())
     params.set('pageSize', pageSize.toString())
 
@@ -77,7 +83,7 @@ export function useMarketplaceProducts(filters: MarketplaceProductFilters = {}) 
     } finally {
       setLoading(false)
     }
-  }, [category, search, madeInZanzibar, sort, page, pageSize])
+  }, [category, search, madeInZanzibar, sort, page, pageSize, minPrice, maxPrice, inStock])
 
   useEffect(() => { fetchProducts() }, [fetchProducts])
 

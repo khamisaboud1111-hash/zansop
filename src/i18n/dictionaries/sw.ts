@@ -219,7 +219,7 @@ export const sw: Record<TranslationKey, string> = {
   required: 'Sehemu hii inahitajika',
 
   // Search & Nav
-  searchPlaceholder: 'Tafuta mamilioni ya bidhaa, maduka yaliyothibitishwa...',
+  searchPlaceholder: 'Tafuta bidhaa na maduka ya karibu…',
   searchButton: 'Tafuta',
   toggleMenu: 'Fungua menyu',
   closeMenu: 'Funga menyu',
@@ -331,8 +331,7 @@ export const sw: Record<TranslationKey, string> = {
   bottomCtaSubtitle: 'Jiunge na maelfu ya Wazanzibari wanaotumia Zanshop.',
   bottomCtaTitleV2: 'Usikose — Nunua Sasa!',
   bottomCtaSubtitleV2: 'Maelfu ya bidhaa kutoka kwa wauzaji walioidhinishwa Zanzibar. Malipo salama, usafirishaji wa haraka.',
-  limitedTimeOffer: 'Jiunge na wateja 10,000+ wenye furaha',
-
+  limitedTimeOffer: 'Gundua Zanshop',
   // Categories
   browseCategories: 'Kategoria',
   shopByCategory: 'Nunua kwa Kategoria',

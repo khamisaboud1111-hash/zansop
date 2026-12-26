@@ -79,3 +79,9 @@ describe('POST /api/products', () => {
   })
 })
 
+
+import {GET} from './route'
+describe('GET /api/products filters',()=>{
+  it('rejects an inverted price range',async()=>{mockedCreateServerClient.mockReturnValue({});const r=await GET(new NextRequest('http://localhost/api/products?min_price=3000&max_price=1000'));expect(r.status).toBe(400)})
+  it('applies actual price, available stock and Zanzibar filters',async()=>{const q={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),range:vi.fn().mockReturnThis(),gte:vi.fn().mockReturnThis(),lte:vi.fn().mockReturnThis(),gt:vi.fn().mockReturnThis(),order:vi.fn().mockResolvedValue({data:[],error:null,count:0})};mockedCreateServerClient.mockReturnValue({from:vi.fn().mockReturnValue(q)});const r=await GET(new NextRequest('http://localhost/api/products?min_price=1000&max_price=5000&in_stock=true&made_in_zanzibar=true'));expect(r.status).toBe(200);expect(q.gte).toHaveBeenCalledWith('price',1000);expect(q.lte).toHaveBeenCalledWith('price',5000);expect(q.gt).toHaveBeenCalledWith('stock_quantity',0);expect(q.eq).toHaveBeenCalledWith('is_made_in_zanzibar',true)})
+})
