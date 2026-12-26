@@ -211,7 +211,7 @@ export const ar = {
   required: 'هذا الحقل مطلوب',
 
   // Search & Nav
-  searchPlaceholder: 'ابحث عن ملايين المنتجات والمتاجر الموثوقة...',
+  searchPlaceholder: 'ابحث عن المنتجات والمتاجر المحلية…',
   searchButton: 'بحث',
   toggleMenu: 'فتح القائمة',
   closeMenu: 'إغلاق القائمة',
@@ -322,8 +322,7 @@ export const ar = {
   bottomCtaSubtitle: 'انضم إلى آلاف الزنجباريين الذين يستخدمون دوكا جانجا.',
   bottomCtaTitleV2: 'لا تفوّت — اتسوّق الآن!',
   bottomCtaSubtitleV2: 'آلاف المنتجات من بائعين موثقين في زنجبار. مدفوعات آمنة، توصيل سريع.',
-  limitedTimeOffer: 'انضم إلى أكثر من 10,000 عميل سعيد',
-
+  limitedTimeOffer: 'اكتشف زانشوب',
   // Categories
   browseCategories: 'الفئات',
   shopByCategory: 'تسوّق حسب الفئة',

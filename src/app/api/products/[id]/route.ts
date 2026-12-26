@@ -18,8 +18,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('products')
-    .select(`*, seller:sellers(*), category:categories(*), images:product_images(*), reviews(*, buyer:profiles(full_name, avatar_url))`)
+    .select(`*, seller:sellers!inner(id,store_name,store_slug,status,logo_url,national_id_verified,average_rating,review_count,total_sales,whatsapp_number), category:categories(*), images:product_images(*), reviews(*, buyer:profiles(full_name, avatar_url))`)
     .eq('id', params.id)
+    .eq('status','active')
+    .eq('seller.status','approved')
     .single()
 
   if (error) return NextResponse.json({ data: null, error: error.message }, { status: 404 })

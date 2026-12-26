@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Wallet, ArrowDownLeft, ArrowUpRight, Percent, Banknote, Clock } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -41,6 +41,9 @@ export default function SellerWalletPage() {
   const [withdrawals, setWithdrawals] = useState<WithdrawalRow[]>([])
   const [balance, setBalance] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [pendingRequest, setPendingRequest] = useState<{key:string;id:string}|null>(null)
+  const busyRef = useRef(false)
   const [amount, setAmount] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -48,6 +51,8 @@ export default function SellerWalletPage() {
   const load = useCallback(async () => {
     if (!seller) return
     setLoading(true)
+    setError(false)
+    try{
     const [txRes, wdRes, sellerRes] = await Promise.all([
       supabase
         .from('seller_wallet_transactions')
@@ -63,10 +68,11 @@ export default function SellerWalletPage() {
         .limit(20),
       supabase.from('sellers').select('wallet_balance').eq('id', seller.id).single(),
     ])
+    if (txRes.error || wdRes.error || sellerRes.error) { setError(true); setLoading(false); return }
     setRows((txRes.data ?? []) as WalletRow[])
     setWithdrawals((wdRes.data ?? []) as WithdrawalRow[])
     setBalance(sellerRes.data?.wallet_balance ?? 0)
-    setLoading(false)
+    }catch{setError(true)}finally{setLoading(false)}
   }, [seller, supabase])
 
   useEffect(() => { load() }, [load])
@@ -80,26 +86,32 @@ export default function SellerWalletPage() {
 
   async function requestWithdrawal(e: React.FormEvent) {
     e.preventDefault()
-    const value = Math.floor(Number(amount))
-    if (!value || value <= 0) {
+    if (busyRef.current) return
+    const value = Number(amount)
+    if (!Number.isSafeInteger(value) || value <= 0 || value > 2147483647) {
       toast.error(t('enterValidAmount', lang))
       return
     }
-    if (value > balance) {
-      toast.error(t('amountAboveBalance', lang))
-      return
-    }
-    if (accountNumber.trim().length < 6) {
+    if (!/^\+?[0-9]{6,15}$/.test(accountNumber.trim().replace(/[\s-]/g,''))) {
       toast.error(t('enterPhoneNumber', lang))
       return
     }
 
+    const account=accountNumber.trim().replace(/[\s-]/g,'')
+    const key=JSON.stringify([value,account])
+    let saved = pendingRequest
+    try { const stored=sessionStorage.getItem('seller-withdrawal:'+seller?.id); if(stored)saved=JSON.parse(stored) }catch{}
+    if(value>balance&&saved?.key!==key){toast.error(t('amountAboveBalance',lang));return}
+    const id=saved?.key===key?saved.id:crypto.randomUUID()
+    setPendingRequest({key,id})
+    try { sessionStorage.setItem('seller-withdrawal:'+seller?.id,JSON.stringify({key,id})) }catch{}
+    busyRef.current=true
     setSubmitting(true)
     try {
       const res = await fetch('/api/seller/wallet/withdraw', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: value, account_number: accountNumber.trim(), method: 'mpesa' }),
+        body: JSON.stringify({ amount:value, account_number:account, method:'mpesa', request_id:id }),
       })
       const json = await res.json()
       if (!res.ok) {
@@ -108,10 +120,13 @@ export default function SellerWalletPage() {
       }
       toast.success(t('withdrawalRequested', lang))
       setAmount('')
+      setPendingRequest(null)
+      try { sessionStorage.removeItem('seller-withdrawal:'+seller?.id) } catch {}
       await load()
     } catch {
       toast.error(t('networkErrorOccurred', lang))
     } finally {
+      busyRef.current=false
       setSubmitting(false)
     }
   }
@@ -120,10 +135,12 @@ export default function SellerWalletPage() {
     return <p className="text-sm text-muted-foreground">{t('loading', lang)}</p>
   }
 
+  if (error) return <div className="card p-5" role="alert"><p>{lang==='sw'?'Pochi haijapakiwa.':'Wallet could not be loaded.'}</p><button className="btn-secondary mt-3" onClick={load}>{lang==='sw'?'Jaribu tena':'Retry'}</button></div>
+
   return (
     <div className="space-y-6">
       {/* Balance */}
-      <div className="bg-gradient-to-br from-brand-500 to-brand-700 rounded-2xl p-5 text-white">
+      <div className="bg-ink-900 dark:bg-ink-800 rounded-2xl p-5 text-white">
         <p className="text-xs uppercase tracking-wide opacity-80">{t('availableBalance', lang)}</p>
         <p className="font-display font-black text-3xl mt-1">{formatTZS(balance)}</p>
         <div className="grid grid-cols-3 gap-3 mt-4 text-xs">

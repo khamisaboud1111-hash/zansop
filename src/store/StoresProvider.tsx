@@ -12,12 +12,14 @@ export type Theme = 'light' | 'dark'
 
 interface CartState {
   items: CartItem[]
+  hasHydrated: boolean
   isOnline: boolean
   lastSynced: number
   addItem: (product: Product, quantity?: number) => void
   removeItem: (productId: string) => void
   updateQuantity: (productId: string, quantity: number) => void
   clearCart: () => void
+  clearSellerCart: (sellerId: string) => void
   setOnlineStatus: (online: boolean) => void
   syncCart: () => void
 }
@@ -62,9 +64,12 @@ function createCartStore() {
     persist(
       (set, get) => ({
         items: [],
+        hasHydrated: false,
         isOnline: true,
         lastSynced: 0,
         addItem: (product, quantity = 1) => {
+          if (!Number.isFinite(quantity) || quantity <= 0 || product.stock_quantity <= 0) return
+          quantity = Math.min(Math.floor(quantity), product.stock_quantity)
           set((state) => {
             const existing = state.items.find((i) => i.product.id === product.id)
             if (existing) {
@@ -85,17 +90,19 @@ function createCartStore() {
           }))
         },
         updateQuantity: (productId, quantity) => {
+          if (!Number.isFinite(quantity)) return
           if (quantity <= 0) {
             get().removeItem(productId)
             return
           }
           set((state) => ({
             items: state.items.map((i) =>
-              i.product.id === productId ? { ...i, quantity } : i
+              i.product.id === productId ? { ...i, quantity: Math.min(Math.floor(quantity), i.product.stock_quantity) } : i
             ),
           }))
         },
         clearCart: () => set({ items: [] }),
+        clearSellerCart: (sellerId) => set((state) => ({ items: state.items.filter(i => i.product.seller_id !== sellerId) })),
         setOnlineStatus: (online) => {
           set({ isOnline: online })
           if (online) get().syncCart()
@@ -112,6 +119,7 @@ function createCartStore() {
             product: {
               id: product.id,
               name: product.name,
+              slug: product.slug,
               price: product.price,
               compare_at_price: product.compare_at_price,
               stock_quantity: product.stock_quantity,
@@ -135,62 +143,53 @@ function createUiStore() {
   }))
 }
 
-function createLangStore() {
-  return create<LangState>()(() => ({
-    lang: 'sw',
-    setLang: (lang: Language) => {
+function createLangStore(initialLang: Language) {
+  return create<LangState>()((set) => ({
+    lang: initialLang,
+    setLang: (lang) => {
+      set({ lang })
       if (typeof document !== 'undefined') {
+        document.documentElement.lang = lang
         document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
-        document.cookie = `lang=${lang}; path=/; max-age=31536000`
+        document.cookie = `lang=${lang}; path=/; max-age=31536000; SameSite=Lax`
       }
     },
   }))
 }
 
-function createThemeStore() {
-  return create<ThemeState>()(() => ({
-    theme: 'light',
-    hasHydrated: true,
-    highContrast: false,
-    toggleTheme: () => {
-      if (typeof document === 'undefined') return
-      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark'
-      document.documentElement.classList.toggle('dark', next === 'dark')
-      document.cookie = `theme=${next}; path=/; max-age=31536000`
-    },
-    setTheme: (theme: Theme) => {
-      if (typeof document === 'undefined') return
-      document.documentElement.classList.toggle('dark', theme === 'dark')
-      document.cookie = `theme=${theme}; path=/; max-age=31536000`
-    },
-    toggleHighContrast: () => {
-      if (typeof document === 'undefined') return
-      document.documentElement.classList.toggle('high-contrast')
-    },
+function createThemeStore(initialTheme: Theme) {
+  return create<ThemeState>()((set,get) => ({
+    theme: initialTheme, hasHydrated: true, highContrast: false,
+    toggleTheme: () => get().setTheme(get().theme === 'dark' ? 'light' : 'dark'),
+    setTheme: (theme) => { set({theme}); if(typeof document !== 'undefined') {document.documentElement.classList.toggle('dark',theme==='dark');document.cookie=`theme=${theme}; path=/; max-age=31536000; SameSite=Lax`} },
+    toggleHighContrast: () => {const highContrast=!get().highContrast;set({highContrast});if(typeof document!=='undefined')document.documentElement.classList.toggle('high-contrast',highContrast)}
   }))
 }
 
-export function StoresProvider({ children }: { children: ReactNode }) {
+export function StoresProvider({children, initialLang='sw', initialTheme='light'}:{children:ReactNode;initialLang?:Language;initialTheme?:Theme}) {
   const [stores] = useState(() => ({
     useCartStore: createCartStore(),
     useUiStore: createUiStore(),
-    useLangStore: createLangStore(),
-    useThemeStore: createThemeStore(),
+    useLangStore: createLangStore(initialLang),
+    useThemeStore: createThemeStore(initialTheme),
   }))
 
   useEffect(() => {
     try {
-      stores.useCartStore.persist?.rehydrate()
+      Promise.resolve(stores.useCartStore.persist?.rehydrate()).catch(() => undefined).finally(() => {
+        stores.useCartStore.setState({hasHydrated:true})
+        stores.useCartStore.getState().setOnlineStatus(navigator.onLine)
+      })
     } catch {
-      // Persist is a convenience, never hard-require it.
+      // Storage unavailable: allow an in-memory cart.
+      stores.useCartStore.setState({hasHydrated:true})
     }
 
-    const handleOnline = () => stores.useCartStore.getState().setOnlineStatus(true)
-    const handleOffline = () => stores.useCartStore.getState().setOnlineStatus(false)
+    const handleOnline = () => { if(stores.useCartStore.getState().hasHydrated) stores.useCartStore.getState().setOnlineStatus(true) }
+    const handleOffline = () => { if(stores.useCartStore.getState().hasHydrated) stores.useCartStore.getState().setOnlineStatus(false) }
     try {
       window.addEventListener('online', handleOnline)
       window.addEventListener('offline', handleOffline)
-      stores.useCartStore.getState().setOnlineStatus(navigator.onLine)
     } catch {
       // Online-status tracking is a convenience, never hard-require it.
     }

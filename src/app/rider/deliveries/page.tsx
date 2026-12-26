@@ -35,6 +35,7 @@ export default function RiderDeliveriesPage() {
   const lang = useLangStore((s) => s.lang)
   const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('all')
 
@@ -42,27 +43,27 @@ export default function RiderDeliveriesPage() {
     if (!profile) return
     async function load() {
       setLoading(true)
+      setLoadError(false)
+      try {
       // deliveries has no buyer_id column - the customer comes from the
       // order, so the profiles embed has to go through orders.
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('deliveries')
-        .select('*, order:orders!deliveries_order_id_fkey(delivery_name, buyer:profiles(full_name)), seller:sellers(store_name)')
+        .select('*,seller:sellers(store_name)')
         .eq('rider_id', profile!.id)
-        .order('delivered_at', { ascending: false })
+        .in('status',['delivered','cancelled','failed'])
+        .order('created_at', { ascending: false })
         .limit(200)
-      setDeliveries(((data ?? []) as any[]).map((d) => ({
-        ...d,
-        buyer: d.order?.buyer ?? null,
-        customer_name: d.order?.delivery_name ?? d.order?.buyer?.full_name ?? null,
-      })) as DeliveryRecord[])
-      setLoading(false)
+      if (error) setLoadError(true)
+      else setDeliveries((data ?? []) as unknown as DeliveryRecord[])
+      } catch { setLoadError(true) } finally { setLoading(false) }
     }
     load()
   }, [profile, supabase])
 
   const filtered = useMemo(() => {
     let result = deliveries
-    if (statusFilter !== 'all') result = result.filter(d => d.status === statusFilter)
+    if (statusFilter !== 'all') result = result.filter(d => statusFilter === 'cancelled' ? ['cancelled','failed'].includes(d.status) : d.status === statusFilter)
     if (search) {
       const q = search.toLowerCase()
       result = result.filter(d =>
@@ -78,23 +79,27 @@ export default function RiderDeliveriesPage() {
   const stats = useMemo(() => {
     const delivered = deliveries.filter(d => d.status === 'delivered')
     const totalEarnings = delivered.reduce((s, d) => s + (d.delivery_fee || 0), 0)
-    const avgDistance = delivered.length > 0
-      ? delivered.reduce((s, d) => s + (d.distance_meters || 0), 0) / delivered.length / 1000
-      : 0
+    const knownDistances = delivered.filter(d=>typeof d.distance_meters==='number' && d.distance_meters>=0)
+    const avgDistance = knownDistances.length > 0
+      ? knownDistances.reduce((s, d) => s + (d.distance_meters ?? 0), 0) / knownDistances.length / 1000
+      : null
     return {
       total: deliveries.length,
       delivered: delivered.length,
       cancelled: deliveries.filter(d => d.status === 'cancelled').length,
       totalEarnings,
-      avgDistance: avgDistance.toFixed(1),
+      avgDistance: avgDistance===null?'—':avgDistance.toFixed(1)+' km',
     }
   }, [deliveries])
 
   function exportCSV() {
     const header = 'Date,Pickup,Delivery,Status,Fee,Distance\n'
-    const rows = filtered.map(d =>
-      `${d.delivered_at ?? d.created_at},"${d.pickup_address}","${d.delivery_address}",${d.status},${d.delivery_fee},${d.distance_meters ?? ''}`
-    ).join('\n')
+    const csv = (v: unknown) => {
+      const raw = String(v ?? '')
+      const safe = /^[=+@-]/.test(raw.trimStart()) ? "'" + raw : raw
+      return '"' + safe.replace(/"/g, '""') + '"'
+    }
+    const rows = filtered.map(d => [d.delivered_at ?? d.created_at,d.pickup_address,d.delivery_address,d.status,d.delivery_fee,d.distance_meters].map(csv).join(',')).join('\n')
     const blob = new Blob([header + rows], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -109,6 +114,7 @@ export default function RiderDeliveriesPage() {
   }
 
   if (userLoading || loading) return <PageLoader />
+  if (loadError) return <div role="alert" className="p-6 text-white"><p>{lang === 'sw' ? 'Imeshindikana kupakia safari.' : 'Unable to load delivery history.'}</p><button className="mt-4 py-3 px-5 bg-white text-black rounded-xl" onClick={() => window.location.reload()}>{t('retry',lang)}</button></div>
 
   return (
     <div className="min-h-screen bg-black">
@@ -118,7 +124,7 @@ export default function RiderDeliveriesPage() {
             <h1 className="font-display font-black text-2xl text-white">{t('deliveryHistory', lang)}</h1>
             <p className="text-sm text-neutral-500 mt-0.5">{stats.total} {t('totalTrips', lang)}</p>
           </div>
-          <button onClick={exportCSV} className="bg-neutral-800 text-neutral-300 font-semibold px-4 py-2 rounded-full text-sm inline-flex items-center gap-1.5 hover:bg-neutral-700 transition-colors">
+          <button onClick={exportCSV} disabled={!filtered.length} className="bg-neutral-800 text-neutral-300 font-semibold px-4 py-2 rounded-full text-sm inline-flex items-center gap-1.5 hover:bg-neutral-700 transition-colors">
             <Download className="w-4 h-4" /> {t('download', lang)}
           </button>
         </div>
@@ -150,9 +156,9 @@ export default function RiderDeliveriesPage() {
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <Navigation className="w-4 h-4 text-brand-400" />
-              <span className="text-xs text-neutral-500">{t('avgDistance', lang)}</span>
+              <span className="text-xs text-neutral-500">{lang==='sw'?'Makadirio ya umbali wa kuchukua':'Avg. pickup distance'}</span>
             </div>
-            <p className="font-display font-bold text-xl text-white">{stats.avgDistance} km</p>
+            <p className="font-display font-bold text-xl text-white">{stats.avgDistance}</p>
           </div>
         </div>
 
@@ -165,8 +171,8 @@ export default function RiderDeliveriesPage() {
           </div>
           <div className="flex gap-2 mt-3 pt-3 border-t border-neutral-800">
             {(['all', 'delivered', 'cancelled'] as const).map(s => (
-              <button key={s} onClick={() => setStatusFilter(s)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${statusFilter === s ? 'bg-white text-black' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700'}`}>
+              <button key={s} onClick={() => setStatusFilter(s)} aria-pressed={s === statusFilter}
+                className={`px-4 min-h-11 rounded-xl text-xs font-semibold transition-colors ${statusFilter === s ? 'bg-white text-black' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700'}`}>
                 {s === 'all' ? t('allDeliveries', lang) : s === 'delivered' ? t('completed', lang) : t('cancelled', lang)}
               </button>
             ))}
@@ -184,7 +190,7 @@ export default function RiderDeliveriesPage() {
                     <span className={`text-[10px] font-bold uppercase px-3 py-1 rounded-full ${
                       d.status === 'delivered' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'
                     }`}>
-                      {d.status === 'delivered' ? t('completedStatus', lang) : t('cancelledStatus', lang)}
+                      {d.status === 'delivered' ? t('completedStatus', lang) : d.status === 'failed' ? (lang === 'sw' ? 'Imeshindikana' : 'Failed') : t('cancelledStatus', lang)}
                     </span>
                     {d.rider_rating && (
                       <span className="text-[10px] font-bold text-amber-400 flex items-center gap-0.5">
@@ -198,21 +204,21 @@ export default function RiderDeliveriesPage() {
                 <div className="space-y-2 mb-3">
                   <div className="flex items-start gap-2">
                     <MapPin className="w-3.5 h-3.5 text-emerald-400 mt-0.5 flex-shrink-0" />
-                    <p className="text-sm text-neutral-300 truncate">{d.pickup_address}</p>
+                    <p className="text-sm text-neutral-300 break-words">{d.pickup_address}</p>
                   </div>
                   <div className="flex items-start gap-2">
                     <Navigation className="w-3.5 h-3.5 text-red-400 mt-0.5 flex-shrink-0" />
-                    <p className="text-sm text-neutral-300 truncate">{d.delivery_address}</p>
+                    <p className="text-sm text-neutral-300 break-words">{d.delivery_address}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between text-xs pt-2 border-t border-neutral-800">
                   <div className="flex items-center gap-3 text-neutral-500">
-                    {d.distance_meters && <span>{(d.distance_meters / 1000).toFixed(1)} km</span>}
+                    {d.distance_meters!=null && <span>{(d.distance_meters / 1000).toFixed(1)} km {lang==='sw'?'hadi kuchukua':'to pickup'}</span>}
                     {getDuration(d) && <span>{getDuration(d)}</span>}
                     {(d as any).seller?.store_name && <span className="truncate max-w-[120px]">{(d as any).seller.store_name}</span>}
                   </div>
-                  <span className="font-display font-bold text-brand-400">{formatTZS(d.delivery_fee)}</span>
+                  <span className="font-display font-bold text-brand-400">{d.status==='delivered'?formatTZS(d.delivery_fee):(lang==='sw'?'Hakuna mapato':'No earnings')}</span>
                 </div>
               </div>
             ))}

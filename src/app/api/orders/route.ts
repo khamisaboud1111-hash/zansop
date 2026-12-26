@@ -2,8 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { getDefaultDeliveryZones } from '@/lib/deliveryZones'
-import type { DeliveryZone } from '@/types'
+import { checkoutOrderSchema } from '@/lib/checkout/schema'
 
 export async function GET(req: NextRequest) {
   const supabase = createServerClient()
@@ -20,37 +19,23 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ data, error: null })
 }
 
-interface CreateOrderBody {
-  items: Array<{ product_id: string; quantity: number }>
-  delivery_zone: DeliveryZone
-  delivery_address: string
-  delivery_name: string
-  delivery_phone: string
-  payment_method: string
-  payment_reference?: string
-  notes?: string
-}
-
 export async function POST(req: NextRequest) {
+  if (process.env.VERCEL_ENV === 'preview') return NextResponse.json({ error: 'Orders are disabled in this preview to protect live data.' }, { status: 503 })
   const supabase = createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  let body: CreateOrderBody
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
-  }
-
-  if (!body.items?.length) return NextResponse.json({ error: 'Cart is empty' }, { status: 400 })
+  const parsed = checkoutOrderSchema.safeParse(await req.json().catch(() => null))
+  if (!parsed.success) return NextResponse.json({ error: 'Invalid order details' }, { status: 400 })
+  const body = parsed.data
 
   // The entire order (price/seller re-read, stock locking, inserts, stock
   // decrements, tracking, commissions, notifications) runs atomically inside
   // the create_order database function ΓÇö never trust the client's unit_price
   // or seller_id.
-  const { data, error } = await supabase.rpc('create_order', {
-    p_buyer_id: user.id,
+  const { data, error } = await supabase.rpc('create_order_with_pin', {
+    p_checkout_id: body.checkout_id,
+    p_expected_total: body.expected_total,
     // Must be the array itself, not JSON.stringify(...): p_items is jsonb, and
     // a stringified array arrives as a jsonb *string*, so the function's
     // jsonb_typeof(p_items) = 'array' check fails with "Cart is empty".
@@ -60,11 +45,17 @@ export async function POST(req: NextRequest) {
     p_delivery_name: body.delivery_name,
     p_delivery_phone: body.delivery_phone,
     p_payment_method: body.payment_method,
-    p_payment_reference: body.payment_reference ?? null,
     p_notes: body.notes ?? null,
+    p_delivery_latitude:body.delivery_latitude,
+    p_delivery_longitude:body.delivery_longitude,
   })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+  if (error) {
+    const changed = error.message.includes('CHECKOUT_TOTAL_CHANGED')
+    if(error.message.includes('INVALID_DELIVERY_PIN')||error.message.includes('CHECKOUT_PIN_MISMATCH'))return NextResponse.json({error:'Delivery pin changed or is invalid. Please review your order.',code:'INVALID_DELIVERY_PIN'},{status:409})
+    if(error.message.includes('MIXED_SELLERS')) return NextResponse.json({error:'Checkout one store at a time.',code:'MIXED_SELLERS'},{status:422})
+    return NextResponse.json({ error: changed ? 'Order total changed. Review the updated quote before confirming.' : 'Unable to place order. Please review your cart and retry.', code: changed ? 'QUOTE_CHANGED' : 'ORDER_FAILED' }, { status: changed ? 409 : 400 })
+  }
   return NextResponse.json({ data, error: null })
 }
 

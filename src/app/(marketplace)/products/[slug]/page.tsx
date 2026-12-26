@@ -29,9 +29,10 @@ async function getProduct(slug: string) {
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('products')
-    .select(`*, seller:sellers(id, store_name, store_slug, status, logo_url, national_id_verified), category:categories(*), images:product_images(*)`, { count: 'exact' })
+    .select(`*, seller:sellers!inner(id, store_name, store_slug, status, logo_url, national_id_verified, average_rating, review_count, total_sales, whatsapp_number), category:categories(*), images:product_images(*)`, { count: 'exact' })
     .eq('slug', slug)
     .eq('status', 'active')
+    .eq('seller.status','approved')
     .single()
   
   if (error) {
@@ -45,9 +46,10 @@ async function getRelated(categoryId: string, productId: string) {
   const supabase = createServerClient()
   const { data } = await supabase
     .from('products')
-    .select(`*, seller:sellers(store_name, status, national_id_verified), images:product_images(*)`)
+    .select(`*, seller:sellers!inner(store_name, status, national_id_verified), images:product_images(*)`)
     .eq('category_id', categoryId)
     .eq('status', 'active')
+    .eq('seller.status','approved')
     .neq('id', productId)
     .limit(4)
   return data ?? []
@@ -76,7 +78,7 @@ export default async function ProductPage({ params }: Props) {
   const isVerifiedSeller = seller?.national_id_verified ?? false
 
   return (
-    <main className="pb-20 sm:pb-8 min-h-screen">
+    <main className="pb-32 lg:pb-8 min-h-screen">
       <TrackView productId={product.id} />
       <div className="page-container py-4 sm:py-6">
         {/* Breadcrumb */}
@@ -92,13 +94,13 @@ export default async function ProductPage({ params }: Props) {
           <ProductImageGallery images={images} product={product} />
 
           {/* Product info */}
-          <div className="space-y-5">
+          <div className="space-y-5 rounded-lg border border-[#dce2da] bg-card p-5 sm:p-7 dark:border-border">
             <div>
               <Link href={`/sellers/${seller?.store_slug}`} className="text-sm text-brand-600 dark:text-brand-300 font-medium hover:underline flex items-center gap-1">
                 {seller?.store_name}
                 {isVerifiedSeller && <BadgeCheck className="w-3.5 h-3.5" />}
               </Link>
-              <h1 className="font-display font-black text-2xl sm:text-3xl text-foreground mt-1 leading-tight">
+              <h1 className="font-display font-semibold text-3xl sm:text-4xl text-foreground mt-1 leading-tight">
                 {product.name}
               </h1>
             </div>
@@ -111,15 +113,15 @@ export default async function ProductPage({ params }: Props) {
                     <Star key={n} className={`w-4 h-4 ${n <= Math.round(product.average_rating ?? 0) ? 'fill-amber-400 text-amber-400' : 'text-muted'}`} />
                   ))}
                 </div>
-                <span className="text-sm font-semibold text-foreground">{(product.average_rating ?? 0).toFixed(1)}</span>
+                <span className="text-sm font-semibold text-foreground">{Number(product.average_rating ?? 0).toFixed(1)}</span>
                 <span className="text-sm text-muted-foreground">({product.review_count} <LText k="reviews" />)</span>
               </div>
             )}
 
             {/* Price */}
             <div className="flex items-baseline gap-3">
-              <span className="font-black text-3xl text-foreground">{formatTZS(product.price)}</span>
-              {product.compare_at_price && (
+              <span className="font-semibold text-3xl text-foreground">{formatTZS(product.price)}</span>
+              {product.compare_at_price != null && product.compare_at_price > product.price && (
                 <>
                   <span className="text-muted-foreground line-through text-lg">{formatTZS(product.compare_at_price)}</span>
                   <span className="badge-orange">
@@ -163,7 +165,7 @@ export default async function ProductPage({ params }: Props) {
 
             {/* Seller card */}
             {seller && (
-              <div className="bg-card border border-border p-4">
+              <div className="rounded-lg border border-border bg-background p-4">
                 <p className="text-xs text-muted-foreground font-semibold mb-3 uppercase tracking-wide"><LText k="aboutStore" /></p>
                 <Link href={`/sellers/${seller.store_slug}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
                   {seller.logo_url ? (

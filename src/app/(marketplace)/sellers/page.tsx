@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useMemo } from 'react';
 import { SlidersHorizontal, X, Search, TrendingUp, Store, MapPin, Star, Truck, Shield } from 'lucide-react';
 import { useSellers } from '@/hooks/useSellers';
 import { useLangStore } from '@/store';
@@ -28,7 +28,7 @@ export default function SellersPage() {
   const router = useRouter()
   const params = useSearchParams()
   const { lang } = useLangStore()
-  const supabase = createClient()
+  const supabase = useMemo(()=>createClient(),[])
 
   const [categories, setCategories] = useState<Category[]>([])
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -40,15 +40,15 @@ export default function SellersPage() {
   const q          = params.get('q') ?? ''
   const category   = params.get('category') ?? ''
   const sort       = (params.get('sort') ?? 'rating') as any
-  const page       = Number(params.get('page') ?? '1')
+  const page = Math.max(1,Math.floor(Number(params.get('page'))||1))
 
-  const { sellers, loading, count, totalPages } = useSellers({ search: q, category, sort, page, pageSize: 12 })
+  const { sellers, loading, count, totalPages,error,refetch } = useSellers({ search: q, category, sort, page, pageSize: 12 })
 
   useEffect(() => {
     supabase.from('categories').select('*').order('sort_order').then(({ data }: any) => setCategories(data ?? []))
     setRecent(getRecent())
-    setInputValue(q)
-  }, [])
+  }, [supabase])
+  useEffect(()=>setInputValue(q),[q])
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -62,12 +62,12 @@ export default function SellersPage() {
     const p = new URLSearchParams(params.toString())
     if (value) p.set(key, value)
     else p.delete(key)
-    p.set('page', '1')
+    if(key!=='page')p.delete('page')
     router.push(`/sellers?${p.toString()}`)
   }
 
   function runSearch(value: string) {
-    if (!value.trim()) return
+    if (!value.trim()) {setParam('q',null);return}
     pushRecent(value.trim())
     setRecent(getRecent())
     setSuggestOpen(false)
@@ -77,17 +77,17 @@ export default function SellersPage() {
   function clearAll() { router.push('/sellers') }
   function clearRecent() { localStorage.removeItem('dj_recent_searches'); setRecent([]) }
 
-  const hasFilters = !!(q || category)
+  const hasFilters = !!(q || category || sort!=='rating')
 
   return (
     <main className="pb-20 sm:pb-8 dark:bg-ink-950 min-h-screen">
       <div className="page-container py-4 sm:py-6">
         <div className="mb-6">
-          <h1 className="font-display font-black text-2xl sm:text-3xl text-ink-900 dark:text-white mb-2">
+          <h1 className="font-display font-semibold text-2xl sm:text-3xl text-ink-900 dark:text-white mb-2">
             {lang === 'sw' ? 'Wauzaji Wote' : 'All Sellers'}
           </h1>
           <p className="text-ink-500 dark:text-ink-400">
-            {lang === 'sw' ? 'Gundua duka bora zaidi na wauzaji wathibitishwaji' : 'Discover the best stores and verified sellers'}
+            {lang === 'sw' ? 'Vinjari maduka yaliyokubaliwa kwenye Zanshop' : 'Browse approved shops on Zanshop'}
           </p>
         </div>
 
@@ -99,7 +99,7 @@ export default function SellersPage() {
           </form>
           <button onClick={() => setFiltersOpen(!filtersOpen)} className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors ${filtersOpen ? 'bg-brand-500 text-white border-brand-500' : 'bg-white dark:bg-ink-900 border-ink-200 dark:border-ink-700 text-ink-700 dark:text-ink-200 hover:border-brand-300'}`}>
             <SlidersHorizontal className="w-4 h-4" />
-            <span className="hidden sm:inline">{lang === 'sw' ? 'Vichujio' : 'Filters'}</span>
+            <span className="inline">{lang === 'sw' ? 'Vichujio' : 'Filters'}</span>
           </button>
         </div>
 
@@ -110,7 +110,7 @@ export default function SellersPage() {
             <div>
               <p className="text-xs font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide mb-2">{lang === 'sw' ? 'Aina' : 'Category'}</p>
               <div className="flex flex-wrap gap-1.5">
-                {categories.map((cat) => <button key={cat.id} onClick={() => setParam('category', category === cat.slug ? null : cat.slug)} className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${category === cat.slug ? 'bg-brand-500 text-white border-brand-500' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{cat.name_sw}</button>)}
+                {categories.map((cat) => <button key={cat.id} onClick={() => setParam('category', category === cat.slug ? null : cat.slug)} className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${category === cat.slug ? 'bg-brand-500 text-white border-brand-500' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{lang==='sw'?cat.name_sw:cat.name_en}</button>)}
               </div>
             </div>
             <div>
@@ -130,7 +130,7 @@ export default function SellersPage() {
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: 6 }).map((_, i) => <SellerCardSkeleton key={i} />)}
           </div>
-        ) : sellers.length === 0 ? (
+        ) : error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p>{lang==='sw'?'Maduka hayajapakia':'Unable to load stores'}</p><button onClick={refetch} className="btn-primary mt-3">{lang==='sw'?'Jaribu tena':'Retry'}</button></div>) : sellers.length === 0 ? (
           <EmptyState icon={<Store className="w-10 h-10" />} title={lang === 'sw' ? 'Hakuna wauzaji waliyopatikana' : 'No sellers found'} description={q ? `${lang === 'sw' ? 'Hakuna matokeo kwa' : 'No results for'} "${q}"` : lang === 'sw' ? 'Jaribu kubadilisha vichujio' : 'Try adjusting your filters'} />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

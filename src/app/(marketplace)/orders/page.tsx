@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -17,11 +18,11 @@ import { PageHeader } from '@/components/shared/PageHeader'
 export default function OrdersPage() {
   const router = useRouter()
   const { profile, loading: authLoading } = useUser()
-  const { orders, loading } = useBuyerOrders()
+  const { orders, loading, error, refetch } = useBuyerOrders()
   const lang = useLangStore((s) => s.lang)
 
-  if (authLoading) return <PageLoader />
-  if (!profile) { router.push('/login'); return null }
+  useEffect(()=>{if(!authLoading&&!profile)router.replace('/login?redirect=%2Forders')},[authLoading,profile,router])
+  if (authLoading||!profile) return <PageLoader />
 
   return (
     <main className="pb-20 sm:pb-8 min-h-screen">
@@ -32,7 +33,7 @@ export default function OrdersPage() {
           <div className="space-y-3">
             {[1, 2, 3].map(i => <OrderSkeleton key={i} />)}
           </div>
-        ) : orders.length === 0 ? (
+        ) : error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p className="font-semibold">{lang==='sw'?'Imeshindwa kupakia maagizo':'Unable to load orders'}</p><button onClick={refetch} className="btn-primary mt-4">{lang==='sw'?'Jaribu tena':'Retry'}</button></div>) : orders.length === 0 ? (
           <EmptyState
             icon={<Package className="w-12 h-12" />}
             title={t('noOrders', lang)}
@@ -48,7 +49,7 @@ export default function OrdersPage() {
 
               return (
                 <Link key={order.id} href={`/orders/${order.id}`}
-                  className="bg-card border border-border p-4 flex items-center gap-3 hover:shadow-card-hover hover:-translate-y-0.5 transition-all">
+                  className="bg-card border border-border rounded-xl p-4 flex items-center gap-3 hover:shadow-card-hover hover:-translate-y-0.5 transition-all">
                   {/* Thumbnail */}
                   <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-muted flex-shrink-0">
                     {img ? (
@@ -93,7 +94,7 @@ export default function OrdersPage() {
 
 function OrderSkeleton() {
   return (
-    <div className="bg-card border border-border p-4 flex items-center gap-3">
+    <div className="bg-card border border-border rounded-xl p-4 flex items-center gap-3">
       <Skeleton className="w-14 h-14 flex-shrink-0" />
       <div className="flex-1 space-y-2">
         <Skeleton className="h-3 w-3/4" />

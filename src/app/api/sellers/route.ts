@@ -1,50 +1,45 @@
-export const dynamic = 'force-dynamic'
+export const dynamic='force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { slugify } from '@/utils'
 
+const PUBLIC_SELLER_FIELDS='id,store_name,store_slug,description,logo_url,banner_url,whatsapp_number,status,average_rating,review_count,total_sales,is_featured,national_id_verified,business_license_verified,location_area,location_label,created_at'
+
 export async function GET(req: NextRequest) {
-  const supabase = createServerClient()
-  const { searchParams } = new URL(req.url)
-  const status = searchParams.get('status') ?? 'approved'
-  const featured = searchParams.get('featured')
-
-  let q = supabase.from('sellers').select('*').eq('status', status)
-  if (featured === 'true') q = q.eq('is_featured', true)
-
-  const { data, error } = await q.order('average_rating', { ascending: false })
-  if (error) return NextResponse.json({ data: null, error: error.message }, { status: 400 })
-  return NextResponse.json({ data, error: null })
+  const supabase=createServerClient()
+  const featured=req.nextUrl.searchParams.get('featured')
+  let query=supabase.from('sellers').select(PUBLIC_SELLER_FIELDS).eq('status','approved')
+  if(featured==='true')query=query.eq('is_featured',true)
+  const {data,error}=await query.order('average_rating',{ascending:false})
+  if(error)return NextResponse.json({error:'Could not load stores'},{status:500})
+  return NextResponse.json({data,error:null})
 }
 
-export async function POST(req: NextRequest) {
-  const supabase = createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  const { data: existing } = await supabase.from('sellers').select('id').eq('user_id', user.id).single()
-  if (existing) return NextResponse.json({ error: 'You already have a seller account' }, { status: 400 })
-
-  const body = await req.json()
-  const slug = slugify(body.store_name) + '-' + Date.now().toString(36).slice(-4)
-
-  const { data, error } = await supabase
-    .from('sellers')
-    .insert({ ...body, user_id: user.id, store_slug: slug, status: 'pending' })
-    .select()
-    .single()
-
-  if (error) return NextResponse.json({ data: null, error: error.message }, { status: 400 })
-
-  // Update profile role ΓÇö but don't downgrade an existing admin. They keep
-  // their admin role and can still access the seller dashboard by switching
-  // roles from Settings once approved.
-  const { data: currentProfile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-  if (currentProfile?.role !== 'admin') {
-    await supabase.from('profiles').update({ role: 'seller' }).eq('id', user.id)
+export async function POST(req:NextRequest) {
+  const supabase=createServerClient()
+  const {data:{user}}=await supabase.auth.getUser()
+  if(!user)return NextResponse.json({error:'Unauthorized'},{status:401})
+  let body:Record<string,unknown>
+  try {body=await req.json()}catch{return NextResponse.json({error:'Invalid request'},{status:400})}
+  if(!body||typeof body!=='object')return NextResponse.json({error:'Invalid request'},{status:400})
+  const name=typeof body.store_name==='string'?body.store_name.trim():''
+  const phone=typeof body.whatsapp_number==='string'?body.whatsapp_number.trim():''
+  if(name.length<2||name.length>120||phone.length>40)return NextResponse.json({error:'Invalid store name or contact'},{status:400})
+  const {data:existing,error:existingError}=await supabase.from('sellers').select('id').eq('user_id',user.id).maybeSingle()
+  if(existingError)return NextResponse.json({error:'Could not check existing store'},{status:500})
+  if(existing)return NextResponse.json({error:'You already have a seller account'},{status:409})
+  const {data:profile,error:profileError}=await supabase.from('profiles').select('role').eq('id',user.id).single()
+  if(profileError||!profile)return NextResponse.json({error:'Your profile is unavailable'},{status:409})
+  if(!['seller','admin'].includes(profile.role)){
+    // The explicit store creation action establishes the role without
+    // ever accepting a privileged role or silently downgrading an admin.
+    const {error}=await supabase.from('profiles').update({role:'seller'}).eq('id',user.id).select('id').single()
+    if(error)return NextResponse.json({error:'Could not activate seller account'},{status:409})
   }
-
-  return NextResponse.json({ data, error: null })
+  const slug=slugify(name)+'-'+Date.now().toString(36)
+  const description=typeof body.description==='string'?body.description.trim().slice(0,1000):null
+  const {data,error}=await supabase.from('sellers').insert({user_id:user.id,store_name:name,store_slug:slug,status:'pending',whatsapp_number:phone,description}).select('id,store_name,store_slug,status').single()
+  if(error)return NextResponse.json({error:error.code==='23505'?'Store already exists':'Could not create store'},{status:error.code==='23505'?409:400})
+  return NextResponse.json({data,error:null},{status:201})
 }
-

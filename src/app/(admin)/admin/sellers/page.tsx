@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Check, X, Pause, Play, MessageCircle, Star } from 'lucide-react'
+import { AdminPage, AdminFilter, AdminLoadError, AdminConfirm, AdminListLoading, requireAdminUpdate } from '@/components/admin/AdminUI'
+import { useAdminQuery, readAdminPages } from '@/components/admin/useAdminQuery'
 import { createClient } from '@/lib/supabase/client'
 import { SellerStatusBadge } from '@/components/ui/Badge'
-import { Modal } from '@/components/ui/Modal'
-import { ConfirmDialog, PageLoader, EmptyState } from '@/components/ui'
+import { EmptyState } from '@/components/ui'
 import { formatDate, whatsappUrl } from '@/utils'
 import Image from 'next/image'
 import type { Seller, SellerStatus } from '@/types'
@@ -13,36 +14,27 @@ import toast from 'react-hot-toast'
 
 export default function AdminSellersPage() {
   const supabase = useMemo(() => createClient(), [])
-  const [sellers, setSellers] = useState<Seller[]>([])
-  const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | SellerStatus>('pending')
   const [confirmAction, setConfirmAction] = useState<{ seller: Seller; action: SellerStatus } | null>(null)
   const [processing, setProcessing] = useState(false)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    let q = supabase.from('sellers').select(`*, profile:profiles(full_name, email, phone, created_at)`).order('created_at', { ascending: false })
+  const query = useCallback(() => readAdminPages<Seller>((from,to) => {
+    let q = supabase.from('sellers').select(`*, profile:profiles(full_name, email, phone, created_at)`).order('created_at', { ascending: false }).order('id', { ascending: false })
     if (filter !== 'all') q = q.eq('status', filter)
-    const { data, error } = await q
-    if (error) {
-      console.error('Failed to load sellers:', error.message)
-      toast.error('Imeshindikana kupakia wauuzaji')
-    }
-    setSellers(data ?? [])
-    setLoading(false)
-  }, [supabase, filter])
-
-  useEffect(() => { load() }, [load])
+    return q.range(from,to)
+  }), [supabase, filter])
+  const { rows: sellers, loading, error, load } = useAdminQuery(query)
 
   async function handleAction() {
-    if (!confirmAction) return
+    if (!confirmAction || processing) return
     setProcessing(true)
     const { seller, action } = confirmAction
 
-    await supabase.from('sellers').update({
+    try {
+    requireAdminUpdate(await supabase.from('sellers').update({
       status: action,
       verified_at: action === 'approved' ? new Date().toISOString() : null,
-    }).eq('id', seller.id)
+    }).eq('id', seller.id).eq('status', seller.status).select('id,status').maybeSingle(), {id:seller.id,status:action})
 
     // Notify seller
     const messages: Record<string, { titleEn: string; titleSw: string; bodyEn: string; bodySw: string; type: string }> = {
@@ -52,37 +44,31 @@ export default function AdminSellersPage() {
     }
     const msg = messages[action]
     if (msg) {
-      await supabase.from('notifications').insert({
+      const { error: notifyError } = await supabase.from('notifications').insert({
         user_id: seller.user_id,
         type: msg.type,
         title_en: msg.titleEn, title_sw: msg.titleSw,
         body_en: msg.bodyEn, body_sw: msg.bodySw,
         link: '/seller/dashboard',
       })
+      if (notifyError) toast.error('Hali imebadilishwa lakini taarifa haikutumwa.')
     }
 
     toast.success(`Hali ya ${seller.store_name} imebadilishwa`)
     setConfirmAction(null)
-    setProcessing(false)
-    load()
+    void load()
+    } catch {
+      toast.error('Hali haikubadilishwa. Hakiki rekodi na ujaribu tena.')
+      void load()
+      setConfirmAction(null)
+    } finally { setProcessing(false) }
   }
 
-  if (loading) return <PageLoader />
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl">
-      <h1 className="font-display font-black text-2xl text-ink-900 mb-5">Wauuzaji</h1>
-
-      <div className="flex gap-2 mb-5 overflow-x-auto">
-        {(['pending', 'approved', 'suspended', 'all'] as const).map(f => (
-          <button key={f} onClick={() => setFilter(f)}
-            className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors flex-shrink-0 ${filter === f ? 'bg-brand-500 text-white' : 'bg-white text-ink-600 border border-ink-200 hover:border-brand-300'}`}>
-            {f === 'pending' ? 'Wanaosubiri' : f === 'approved' ? 'Wameidhinishwa' : f === 'suspended' ? 'Wamesimamishwa' : 'Wote'}
-          </button>
-        ))}
-      </div>
-
-      {sellers.length === 0 ? (
+    <AdminPage title="Wauuzaji" description="Kagua maombi ya duka, thibitisha au simamisha akaunti.">
+      <AdminFilter value={filter} onChange={setFilter} options={[{value: 'pending', label: 'Wanasubiri'}, {value: 'approved', label: 'Wameidhinishwa'}, {value: 'suspended', label: 'Wamesimamishwa'}, {value: 'all', label: 'Wote'}]} />
+      {loading ? <AdminListLoading /> : error ? <AdminLoadError message="Hakuna rekodi zilizothibitishwa. Jaribu tena." retry={load} /> : sellers.length === 0 ? (
         <EmptyState title="Hakuna wauuzaji" description={`Hakuna wauuzaji wenye hali "${filter}"`} />
       ) : (
         <div className="space-y-3">
@@ -101,47 +87,47 @@ export default function AdminSellersPage() {
                     )}
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="font-bold text-ink-900">{seller.store_name}</p>
+                        <p className="font-bold text-foreground">{seller.store_name}</p>
                         <SellerStatusBadge status={seller.status} />
                       </div>
-                      <p className="text-xs text-ink-500">{seller.profile?.full_name} · {seller.profile?.email}</p>
-                      <p className="text-xs text-ink-400 mt-0.5">Aliomba: {formatDate(seller.created_at)}</p>
+                      <p className="text-xs text-muted-foreground">{seller.profile?.full_name} · {seller.profile?.email}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Aliomba: {formatDate(seller.created_at)}</p>
                       {seller.average_rating > 0 && (
-                        <p className="text-xs text-ink-500 flex items-center gap-1 mt-0.5">
-                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> {seller.average_rating.toFixed(1)} · Mauzo {seller.total_sales}
+                        <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> {Number(seller.average_rating || 0).toFixed(1)} · Mauzo {seller.total_sales}
                         </p>
                       )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
-                    <a href={waUrl} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors">
+                    <a href={waUrl} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${seller.store_name}`} className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors">
                       <MessageCircle className="w-4 h-4" />
                     </a>
                     {seller.status === 'pending' && (
                       <>
-                        <button onClick={() => setConfirmAction({ seller, action: 'approved' })} className="btn-primary text-xs py-2 px-3 gap-1">
+                        <button disabled={processing} onClick={() => setConfirmAction({ seller, action: 'approved' })} className="btn-primary text-xs py-2 px-3 gap-1">
                           <Check className="w-3.5 h-3.5" /> Idhinisha
                         </button>
-                        <button onClick={() => setConfirmAction({ seller, action: 'suspended' })} className="btn-danger text-xs py-2 px-3 gap-1">
+                        <button disabled={processing} onClick={() => setConfirmAction({ seller, action: 'suspended' })} className="btn-danger text-xs py-2 px-3 gap-1">
                           <X className="w-3.5 h-3.5" /> Kataa
                         </button>
                       </>
                     )}
                     {seller.status === 'approved' && (
-                      <button onClick={() => setConfirmAction({ seller, action: 'suspended' })} className="btn-secondary text-xs py-2 px-3 gap-1 text-red-600">
+                      <button disabled={processing} onClick={() => setConfirmAction({ seller, action: 'suspended' })} className="btn-secondary text-xs py-2 px-3 gap-1 text-red-600">
                         <Pause className="w-3.5 h-3.5" /> Simamisha
                       </button>
                     )}
                     {seller.status === 'suspended' && (
-                      <button onClick={() => setConfirmAction({ seller, action: 'approved' })} className="btn-secondary text-xs py-2 px-3 gap-1 text-emerald-600">
+                      <button disabled={processing} onClick={() => setConfirmAction({ seller, action: 'approved' })} className="btn-secondary text-xs py-2 px-3 gap-1 text-emerald-600">
                         <Play className="w-3.5 h-3.5" /> Rejesha
                       </button>
                     )}
                   </div>
                 </div>
                 {seller.description && (
-                  <p className="text-xs text-ink-500 mt-3 pt-3 border-t border-ink-100">{seller.description}</p>
+                  <p className="text-xs text-muted-foreground mt-3 pt-3 border-t border-ink-100">{seller.description}</p>
                 )}
               </div>
             )
@@ -149,18 +135,10 @@ export default function AdminSellersPage() {
         </div>
       )}
 
-      <Modal open={!!confirmAction} onClose={() => setConfirmAction(null)} title="Thibitisha kitendo" size="sm">
-        {confirmAction && (
-          <ConfirmDialog
-            message={`Una uhakika unataka ku-${confirmAction.action === 'approved' ? 'idhinisha' : confirmAction.action === 'suspended' ? 'simamisha' : 'badilisha'} "${confirmAction.seller.store_name}"?`}
-            onConfirm={handleAction}
-            onCancel={() => setConfirmAction(null)}
-            loading={processing}
-            variant={confirmAction.action === 'approved' ? 'primary' : 'danger'}
-          />
-        )}
-      </Modal>
-    </div>
+      <AdminConfirm open={!!confirmAction} onClose={() => setConfirmAction(null)} onConfirm={handleAction} title="Thibitisha hali ya duka"
+        description={confirmAction ? `Badilisha hali ya "${confirmAction.seller.store_name}" kuwa ${confirmAction.action === 'approved' ? 'imeidhinishwa' : 'imesimamishwa'}?` : ''}
+        busy={processing} danger={confirmAction?.action !== 'approved'} confirmLabel={confirmAction?.action === 'approved' ? 'Idhinisha' : 'Simamisha'} />
+    </AdminPage>
   )
 }
 

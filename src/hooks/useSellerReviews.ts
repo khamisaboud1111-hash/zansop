@@ -68,41 +68,21 @@ export function useMySellerReviews() {
   const supabase = useMemo(() => createClient(), [])
   const [reviews, setReviews] = useState<SellerReview[]>([])
   const [loading, setLoading] = useState(true)
-
+  const [error,setError]=useState(false)
   const fetch = useCallback(async () => {
-    setLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      setReviews([])
-      setLoading(false)
-      return
-    }
-
-    const { data: seller } = await supabase
-      .from('sellers')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    if (!seller) {
-      setReviews([])
-      setLoading(false)
-      return
-    }
-
-    const { data } = await supabase
-      .from('seller_reviews')
-      .select('*, buyer:profiles(full_name, avatar_url)')
-      .eq('seller_id', seller.id)
-      .order('created_at', { ascending: false })
-
-    setReviews((data ?? []) as SellerReview[])
-    setLoading(false)
+    setLoading(true);setError(false)
+    try {
+      const {data:{user},error:authError}=await supabase.auth.getUser()
+      if(authError||!user)throw authError||new Error('Unauthorized')
+      const {data:seller,error:sellerError}=await supabase.from('sellers').select('id').eq('user_id',user.id).maybeSingle()
+      if(sellerError||!seller)throw sellerError||new Error('Store not found')
+      const {data,error}=await supabase.from('seller_reviews').select('id,order_id,seller_id,buyer_id,rating,comment,seller_reply,created_at').eq('seller_id',seller.id).order('created_at',{ascending:false})
+      if(error)throw error
+      setReviews((data??[]) as SellerReview[])
+    }catch{setError(true)}finally{setLoading(false)}
   }, [supabase])
-
   useEffect(() => { fetch() }, [fetch])
-
-  return { reviews, loading, refetch: fetch }
+  return { reviews, loading, error, refetch: fetch }
 }
 
 /**
@@ -169,11 +149,10 @@ export async function submitSellerReview(opts: {
 
 export async function replyToSellerReview(reviewId: string, reply: string) {
   const supabase = createClient()
-  const { error } = await supabase
-    .from('seller_reviews')
-    .update({ seller_reply: reply.trim() || null })
-    .eq('id', reviewId)
-  return { error: error?.message ?? null }
+  try{
+    const {data,error}=await supabase.from('seller_reviews').update({seller_reply:reply.trim()||null}).eq('id',reviewId).select('id').maybeSingle()
+    return {error:error?.message??(!data?'Review not updated':null)}
+  }catch{return {error:'Review reply could not be saved'}}
 }
 
 export async function replyToProductReview(reviewId: string, reply: string) {

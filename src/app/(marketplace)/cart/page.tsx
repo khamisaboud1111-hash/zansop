@@ -1,264 +1,50 @@
-"use client";
+'use client'
 
-import { motion, AnimatePresence } from "framer-motion";
-import Link from "next/link";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { Minus, Plus, Trash2, ShoppingCart, ArrowRight, Package } from "lucide-react";
-import { useCartStore, useLangStore, selectCartSubtotal, selectCartItemCount, selectCartTotalSavings } from "@/store";
-import { formatTZS, cn } from "@/utils";
-import { t } from "@/i18n/translations";
-import { Button } from "@/components/ui/Button";
-import { Separator } from "@/components/ui/separator";
+import Link from 'next/link'
+import Image from 'next/image'
+import { ArrowLeft, ArrowRight, ShoppingBag, Minus, Plus, Trash2, Package, Store } from 'lucide-react'
+import { useCartStore, useLangStore, selectCartItemCount, selectCartSubtotal } from '@/store'
+import { formatTZS } from '@/utils'
+import type { CartItem } from '@/types'
 
-const container = {
-  hidden: { opacity: 0 },
-  visible: {
-    transition: { staggerChildren: 0.1, delayChildren: 0.1 },
-  },
-};
-
-const item = {
-  hidden: { opacity: 0, x: -20 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.4, ease: [0.25, 0.1, 0.25, 1] } },
-};
-
-export default function CartPage() {
-  const router = useRouter();
-  const { lang } = useLangStore();
-  const items = useCartStore((s) => s.items);
-  const removeItem = useCartStore((s) => s.removeItem);
-  const updateQuantity = useCartStore((s) => s.updateQuantity);
-  const clearCart = useCartStore((s) => s.clearCart);
-  const subtotal = useCartStore(selectCartSubtotal);
-  const itemCount = useCartStore(selectCartItemCount);
-  const totalSavings = useCartStore(selectCartTotalSavings);
-
-  const deliveryFee = 0;
-  const total = subtotal + deliveryFee;
-
-  const handleCheckout = () => {
-    router.push("/checkout");
-  };
-
-  if (items.length === 0) {
-    return (
-      <div className="page-container py-16 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="max-w-md mx-auto space-y-5"
-        >
-          <div className="w-24 h-24 rounded-full bg-ink-50 dark:bg-ink-800 flex items-center justify-center mx-auto">
-            <ShoppingCart className="w-10 h-10 text-ink-300 dark:text-ink-400" />
-          </div>
-          <h1 className="font-display font-black text-2xl text-ink-900 dark:text-white">
-            {t("emptyCart", lang)}
-          </h1>
-          <p className="text-sm text-ink-500 dark:text-ink-400">
-            {t("emptyCartDesc", lang)}
-          </p>
-          <Link
-            href="/search"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-brand-500 to-brand-600 text-white font-semibold rounded-xl hover:from-brand-600 hover:to-brand-700 transition-all shadow-lg shadow-brand-500/25 hover:shadow-brand-500/40 active:scale-95"
-          >
-            {t("startShopping", lang)}
-          </Link>
-        </motion.div>
-      </div>
-    );
+function groupCartBySeller(items: CartItem[]) {
+  const groups = new Map<string, CartItem[]>()
+  for (const item of items) {
+    if (!item.product?.id) continue
+    const seller = item.product.seller_id
+    groups.set(seller, [...(groups.get(seller) ?? []), item])
   }
-
-  return (
-    <motion.main
-      className="pb-20 sm:pb-8"
-      initial="hidden"
-      animate="visible"
-      variants={container}
-    >
-      <div className="page-container py-4 sm:py-6">
-        <motion.h1
-          variants={item}
-          className="font-display font-black text-2xl text-ink-900 dark:text-white mb-6"
-        >
-          {t("cart", lang)} ({itemCount})
-        </motion.h1>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10">
-          {/* Cart Items */}
-          <div className="lg:col-span-2 space-y-4">
-            <motion.div variants={item}>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-semibold text-ink-800 dark:text-ink-200">
-                  {t("cartItems", lang)}
-                </h2>
-                <motion.button
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={clearCart}
-                  className="text-xs text-red-500 dark:text-red-400 hover:text-red-600 font-medium hover:underline"
-                >
-                  {t("clearCart", lang)}
-                </motion.button>
-              </div>
-
-              <div className="space-y-3">
-                <AnimatePresence>
-                  {items.map(({ product, quantity }) => {
-                    // Defensive: ensure product has required fields
-                    if (!product || !product.id || !product.name) return null;
-                    
-                    const img = product.images?.find((i) => i.is_primary) ?? product.images?.[0];
-                    const hasDiscount = product.compare_at_price && product.compare_at_price > product.price;
-                    const itemTotal = (product.price ?? 0) * quantity;
-
-                    return (
-                      <motion.div
-                        key={product.id}
-                        variants={item}
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.3 }}
-                        className="card p-4 flex gap-3 group"
-                      >
-                        <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-ink-100 flex-shrink-0">
-                          {img?.url ? (
-                            <Image
-                              src={img.url}
-                              alt={product.name}
-                              fill
-                              sizes="80px"
-                              className="object-cover"
-                              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
-                          ) : (
-                            <Package className="absolute inset-0 m-auto w-6 h-6 text-ink-300" />
-                          )}
-                        </div>
-
-                        <div className="flex-1 min-w-0 space-y-2">
-                          <p className="font-semibold text-sm text-ink-900 dark:text-white line-clamp-1">
-                            {product.name}
-                          </p>
-                          <p className="text-xs text-ink-400">
-                            {product.seller?.store_name || product.seller_id || ""}
-                          </p>
-
-                          <div className="flex items-center gap-2">
-                            <div className="flex items-center gap-1 bg-ink-100 dark:bg-ink-800 rounded-xl p-1">
-                              <motion.button
-                                whileTap={{ scale: 0.9 }}
-                                onClick={() => updateQuantity(product.id, quantity - 1)}
-                                className="w-6 h-6 rounded-lg flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-background transition-colors"
-                              >
-                                <Minus className="w-3 h-3" />
-                              </motion.button>
-                              <span className="text-xs font-bold text-ink-900 dark:text-white w-5 text-center">
-                                {quantity}
-                              </span>
-                              <motion.button
-                                whileTap={{ scale: 0.9 }}
-                                onClick={() => updateQuantity(product.id, quantity + 1)}
-                                className="w-6 h-6 rounded-lg flex items-center justify-center text-ink-600 dark:text-ink-300 hover:bg-background transition-colors"
-                              >
-                                <Plus className="w-3 h-3" />
-                              </motion.button>
-                            </div>
-
-                            <div className="flex items-center gap-1.5">
-                              {hasDiscount && (
-                                <span className="text-xs text-ink-400 line-through">
-                                  {formatTZS((product.compare_at_price ?? 0) * quantity)}
-                                </span>
-                              )}
-                              <span className="font-bold text-sm text-ink-900 dark:text-white">
-                                {formatTZS(itemTotal)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <motion.button
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => removeItem(product.id)}
-                          className="w-7 h-7 rounded-xl bg-ink-100 dark:bg-ink-800 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all flex-shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </motion.button>
-                      </motion.div>
-                    );
-                  })}
-                </AnimatePresence>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Order Summary */}
-          <motion.div variants={item} className="lg:sticky lg:top-20 lg:h-fit">
-            <div className="card p-5 space-y-4">
-              <h2 className="font-display font-bold text-lg text-ink-900 dark:text-white">
-                {t("orderSummary", lang)}
-              </h2>
-
-              <div className="space-y-2.5 text-sm">
-                <div className="flex justify-between text-ink-600 dark:text-ink-300">
-                  <span>{t("subtotal", lang)}</span>
-                  <span className="font-medium text-ink-900 dark:text-white">
-                    {formatTZS(subtotal)}
-                  </span>
-                </div>
-
-                {totalSavings > 0 && (
-                  <div className="flex justify-between text-ink-600 dark:text-ink-300">
-                    <span>{t("discount", lang)}</span>
-                    <span className="font-medium text-emerald-600">
-                      -{formatTZS(totalSavings)}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex justify-between text-ink-600 dark:text-ink-300">
-                  <span>{t("deliveryFee", lang)}</span>
-                  <span className="font-medium">
-                    {deliveryFee > 0 ? formatTZS(deliveryFee) : "—"}
-                  </span>
-                </div>
-              </div>
-
-              <Separator className="my-3" />
-
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-ink-600 dark:text-ink-300">
-                  {t("total", lang)}
-                </span>
-                <span className="font-display font-black text-xl text-brand-600 dark:text-brand-400">
-                  {formatTZS(total)}
-                </span>
-              </div>
-
-              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                <Button
-                  onClick={handleCheckout}
-                  variant="primary"
-                  size="lg"
-                  className="w-full justify-center py-3 text-base font-bold shadow-lg shadow-brand-500/25 hover:shadow-brand-500/40"
-                >
-                  {t("checkout", lang)}
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              </motion.div>
-
-              <p className="text-xs text-center text-ink-500 dark:text-ink-400">
-                {t("freeShippingNote", lang)}
-              </p>
-            </div>
-          </motion.div>
-        </div>
-      </div>
-    </motion.main>
-  );
+  return [...groups.entries()]
 }
-
+export default function CartPage() {
+  const lang = useLangStore(s => s.lang), sw = lang === 'sw'
+  const items = useCartStore(s => s.items), hydrated = useCartStore(s => s.hasHydrated)
+  const update = useCartStore(s => s.updateQuantity), remove = useCartStore(s => s.removeItem)
+  const count = useCartStore(selectCartItemCount), subtotal = useCartStore(selectCartSubtotal)
+  const money = (n:number) => formatTZS(n,lang)
+  if (!hydrated) return <section className="page-container py-12" aria-busy="true"><div className="h-24 animate-pulse rounded-xl bg-muted"/></section>
+  if (!items.length) return <section className="page-container py-16 sm:py-24"><div className="mx-auto max-w-md rounded-xl border border-border bg-card p-8 text-center"><span className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10 text-primary"><ShoppingBag className="size-7"/></span><h1 className="mt-5 text-2xl font-semibold">{sw?'Kikapu chako hakina bidhaa':'Your bag is empty'}</h1><p className="mt-3 text-sm text-muted-foreground">{sw?'Vinjari sokoni na uongeze bidhaa.':'Browse the market and add the products you need.'}</p><Link href="/search" className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#17483c] px-5 font-semibold text-white">{sw?'Vinjari bidhaa':'Browse products'}<ArrowRight className="size-4"/></Link></div></section>
+  const groups = groupCartBySeller(items)
+  return <section className="page-container py-5 sm:py-8">
+    <Link href="/search" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft className="size-4"/>{sw?'Endelea kununua':'Continue shopping'}</Link>
+    <div className="mt-2 flex items-baseline gap-3"><h1 className="text-3xl font-semibold tracking-tight">{sw?'Kikapu chako':'Your bag'}</h1><span className="text-sm text-muted-foreground">{count} {sw?'bidhaa':'items'}</span></div>
+    <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_330px]">
+      <div className="space-y-4">
+        {groups.length>1&&<div className="rounded-xl border border-border bg-primary/5 p-4 text-sm"><p className="font-semibold">{sw?'Agiza kutoka duka moja kwa wakati':'Checkout one store at a time'}</p><p className="mt-1 text-muted-foreground">{sw?'Bidhaa za maduka mengine zitabaki kwenye kikapu.':'Your other stores will stay in your bag. Each store has its own delivery.'}</p></div>}
+        {groups.map(([sellerId,lines])=>{
+          const total=lines.reduce((sum,i)=>sum+i.product.price*i.quantity,0)
+          return <article key={sellerId} className="overflow-hidden rounded-xl border border-border bg-card">
+            <header className="flex items-center gap-2 border-b border-border px-4 py-3 sm:px-5"><Store className="size-5 text-primary"/><h2 className="flex-1 text-base font-semibold">{lines[0].product.seller?.store_name || (sw?'Duka':'Store')}</h2><span className="text-xs text-muted-foreground">{lines.length} {sw?'bidhaa':'items'}</span></header>
+            <div className="divide-y divide-border">
+            {lines.map(({product,quantity})=>{const photo=product.images?.find(i=>i.is_primary)??product.images?.[0];return <div key={product.id} className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5"><div className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-white sm:size-24">{photo?.url?<Image src={photo.url} alt="" fill sizes="96px" className="object-contain"/>:<Package className="size-7 text-muted-foreground"/>}</div>
+              <div className="min-w-0 flex-1"><p className="font-semibold leading-tight">{product.slug?<Link href={`/products/${product.slug}`} className="hover:underline">{product.name}</Link>:product.name}</p><p className="mt-1 text-sm font-bold">{money(product.price*quantity)}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-3"><div className="flex items-center rounded-lg border border-border"><button aria-label={sw?'Punguza idadi':'Decrease quantity'} disabled={quantity<=1} onClick={()=>update(product.id,quantity-1)} className="grid size-11 place-items-center disabled:opacity-35"><Minus className="size-4"/></button><span className="w-7 text-center text-sm font-semibold" aria-live="polite">{quantity}</span><button aria-label={sw?'Ongeza idadi':'Increase quantity'} disabled={quantity>=product.stock_quantity} onClick={()=>update(product.id,quantity+1)} className="grid size-11 place-items-center disabled:opacity-35"><Plus className="size-4"/></button></div><button aria-label={`${sw?'Ondoa':'Remove'} ${product.name}`} onClick={()=>remove(product.id)} className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="size-4"/></button></div></div></div>})}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-4"><div><p className="text-xs text-muted-foreground">{sw?'Jumla kabla ya usafirishaji':'Subtotal before delivery'}</p><p className="text-lg font-bold">{money(total)}</p></div><Link href={`/checkout?seller=${encodeURIComponent(sellerId)}`} className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#17483c] px-4 text-sm font-semibold text-white hover:bg-[#0d3229]">{sw?'Endelea kwenye malipo':'Continue to checkout'}<ArrowRight className="size-4"/></Link></div>
+          </article>
+        })}
+      </div>
+      <aside className="h-fit rounded-xl border border-border bg-card p-5 lg:sticky lg:top-40"><h2 className="text-lg font-semibold">{sw?'Muhtasari wa kikapu':'Bag overview'}</h2><dl className="mt-4 space-y-3 text-sm"><div className="flex justify-between"><dt className="text-muted-foreground">{sw?'Bidhaa zote':'All items'}</dt><dd>{money(subtotal)}</dd></div><div className="flex justify-between"><dt className="text-muted-foreground">{sw?'Maduka':'Stores'}</dt><dd>{groups.length}</dd></div></dl><p className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">{sw?'Gharama kamili huonyeshwa kabla ya kuthibitisha agizo la kila duka.':'Delivery costs and the final total are confirmed for each store at checkout.'}</p></aside>
+    </div>
+  </section>
+}

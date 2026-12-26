@@ -1,253 +1,109 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Search, Navigation, MapPin, Clock, Package, Zap, Star, Filter, X, Users } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Search, Navigation, MapPin, Package, RefreshCw, ArrowRight } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useUser } from '@/hooks/useUser'
 import { createClient } from '@/lib/supabase/client'
-import { PageLoader, EmptyState } from '@/components/ui'
-import { cn } from '@/utils'
-import { formatTZS } from '@/utils'
+import { PageLoader } from '@/components/ui'
+import { cn, formatTZS } from '@/utils'
 import { useLangStore } from '@/store'
-import { t, type Language } from '@/i18n/translations'
+import { t } from '@/i18n/translations'
 import toast from 'react-hot-toast'
 
-interface AvailableDelivery {
+interface Delivery {
   id: string
   pickup_address: string
   delivery_address: string
   delivery_fee: number
-  distance_meters: number | null
-  estimated_arrival?: string
-  customer_name?: string
-  customer_rating?: number
   delivery_type: 'express' | 'standard'
-  created_at: string
-  status: 'pending_dispatch'
 }
-
-type FilterType = 'all' | 'express' | 'standard' | 'nearest'
+type Filter = 'all' | 'express' | 'standard'
 
 export default function RiderAvailablePage() {
   const supabase = useMemo(() => createClient(), [])
+  const router = useRouter()
   const { profile, loading: userLoading } = useUser()
-  const lang = useLangStore((s) => s.lang)
-  const [deliveries, setDeliveries] = useState<AvailableDelivery[]>([])
+  const lang = useLangStore(s => s.lang)
+  const words = (en: string, sw: string) => lang === 'sw' ? sw : en
+  const [deliveries, setDeliveries] = useState<Delivery[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [canAccept, setCanAccept] = useState(false)
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<FilterType>('all')
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null)
+  const [filter, setFilter] = useState<Filter>('all')
+  const [claiming, setClaiming] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!profile) return
-    async function load() {
-      setLoading(true)
-      if ('geolocation' in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-          () => {},
-          { enableHighAccuracy: true, timeout: 5000 }
-        )
-      }
-
-      // The job board is the unassigned deliveries waiting for a rider.
-      // The status value is 'pending_dispatch' (the delivery_status enum has
-      // no 'available'), and the customer name comes from the order - there
-      // is no customer_name column on deliveries.
-      const { data } = await supabase
-        .from('deliveries')
-        .select('id, pickup_address, delivery_address, delivery_fee, distance_meters, created_at, status, delivery_type, order:orders!deliveries_order_id_fkey(delivery_name, buyer:profiles(full_name))')
-        .eq('status', 'pending_dispatch')
-        .is('rider_id', null)
-        .order('created_at', { ascending: false })
-        .limit(50)
-      setDeliveries(((data ?? []) as any[]).map((d) => ({
-        ...d,
-        customer_name: d.order?.buyer?.full_name ?? d.order?.delivery_name ?? undefined,
-      })) as AvailableDelivery[])
-      setLoading(false)
-    }
-    load()
-  }, [profile, supabase])
-
-  const filtered = useMemo(() => {
-    let result = deliveries
-
-    if (filter !== 'all' && filter !== 'nearest') {
-      result = result.filter(d => d.delivery_type === filter)
-    }
-
-    if (search) {
-      const q = search.toLowerCase()
-      result = result.filter(d =>
-        d.pickup_address.toLowerCase().includes(q) ||
-        d.delivery_address.toLowerCase().includes(q)
-      )
-    }
-
-    if (filter === 'nearest' && userLocation && deliveries.length > 0) {
-      result = result.sort((a, b) => {
-        const distA = a.distance_meters || 0
-        const distB = b.distance_meters || 0
-        return distA - distB
-      })
-    }
-
-    return result
-  }, [deliveries, filter, search, userLocation])
-
-  const stats = useMemo(() => {
-    return {
-      total: deliveries.length,
-      express: deliveries.filter(d => d.delivery_type === 'express').length,
-      standard: deliveries.filter(d => d.delivery_type === 'standard').length,
-      today: deliveries.filter(d => {
-        const today = new Date().toISOString().slice(0, 10)
-        return d.created_at.startsWith(today)
-      }).length,
-    }
-  }, [deliveries])
-
-  async function requestDelivery(deliveryId: string) {
-    if (!profile) return
+  const load = useCallback(async () => {
+    if (!profile?.id) return
+    setLoading(true)
+    setError(false)
     try {
-      // claim_delivery locks the row and assigns it atomically, so two
-      // riders cannot both take the same job.
-      const { error } = await supabase.rpc('claim_delivery', { p_delivery_id: deliveryId })
-      if (error) throw error
-      setDeliveries(prev => prev.filter(d => d.id !== deliveryId))
-      toast.success(t('deliveryAccepted', lang))
-    } catch {
-      toast.error(t('failedToAcceptDelivery', lang))
-    }
-  }
+      const { error: expiryError } = await supabase.rpc('release_expired_rider_offers')
+      if (expiryError) throw expiryError
+      const [rider, jobs, active] = await Promise.all([
+        supabase.from('rider_profiles').select('is_verified,is_online,account_status').eq('id', profile.id).single(),
+        supabase.from('deliveries').select('id,pickup_address,delivery_address,delivery_fee,delivery_type').eq('status', 'pending_dispatch').is('rider_id', null).order('created_at', { ascending: false }).limit(50),
+        supabase.from('deliveries').select('id').eq('rider_id', profile.id).in('status', ['pending_dispatch', 'accepted', 'picked_up']).limit(1),
+      ])
+      if (rider.error || jobs.error || active.error) throw new Error('Unable to read job board')
+      setCanAccept(Boolean(rider.data?.is_online && rider.data?.is_verified && rider.data?.account_status === 'active' && !active.data?.length))
+      setDeliveries((jobs.data ?? []) as Delivery[])
+    } catch { setError(true); setCanAccept(false) }
+    finally { setLoading(false) }
+  }, [profile?.id, supabase])
 
-  function getDistanceDisplay(distance: number | null): string {
-    if (!distance) return '—'
-    if (distance < 1000) return `${distance}m`
-    return `${(distance / 1000).toFixed(1)} km`
+  useEffect(() => { void load() }, [load])
+  const filtered = useMemo(() => deliveries.filter(d =>
+    (filter === 'all' || filter === d.delivery_type) &&
+    (!search.trim() || [d.pickup_address, d.delivery_address].some(s => s?.toLowerCase().includes(search.trim().toLowerCase())))
+  ), [deliveries, search, filter])
+
+  async function accept(id: string) {
+    if (!canAccept || claiming) return
+    setClaiming(id)
+    try {
+      const { error: claimError } = await supabase.rpc('claim_delivery', { p_delivery_id: id })
+      if (claimError) throw claimError
+      toast.success(t('deliveryAccepted', lang))
+      router.push('/rider/dashboard')
+    } catch {
+      toast.error(words('Could not accept this job. Refresh to check availability.', 'Imeshindikana kukubali safari. Sasisha orodha.'))
+      await load()
+    } finally { setClaiming(null) }
   }
 
   if (userLoading || loading) return <PageLoader />
-
   return (
     <div className="min-h-screen bg-black">
-      <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-xl border-b border-neutral-800">
-        <div className="max-w-3xl mx-auto px-4 py-4">
-          <h1 className="font-display font-black text-2xl text-white">{t('availableDeliveries', lang)}</h1>
-          <p className="text-sm text-neutral-500 mt-1">{stats.total} {t('deliveriesAvailable', lang)}</p>
+      <header className="sticky top-0 z-30 bg-black/95 border-b border-neutral-800">
+        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+          <div><h1 className="font-display font-bold text-2xl text-white">{t('availableDeliveries', lang)}</h1><p className="text-sm text-neutral-400 mt-1">{error ? words('Could not load jobs', 'Imeshindikana kupakia safari') : `${deliveries.length} ${t('deliveriesAvailable', lang)}`}</p></div>
+          <button onClick={load} disabled={Boolean(claiming)} aria-label={words('Refresh deliveries', 'Sasisha safari')} className="rounded-xl bg-neutral-800 w-12 h-12 flex justify-center items-center text-white"><RefreshCw className="h-5 w-5"/></button>
         </div>
       </header>
 
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
-              <input
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder={t('searchPickupDelivery', lang)}
-                className="bg-neutral-800 border border-neutral-700 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-brand-500 w-full"
-              />
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              {(['all', 'express', 'standard', 'nearest'] as const).map(f => (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  className={cn(
-                    'px-4 py-2 rounded-full text-xs font-semibold transition-colors',
-                    filter === f ? 'bg-white text-black' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700'
-                  )}>
-                  {f === 'all' ? t('all', lang) : f === 'express' ? 'Express' : f === 'standard' ? 'Standard' : 'Nearest'}
-                </button>
-              ))}
-            </div>
-          </div>
+        {!canAccept && !error && <div role="status" className="flex items-center flex-wrap justify-between gap-3 p-4 rounded-xl bg-neutral-900 border border-neutral-700"><p className="text-sm text-neutral-200 max-w-md">{words('Check your dashboard to go online, verify your account or finish your current delivery before accepting another job.', 'Angalia dashibodi yako ili uende mtandaoni, uthibitishe akaunti au umalize safari ya sasa.')}</p><Link href="/rider/dashboard" className="inline-flex gap-2 items-center text-brand-300 font-semibold min-h-11">{t('navDashboard', lang)} <ArrowRight className="w-4 h-4"/></Link></div>}
+        <label className="relative block"><span className="sr-only">{t('searchPickupDelivery', lang)}</span>
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-400" />
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('searchPickupDelivery', lang)} className="w-full min-h-12 rounded-xl bg-neutral-900 border border-neutral-700 pl-12 pr-4 text-white placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"/>
+        </label>
+        <div role="group" aria-label={words('Delivery type', 'Aina ya safari')} className="grid grid-cols-3 gap-1 bg-neutral-900 p-1 rounded-xl">
+          {(['all','express','standard'] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn('min-h-11 rounded-lg text-sm font-semibold motion-safe:transition-colors', filter === f ? 'bg-white text-black' : 'text-neutral-300 hover:bg-neutral-800')}>{f === 'all' ? t('all',lang) : f === 'express' ? 'Express' : 'Standard'}</button>)}
         </div>
-
-        {filtered.length === 0 ? (
-          <EmptyState
-            icon={<Package className="w-10 h-10" />}
-            title={t('noDeliveries', lang)}
-            description={t('noDeliveriesDesc', lang)}
-          />
-        ) : (
-          <div className="space-y-3">
-            {filtered.map(delivery => (
-              <div key={delivery.id} className="bg-neutral-900 rounded-2xl border border-neutral-800 overflow-hidden hover:border-neutral-700 transition-colors">
-                <div className="p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className={`text-xs font-bold uppercase px-3 py-1 rounded-full ${delivery.delivery_type === 'express' ? 'bg-brand-500/20 text-brand-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
-                      {delivery.delivery_type === 'express' ? 'Express' : 'Standard'}
-                    </span>
-                    <span className="text-xs text-neutral-500 flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> {delivery.estimated_arrival || 'Soon'}
-                    </span>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <MapPin className="w-3 h-3 text-emerald-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] text-neutral-500 font-semibold uppercase">{t('pickup', lang)}</p>
-                        <p className="text-sm font-medium text-white truncate">{delivery.pickup_address}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded-full bg-red-500/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Navigation className="w-3 h-3 text-red-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] text-neutral-500 font-semibold uppercase">{t('delivery', lang)}</p>
-                        <p className="text-sm font-medium text-white truncate">{delivery.delivery_address}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-neutral-800 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      {delivery.distance_meters && (
-                        <span className="text-xs text-neutral-500 flex items-center gap-1">
-                          <Navigation className="w-3 h-3" /> {getDistanceDisplay(delivery.distance_meters)}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-display font-bold text-brand-400">{formatTZS(delivery.delivery_fee)}</span>
-                  </div>
-
-                  {delivery.customer_name && (
-                    <div className="mt-3 flex items-center gap-2 text-xs text-neutral-400">
-                      <Users className="w-3 h-3" />
-                      <span>{delivery.customer_name}</span>
-                      {delivery.customer_rating && (
-                        <span className="flex items-center gap-0.5 text-amber-400">
-                          <Star className="w-3 h-3 fill-current" /> {delivery.customer_rating}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="mt-4 flex gap-2">
-                    <button
-                      onClick={() => requestDelivery(delivery.id)}
-                      className="bg-white text-black font-semibold flex-1 justify-center py-3 rounded-full text-sm gap-1.5 hover:bg-neutral-200 transition-colors flex items-center"
-                    >
-                      <Zap className="w-4 h-4" /> {t('accept', lang)}
-                    </button>
-                    <button className="bg-neutral-800 text-neutral-300 font-semibold px-4 py-3 rounded-full text-sm hover:bg-neutral-700 transition-colors">
-                      {t('details', lang)}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        {error ? <div role="alert" className="rounded-xl border border-red-500/40 bg-neutral-900 p-6 text-center text-white"><p>{words('Unable to load deliveries. Check your connection and try again.', 'Imeshindikana kupakia safari. Angalia mtandao kisha jaribu tena.')}</p><button className="mt-4 min-h-11 px-6 bg-white text-black font-semibold rounded-xl" onClick={load}>{t('retry', lang)}</button></div> : filtered.length === 0 ? <div className="rounded-xl bg-neutral-900 border border-neutral-800 text-center py-10 px-5"><Package className="w-9 h-9 mx-auto text-neutral-400 mb-3"/><h2 className="font-semibold text-white">{t('noDeliveries', lang)}</h2><p className="text-neutral-400 text-sm mt-1">{search || filter !== 'all' ? words('Try another search or filter.', 'Jaribu kichujio au utafutaji mwingine.') : t('noDeliveriesDesc', lang)}</p></div> : <ul className="space-y-3">
+          {filtered.map(d => <li key={d.id} className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 space-y-4">
+            <div className="flex items-baseline justify-between gap-3"><span className="text-xs font-semibold text-neutral-400 uppercase">{d.delivery_type === 'express' ? 'Express' : 'Standard'}</span><strong className="text-2xl font-display font-bold text-white">{formatTZS(d.delivery_fee)}</strong></div>
+            <ol className="space-y-3">
+              <li className="flex gap-3 items-start"><MapPin className="h-5 w-5 shrink-0 text-brand-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{t('pickup',lang)}</p><p className="text-base font-medium break-words text-white">{d.pickup_address}</p></div></li>
+              <li className="flex gap-3 items-start"><Navigation className="h-5 w-5 shrink-0 text-neutral-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{t('delivery',lang)}</p><p className="text-base font-medium break-words text-white">{d.delivery_address}</p></div></li>
+            </ol>
+            <button onClick={() => accept(d.id)} disabled={!canAccept || Boolean(claiming)} className="min-h-12 w-full flex justify-center items-center gap-2 font-bold bg-white text-black rounded-xl disabled:bg-neutral-800 disabled:text-neutral-400">{claiming === d.id ? words('Accepting…','Inakubali…') : t('accept',lang)} <ArrowRight className="h-4 w-4"/></button>
+          </li>)}
+        </ul>}
       </div>
     </div>
   )
 }
-

@@ -10,7 +10,7 @@ import { t } from '@/i18n/translations'
 
 export default function SellerReviewsInbox() {
   const lang = useLangStore((s) => s.lang)
-  const { reviews, loading, refetch } = useMySellerReviews()
+  const { reviews, loading, error, refetch } = useMySellerReviews()
   const [filter, setFilter] = useState<'all' | 'unanswered'>('all')
 
   const shown = useMemo(
@@ -22,11 +22,13 @@ export default function SellerReviewsInbox() {
     return <p className="text-sm text-muted-foreground">{t('loading', lang)}</p>
   }
 
+  if(error)return <div role="alert" className="card p-4"><p>{lang==='sw'?'Maoni hayajapakiwa.':'Reviews could not load.'}</p><button className="btn-secondary mt-3" onClick={refetch}>{lang==='sw'?'Jaribu tena':'Retry'}</button></div>
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <button
-          onClick={() => setFilter('all')}
+          aria-pressed={filter==='all'} onClick={() => setFilter('all')}
           className={`px-3 py-1.5 rounded-full text-xs font-medium ${
             filter === 'all'
               ? 'bg-brand-500 text-white'
@@ -36,7 +38,7 @@ export default function SellerReviewsInbox() {
           {t('allReviews', lang)} ({reviews.length})
         </button>
         <button
-          onClick={() => setFilter('unanswered')}
+          aria-pressed={filter==='unanswered'} onClick={() => setFilter('unanswered')}
           className={`px-3 py-1.5 rounded-full text-xs font-medium ${
             filter === 'unanswered'
               ? 'bg-brand-500 text-white'
@@ -60,7 +62,7 @@ export default function SellerReviewsInbox() {
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-sm text-foreground">
-                      {review.buyer?.full_name ?? 'Mteja'}
+                      {review.buyer?.full_name ?? (lang==='sw'?'Mteja':'Customer')}
                     </p>
                     <StarRating value={review.rating} readonly size="sm" />
                     <span className="text-xs text-muted-foreground">

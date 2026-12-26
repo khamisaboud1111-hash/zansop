@@ -1,4 +1,4 @@
-﻿import { createServerClient } from '@/lib/supabase/server'
+import { createServerClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import { BadgeCheck, Star, Package, MessageCircle, MapPin, TrendingUp } from 'lucide-react'
@@ -15,7 +15,7 @@ async function getSeller(slug: string) {
   const supabase = createServerClient()
   const { data } = await supabase
     .from('sellers')
-    .select(`*, profile:profiles(full_name, created_at)`)
+    .select('id,store_name,store_slug,description,logo_url,banner_url,whatsapp_number,status,average_rating,review_count,total_sales,is_featured,national_id_verified,business_license_verified,location_area,created_at')
     .eq('store_slug', slug)
     .eq('status', 'approved')
     .single()
@@ -51,7 +51,7 @@ export default async function SellerStorePage({ params }: Props) {
   return (
     <main className="pb-20 sm:pb-8 dark:bg-ink-950 min-h-screen">
       {/* Banner */}
-      <div className="relative h-36 sm:h-48 bg-gradient-to-br from-brand-700 to-brand-500 overflow-hidden">
+      <div className="relative h-36 sm:h-48 bg-[#17483c] overflow-hidden">
         {seller.banner_url && (
           <Image src={seller.banner_url} alt="" fill className="object-cover opacity-50" />
         )}
@@ -74,7 +74,7 @@ export default async function SellerStorePage({ params }: Props) {
             </div>
             <div className="pb-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-display font-black text-xl text-ink-900 dark:text-white">{seller.store_name}</h1>
+                <h1 className="font-display font-semibold text-xl text-ink-900 dark:text-white">{seller.store_name}</h1>
                 {seller.national_id_verified && <BadgeCheck className="w-5 h-5 text-brand-500" />}
               </div>
               {seller.national_id_verified && (
@@ -85,7 +85,7 @@ export default async function SellerStorePage({ params }: Props) {
               <div className="flex items-center gap-3 text-sm text-ink-500 dark:text-ink-400 mt-0.5 flex-wrap">
                 <span className="flex items-center gap-1">
                   <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  {(seller.average_rating ?? 0).toFixed(1)} ({seller.review_count} <LText k="reviews" />)
+                  {Number(seller.average_rating ?? 0).toFixed(1)} ({seller.review_count} <LText k="reviews" />)
                 </span>
                 <span className="flex items-center gap-1">
                   <Package className="w-3.5 h-3.5" />
@@ -118,7 +118,7 @@ export default async function SellerStorePage({ params }: Props) {
           {[
             { label: <LText k="products" />, value: products.length, icon: Package },
             { label: <LText k="sales" />, value: (seller.total_sales ?? 0).toLocaleString(), icon: TrendingUp },
-            { label: <LText k="rating" />, value: `${(seller.average_rating ?? 0).toFixed(1)} ★`, icon: Star },
+            { label: <LText k="rating" />, value: `${Number(seller.average_rating ?? 0).toFixed(1)} ★`, icon: Star },
           ].map((s, i) => (
             <div key={i} className="card dark:bg-ink-900 dark:border-ink-800 p-3 text-center">
               <p className="font-black text-lg text-ink-900 dark:text-white">{s.value}</p>

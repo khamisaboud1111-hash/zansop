@@ -21,27 +21,13 @@ export async function GET(request: NextRequest) {
       .single()
 
     if (sellerError || !seller) {
-      return NextResponse.json({ stats: {
-        totalRevenue: 0,
-        totalOrders: 0,
-        pendingOrders: 0,
-        completedOrders: 0,
-        totalProducts: 0,
-        lowStockProducts: 0,
-        unpaidCommissions: 0,
-        totalCustomers: 0,
-        averageOrderValue: 0,
-        conversionRate: 0,
-        recentRevenue: 0,
-        inventoryValue: 0,
-        walletBalance: 0,
-        pendingWithdrawals: 0,
-      } }, { status: 200 })
+      return NextResponse.json({ error: 'Seller not found' }, { status: 404 })
     }
 
     // Parse query parameters
     const searchParams = request.nextUrl.searchParams
-    const days = parseInt(searchParams.get('days') || '30')
+    const requestedDays = Number(searchParams.get('days') || 30)
+    const days = Number.isInteger(requestedDays) && requestedDays > 0 ? Math.min(requestedDays, 90) : 30
     const since = new Date(Date.now() - days * 86400000).toISOString()
     const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString()
 
@@ -86,7 +72,7 @@ export async function GET(request: NextRequest) {
       // Recent orders for conversion rate
       supabase
         .from('order_items')
-        .select('order_id, created_at, total_price')
+        .select('order_id, created_at, total_price, order:orders(status)')
         .eq('seller_id', seller.id)
         .gte('created_at', weekAgo),
     ])
@@ -126,7 +112,7 @@ export async function GET(request: NextRequest) {
     })
 
     const allOrders = Array.from(orderMap.values())
-    const totalRevenue = items.reduce((s: number, i: any) => s + i.total_price, 0)
+    const totalRevenue = items.filter((i: any) => i.order?.status === 'delivered').reduce((s: number, i: any) => s + Number(i.total_price), 0)
     const totalOrders = orderMap.size
     const completedOrders = allOrders.filter((o: any) => o.status === 'delivered').length
     const pendingOrders = allOrders.filter((o: any) => ['pending','confirmed','packed'].includes(o?.status ?? '')).length
@@ -143,10 +129,10 @@ export async function GET(request: NextRequest) {
     const totalCustomers = uniqueCustomers.length
 
     const totalUnits = items.reduce((s: number, i: any) => s + i.quantity, 0)
-    const averageOrderValue = totalOrders ? Math.round(totalRevenue / totalOrders) : 0
+    const averageOrderValue = completedOrders ? Math.round(totalRevenue / completedOrders) : 0
 
     // Recent revenue (last 7 days)
-    const recentRevenue = weekItems.reduce((s: number, i: any) => s + (i.total_price ?? 0), 0)
+    const recentRevenue = weekItems.filter((i: any) => i.order?.status === 'delivered').reduce((s: number, i: any) => s + Number(i.total_price || 0), 0)
 
     // Inventory value
     const inventoryValue = products.reduce((s: number, p: any) => s + (p.price * p.stock_quantity), 0)
@@ -155,22 +141,28 @@ export async function GET(request: NextRequest) {
     // wallet ledger: the sales they made, less the platform's commission and
     // anything they have withdrawn. It used to be guessed here from
     // "revenue * 0.9 - unpaid commissions", which did not match the money.
-    const { data: walletRows } = await supabase
+    const { data: walletRows, error: walletError } = await supabase
       .from('seller_wallet_transactions')
       .select('amount, type')
       .eq('seller_id', seller.id)
+
+    if (walletError) throw walletError
 
     const calculatedWalletBalance = (walletRows ?? []).reduce(
       (sum: number, row: any) => sum + (row.amount ?? 0),
       0
     )
 
-    const withdrawn = (walletRows ?? [])
-      .filter((row: any) => row.type === 'withdrawal')
-      .reduce((sum: number, row: any) => sum + Math.abs(row.amount ?? 0), 0)
+    const { data: withdrawals, error: withdrawalError } = await supabase
+      .from('seller_withdrawals')
+      .select('amount')
+      .eq('seller_id', seller.id)
+      .eq('status', 'pending')
+    if (withdrawalError) throw withdrawalError
+    const withdrawn = (withdrawals ?? []).reduce((sum: number, row: any) => sum + Number(row.amount), 0)
 
-    // Conversion rate (mock - would need buyer data)
-    const conversionRate = 0.12
+    // Conversion cannot be computed without store traffic data. Never invent it.
+    const conversionRate = 0
 
     const stats = {
       totalRevenue,
@@ -191,7 +183,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ stats }, {
       headers: {
-        'Cache-Control': 'private, s-maxage=60, stale-while-revalidate=30',
+        'Cache-Control': 'private, no-store',
       },
     })
   } catch (error) {

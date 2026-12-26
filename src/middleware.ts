@@ -1,12 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isSignupRole, safeReturnPath } from '@/lib/auth/navigation'
 
 const ADMIN_ROUTES = ['/admin']
 const SELLER_ROUTES = ['/seller']
 const RIDER_ROUTES = ['/rider']
-const PROTECTED_ROUTES = ['/orders', '/wishlist', '/notifications', '/checkout', '/messages']
+const PROTECTED_ROUTES = ['/orders', '/wishlist', '/notifications', '/checkout', '/messages', '/settings']
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password']
-const PUBLIC_PREFIXES = ['/products', '/sellers', '/search', '/categories', '/policies', '/onboarding', '/welcome', '/_next', '/api', '/favicon.ico', '/login', '/register', '/forgot-password', '/update-password']
+const PUBLIC_PREFIXES = ['/cart', '/category', '/about', '/contact', '/help', '/privacy', '/terms', '/products', '/sellers', '/search', '/categories', '/policies', '/onboarding', '/welcome', '/_next', '/api', '/favicon.ico', '/login', '/register', '/forgot-password', '/update-password']
 
 // Rate limiting is intentionally NOT enforced here on the Edge Runtime.
 // An in-memory Map would be per-instance and ineffective across serverless
@@ -38,10 +39,14 @@ export async function middleware(req: NextRequest) {
     url.pathname = '/onboarding'
     url.search = ''
     url.searchParams.set('mode', authTarget)
-    const redirect = req.nextUrl.searchParams.get('redirect')
-    if (redirect && redirect.startsWith('/')) {
+    const redirect = safeReturnPath(req.nextUrl.searchParams.get('redirect'))
+    if (redirect) {
       url.searchParams.set('redirect', redirect)
     }
+    const type = req.nextUrl.searchParams.get('type')
+    if (isSignupRole(type)) url.searchParams.set('type', type)
+    const error = req.nextUrl.searchParams.get('error')
+    if (error === 'missing_code' || error === 'auth_exchange_failed') url.searchParams.set('error',error)
     return NextResponse.redirect(url)
   }
 
@@ -80,20 +85,6 @@ export async function middleware(req: NextRequest) {
 
 const { data: { user } } = await supabase.auth.getUser()
 
-  // Welcome page logic: redirect unauthenticated users from root to /welcome
-  // and authenticated users from /welcome to root (marketplace)
-  if (pathname === '/') {
-    if (!user) {
-      return NextResponse.redirect(new URL('/welcome', req.url))
-    }
-    // Authenticated users stay at root (marketplace)
-    return res
-  }
-
-  if (pathname === '/welcome' && user) {
-    return NextResponse.redirect(new URL('/', req.url))
-  }
-
   // Protect routes that require authentication
   const needsAuth = 
     PROTECTED_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`)) ||
@@ -103,7 +94,7 @@ const { data: { user } } = await supabase.auth.getUser()
 
   if (!user && needsAuth) {
     const redirectUrl = new URL('/login', req.url)
-    redirectUrl.searchParams.set('redirect', pathname)
+    redirectUrl.searchParams.set('redirect', pathname + req.nextUrl.search)
     return NextResponse.redirect(redirectUrl)
   }
 

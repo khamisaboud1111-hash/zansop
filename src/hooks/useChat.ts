@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 export interface ChatMessage {
@@ -16,10 +16,10 @@ export interface ChatMessage {
   created_at: string
   is_own?: boolean
 }
-
+export type ParticipantType = 'buyer_seller' | 'buyer_rider' | 'seller_rider'
 export interface ChatRoom {
   id: string
-  participant_type: 'buyer_seller' | 'buyer_rider' | 'seller_rider'
+  participant_type: ParticipantType
   buyer_id: string | null
   seller_id: string | null
   rider_id: string | null
@@ -34,370 +34,245 @@ export interface ChatRoom {
   buyer_name?: string
   buyer_avatar?: string
   last_message_at: string
+  last_message?: string | null
+  last_message_type?: ChatMessage['message_type'] | null
   unread_count: number
 }
 
-export type ParticipantType = 'buyer_seller' | 'buyer_rider' | 'seller_rider'
-
-interface UseChatOptions {
+type Client = ReturnType<typeof createClient>
+type Options = {
+  currentUserId?: string
+  /** Seller chooses the exact existing room, not just a customer id. */
+  roomId?: string
+  /** Buyer may open a new conversation with this store. */
   buyerId?: string
   sellerId?: string
-  riderId?: string
-  productId?: string | null
-  participantType?: ParticipantType
 }
 
-/**
- * Extended chat hook supporting:
- * - Buyer ↔ Seller (buyer_seller)
- * - Buyer ↔ Rider (buyer_rider)
- * - Seller ↔ Rider (seller_rider)
- */
-export function useChat(options: UseChatOptions) {
-  const supabase = useMemo(() => createClient(), [])
-  const [room, setRoom] = useState<ChatRoom | null>(null)
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [loading, setLoading] = useState(true)
-  const [sending, setSending] = useState(false)
-  const [rooms, setRooms] = useState<ChatRoom[]>([])
-
-  const { buyerId, sellerId, riderId, productId, participantType = 'buyer_seller' } = options
-
-  useEffect(() => {
-    if (!buyerId && !sellerId && !riderId) return
-    init()
-    loadRooms()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buyerId, sellerId, riderId, productId, participantType])
-
-  async function init() {
-    if (!hasRequiredParticipants()) {
-      setLoading(false)
-      return
-    }
-
-    setLoading(true)
-
-    try {
-      let roomId: string | null = null
-
-      // Find existing room based on participant type
-      let query = supabase.from('chat_rooms').select('*').eq('participant_type', participantType)
-
-      switch (participantType) {
-        case 'buyer_seller':
-          query = query.eq('buyer_id', buyerId!).eq('seller_id', sellerId!)
-          if (productId) query = query.eq('product_id', productId)
-          else query = query.is('product_id', null)
-          break
-        case 'buyer_rider':
-          query = query.eq('buyer_id', buyerId!).eq('rider_id', riderId!)
-          break
-        case 'seller_rider':
-          query = query.eq('seller_id', sellerId!).eq('rider_id', riderId!)
-          break
-      }
-
-      const { data: existing } = await query.maybeSingle()
-
-      if (existing) {
-        roomId = existing.id
-      } else {
-        // Create room using appropriate RPC
-        let rpcName = ''
-        let rpcParams: Record<string, string | null> = {}
-
-        switch (participantType) {
-          case 'buyer_seller':
-            rpcName = 'create_buyer_seller_room'
-            // null, not '' - p_product_id is a uuid and '' fails the cast.
-            rpcParams = { p_buyer_id: buyerId!, p_seller_id: sellerId!, p_product_id: productId ?? null }
-            break
-          case 'buyer_rider':
-            rpcName = 'create_buyer_rider_room'
-            rpcParams = { p_buyer_id: buyerId!, p_rider_id: riderId! }
-            break
-          case 'seller_rider':
-            rpcName = 'create_seller_rider_room'
-            rpcParams = { p_seller_id: sellerId!, p_rider_id: riderId! }
-            break
-        }
-
-        const { data: created, error } = await supabase.rpc(rpcName, rpcParams)
-        if (error) {
-          console.error('[useChat] room creation failed:', error)
-          setLoading(false)
-          return
-        }
-        roomId = created
-      }
-
-      if (roomId) {
-        // Load room details and messages
-        const { data: roomData } = await supabase
-          .from('chat_rooms')
-          .select(`
-            *,
-            seller:sellers!seller_id(store_name, store_slug, logo_url),
-            buyer:profiles!buyer_id(full_name, avatar_url),
-            rider:profiles!rider_id(full_name, avatar_url),
-            product:products!product_id(name, images:product_images(url, is_primary))
-          `)
-          .eq('id', roomId)
-          .single()
-
-        if (roomData) {
-          setRoom(transformRoomData(roomData))
-          await loadMessages(roomId)
-        }
-      }
-    } catch (error) {
-      console.error('[useChat] init error:', error)
-    } finally {
-      setLoading(false)
-    }
+const PAGE_SIZE = 50
+export function mergeChatMessages(previous: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const rows = new Map(previous.map(m => [m.id,m]))
+  for (const m of incoming) {
+    const earlier=rows.get(m.id)
+    const defined=Object.fromEntries(Object.entries(m).filter(([,value])=>value!==undefined))
+    rows.set(m.id,{...earlier,...defined,read_at:m.read_at||earlier?.read_at||null} as ChatMessage)
   }
-
-  async function loadRooms() {
-    const userId = buyerId || sellerId ? (buyerId || sellerId) : riderId
-    if (!userId) return
-
-    try {
-      const { data } = await supabase.rpc('get_chat_rooms', { p_user_id: userId })
-      if (data) {
-        setRooms(transformRoomsData(data))
-      }
-    } catch (error) {
-      console.error('[useChat] loadRooms error:', error)
-    }
-  }
-
-  async function loadMessages(roomId: string) {
-    try {
-      const { data } = await supabase.rpc('get_messages', {
-        p_room_id: roomId,
-        p_limit: 50
-      })
-      if (data) {
-        setMessages(data.map((m: any) => ({
-          ...m,
-          is_own: m.sender_id === (buyerId || sellerId || riderId)
-        })))
-      }
-    } catch (error) {
-      console.error('[useChat] loadMessages error:', error)
-    }
-  }
-
-  // Append a message, ignoring one we already have. The sender's own message
-  // arrives twice: once from the optimistic insert and once from realtime.
-  const appendMessage = useCallback((msg: ChatMessage) => {
-    setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]))
-  }, [])
-
-  // Realtime: new messages in this room
-  useEffect(() => {
-    if (!room?.id) return
-
-    const channel = supabase
-      .channel(`chat-${room.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${room.id}` },
-        (payload: { new: ChatMessage }) => {
-          const newMsg = payload.new
-          appendMessage({
-            ...newMsg,
-            is_own: newMsg.sender_id === (buyerId || sellerId || riderId)
-          })
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [room?.id, supabase, buyerId, sellerId, riderId, appendMessage])
-
-  // Realtime: room updates (last_message_at, unread_count)
-  useEffect(() => {
-    const userId = buyerId || sellerId || riderId
-    if (!userId) return
-
-    const channel = supabase
-      .channel('chat-rooms-updates')
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'chat_rooms' },
-        () => {
-          loadRooms()
-        }
-      )
-      .subscribe()
-
-    return () => supabase.removeChannel(channel)
-  }, [supabase, buyerId, sellerId, riderId])
-
-  function hasRequiredParticipants(): boolean {
-    switch (participantType) {
-      case 'buyer_seller':
-        return !!buyerId && !!sellerId
-      case 'buyer_rider':
-        return !!buyerId && !!riderId
-      case 'seller_rider':
-        return !!sellerId && !!riderId
-      default:
-        return false
-    }
-  }
-
-  function transformRoomData(data: any): ChatRoom {
-    return {
-      id: data.id,
-      participant_type: data.participant_type,
-      buyer_id: data.buyer_id,
-      seller_id: data.seller_id,
-      rider_id: data.rider_id,
-      product_id: data.product_id,
-      product_name: data.product?.name,
-      product_image: data.product?.images?.find((pi: any) => pi.is_primary)?.url,
-      seller_name: data.seller?.store_name,
-      seller_slug: data.seller?.store_slug,
-      seller_logo: data.seller?.logo_url,
-      rider_name: data.rider?.full_name,
-      rider_avatar: data.rider?.avatar_url,
-      buyer_name: data.buyer?.full_name,
-      buyer_avatar: data.buyer?.avatar_url,
-      last_message_at: data.last_message_at,
-      unread_count: 0
-    }
-  }
-
-  function transformRoomsData(data: any[]): ChatRoom[] {
-    return data.map((r) => ({
-      id: r.id,
-      participant_type: r.participant_type,
-      buyer_id: r.buyer_id,
-      seller_id: r.seller_id,
-      rider_id: r.rider_id,
-      product_id: r.product_id,
-      product_name: r.product_name,
-      product_image: r.product_image,
-      seller_name: r.seller_name,
-      seller_slug: r.seller_slug,
-      seller_logo: r.seller_logo,
-      rider_name: r.rider_name,
-      rider_avatar: r.rider_avatar,
-      buyer_name: r.buyer_name,
-      buyer_avatar: r.buyer_avatar,
-      last_message_at: r.last_message_at,
-      unread_count: r.unread_count || 0
-    }))
-  }
-
-  const sendMessage = useCallback(
-    async (body: string, senderId: string, messageType: ChatMessage['message_type'] = 'text', attachmentUrl?: string) => {
-      if (!room || !body.trim()) return false
-      setSending(true)
-      try {
-        const { data, error } = await supabase.rpc('send_message', {
-          p_room_id: room.id,
-          p_body: body.trim(),
-          p_message_type: messageType,
-          p_attachment_url: attachmentUrl ?? null
-        })
-        setSending(false)
-        if (error) {
-          console.error('[useChat] sendMessage error:', error)
-          return false
-        }
-        // Show the message straight away instead of waiting for the realtime
-        // socket, which may be slow or blocked.
-        const sent = (Array.isArray(data) ? data[0] : data) as ChatMessage | undefined
-        if (sent?.id) {
-          appendMessage({
-            id: sent.id,
-            room_id: sent.room_id ?? room.id,
-            sender_id: sent.sender_id ?? senderId,
-            body: sent.body ?? body.trim(),
-            message_type: sent.message_type ?? messageType,
-            attachment_url: sent.attachment_url ?? attachmentUrl ?? null,
-            read_at: null,
-            created_at: sent.created_at ?? new Date().toISOString(),
-            is_own: true,
-          })
-        }
-        return true
-      } catch (error) {
-        console.error('[useChat] sendMessage error:', error)
-        setSending(false)
-        return false
-      }
-    },
-    [room, supabase, buyerId, sellerId, riderId, appendMessage]
-  )
-
-  const markRead = useCallback(
-    async (viewerId: string) => {
-      if (!room) return
-      try {
-        await supabase.rpc('mark_messages_read', { p_room_id: room.id })
-      } catch (error) {
-        console.error('[useChat] markRead error:', error)
-      }
-    },
-    [room, supabase]
-  )
-
-  const createBuyerSellerRoom = useCallback(
-    async (buyerId: string, sellerId: string, productId?: string) => {
-      const { data, error } = await supabase.rpc('create_buyer_seller_room', {
-        p_buyer_id: buyerId,
-        p_seller_id: sellerId,
-        p_product_id: productId ?? null
-      })
-      if (error) throw error
-      return data
-    },
-    [supabase]
-  )
-
-  const createBuyerRiderRoom = useCallback(
-    async (buyerId: string, riderId: string) => {
-      const { data, error } = await supabase.rpc('create_buyer_rider_room', {
-        p_buyer_id: buyerId,
-        p_rider_id: riderId
-      })
-      if (error) throw error
-      return data
-    },
-    [supabase]
-  )
-
-  const createSellerRiderRoom = useCallback(
-    async (sellerId: string, riderId: string) => {
-      const { data, error } = await supabase.rpc('create_seller_rider_room', {
-        p_seller_id: sellerId,
-        p_rider_id: riderId
-      })
-      if (error) throw error
-      return data
-    },
-    [supabase]
-  )
-
-  return {
-    room,
-    rooms,
-    messages,
-    loading,
-    sending,
-    sendMessage,
-    markRead,
-    loadRooms,
-    createBuyerSellerRoom,
-    createBuyerRiderRoom,
-    createSellerRiderRoom
-  }
+  return [...rows.values()].sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id))
+}
+async function fetchInbox(db:Client,userId:string):Promise<ChatRoom[]>{
+  const {data,error}=await db.rpc('get_chat_rooms',{p_user_id:userId})
+  if(error)throw error
+  return (Array.isArray(data)?data:[]).map((room:ChatRoom)=>({...room,unread_count:Number(room.unread_count)||0}))
+    .sort((a:ChatRoom,b:ChatRoom)=>(b.last_message_at||'').localeCompare(a.last_message_at||''))
+}
+async function fetchMessages(db:Client,id:string,before?:string):Promise<ChatMessage[]> {
+  const {data,error}=await db.rpc('get_messages',{p_room_id:id,p_limit:PAGE_SIZE,...(before?{p_before:before}:{})})
+  if(error)throw error
+  if(!Array.isArray(data))return []
+  return data as ChatMessage[]
 }
 
+/** Inbox RPC uses authenticated account identity and only returns safe participant metadata. */
+export function useChatInbox(currentUserId?: string) {
+  const db=useMemo(()=>createClient(),[])
+  const [rooms,setRooms]=useState<ChatRoom[]>([])
+  const [loading,setLoading]=useState(!!currentUserId)
+  const [error,setError]=useState(false)
+  const [stale,setStale]=useState(false)
+  const live=useRef(0)
+  const request=useRef(0)
+  const hasLoaded=useRef(false)
+  const refresh=useCallback(async()=>{
+    if(!currentUserId)return false
+    const generation=live.current
+    const token=++request.current
+    try{
+      const rows=await fetchInbox(db,currentUserId)
+      if(generation!==live.current||token!==request.current)return false
+      setRooms(rows);setError(false);setStale(false);hasLoaded.current=true
+      return true
+    }catch{
+      if(generation===live.current&&token===request.current){
+        if(hasLoaded.current)setStale(true)
+        else setError(true)
+      }
+      return false
+    }finally{if(generation===live.current&&token===request.current)setLoading(false)}
+  },[db,currentUserId])
+  useEffect(()=>{
+    live.current++
+    hasLoaded.current=false
+    setRooms([]);setLoading(!!currentUserId);setError(false);setStale(false)
+    if(!currentUserId)return
+    void refresh()
+    let timer:ReturnType<typeof setTimeout>|undefined
+    const trigger=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{void refresh()},180)}
+    const channel=db.channel('inbox:'+currentUserId+':'+Math.random().toString(36).slice(2))
+      .on('postgres_changes',{event:'*',schema:'public',table:'chat_rooms'},trigger)
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},trigger)
+      .subscribe()
+    const tick=()=>{if(typeof document==='undefined'||document.visibilityState==='visible')void refresh()}
+    const interval=setInterval(tick,12000)
+    document.addEventListener('visibilitychange',tick)
+    return()=>{
+      live.current++
+      if(timer)clearTimeout(timer)
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange',tick)
+      void db.removeChannel(channel)
+    }
+  },[db,currentUserId,refresh])
+  return {rooms,loading,error,stale,refresh}
+}
+
+/** One selected transcript at a time, no leaking responses across room switches. */
+export function useChat({currentUserId,roomId:requestedRoomId,buyerId,sellerId}:Options) {
+  const db=useMemo(()=>createClient(),[])
+  const [roomId,setRoomId]=useState<string|null>(null)
+  const [messages,setMessages]=useState<ChatMessage[]>([])
+  const [loading,setLoading]=useState(!!currentUserId)
+  const [sending,setSending]=useState(false)
+  const [error,setError]=useState(false)
+  const [stale,setStale]=useState(false)
+  const [olderLoading,setOlderLoading]=useState(false)
+  const [hasOlder,setHasOlder]=useState(false)
+  const stateKey=useRef(0)
+  const sendingRef=useRef(false)
+  const retryMessage=useRef<{roomId:string;body:string;clientId:string}|null>(null)
+  const activeRoom=useRef<string|null>(null)
+  const [restart,setRestart]=useState(0)
+  const configured=!!currentUserId&&(!!requestedRoomId||!!(buyerId&&sellerId))
+
+  useEffect(()=>{
+    const key=++stateKey.current
+    activeRoom.current=null;sendingRef.current=false;retryMessage.current=null
+    setMessages([]);setRoomId(null);setLoading(configured);setSending(false);setError(false);setStale(false);setHasOlder(false);setOlderLoading(false)
+    if(!configured||!currentUserId)return
+    async function init(){
+      try{
+        let id=requestedRoomId
+        if(buyerId && sellerId){
+          // Validate the URL's explicit room against the actual authenticated
+          // user's inbox. Otherwise choose their existing general conversation.
+          const rows=await fetchInbox(db,currentUserId!)
+          const matching=rows.filter(r=>r.participant_type==='buyer_seller'&&r.buyer_id===buyerId&&r.seller_id===sellerId)
+          if(id){
+            if(!matching.some(r=>r.id===id))throw new Error('Chat unavailable')
+          }else id=matching.find(r=>!r.product_id)?.id
+        }
+        if(stateKey.current!==key)return
+        if(id){
+          const initial=await fetchMessages(db,id)
+          if(stateKey.current!==key)return
+          activeRoom.current=id;setRoomId(id);setMessages(initial);setHasOlder(initial.length>=PAGE_SIZE)
+        }
+      }catch{if(stateKey.current===key)setError(true)}
+      finally{if(stateKey.current===key)setLoading(false)}
+    }
+    void init()
+    return()=>{stateKey.current++}
+  },[db,configured,currentUserId,requestedRoomId,buyerId,sellerId,restart])
+
+  const refresh=useCallback(async()=>{
+    const id=activeRoom.current
+    const key=stateKey.current
+    if(!id)return
+    try{
+      const incoming=await fetchMessages(db,id)
+      if(activeRoom.current===id&&stateKey.current===key){
+        setMessages(prev=>mergeChatMessages(prev,incoming));setStale(false)
+      }
+    }catch{if(activeRoom.current===id&&stateKey.current===key)setStale(true)}
+  },[db])
+
+  useEffect(()=>{
+    if(!roomId)return
+    const key=stateKey.current
+    function accept(payload:{new:ChatMessage}){
+      const row=payload.new
+      if(stateKey.current!==key||activeRoom.current!==roomId||row.room_id!==roomId)return
+      setMessages(prev=>mergeChatMessages(prev,[row]))
+    }
+    const channel=db.channel('chat:'+roomId+':'+Math.random().toString(36).slice(2))
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'room_id=eq.'+roomId},accept)
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages',filter:'room_id=eq.'+roomId},accept)
+      .subscribe((status:string)=>{if(status==='SUBSCRIBED')void refresh()})
+    // Realtime is an accelerator, not the only source of truth: the publication
+    // can be disabled or the socket can disconnect on mobile connections.
+    const tick=()=>{if(document.visibilityState==='visible')void refresh()}
+    const interval=setInterval(tick,10000)
+    document.addEventListener('visibilitychange',tick)
+    return()=>{
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange',tick)
+      void db.removeChannel(channel)
+    }
+  },[db,roomId,refresh])
+
+  const sendMessage=useCallback(async(body:string)=>{
+    const clean=body.trim()
+    if(!configured||!clean||clean.length>2000||sendingRef.current||!currentUserId||error)return false
+    sendingRef.current=true;setSending(true)
+    const key=stateKey.current
+    try{
+      let id=activeRoom.current
+      if(!id){
+        if(!buyerId||!sellerId||requestedRoomId||buyerId!==currentUserId)return false
+        // Don't create empty chat rooms merely because someone browsed a store.
+        const {data,error}=await db.rpc('create_buyer_seller_room',{p_buyer_id:buyerId,p_seller_id:sellerId,p_product_id:null})
+        if(error||typeof data!=='string')return false
+        if(stateKey.current!==key)return false
+        id=data;activeRoom.current=id;setRoomId(id)
+      }
+      const previous=retryMessage.current
+      const clientId=previous?.roomId===id&&previous.body===clean?previous.clientId:crypto.randomUUID()
+      retryMessage.current={roomId:id,body:clean,clientId}
+      const {data,error}=await db.rpc('send_chat_message',{p_room_id:id,p_body:clean,p_client_id:clientId})
+      if(error||stateKey.current!==key)return false
+      const sent=(Array.isArray(data)?data[0]:data) as ChatMessage|undefined
+      if(!sent?.id){
+        await refresh()
+        return false
+      }
+      setMessages(prev=>mergeChatMessages(prev,[{...sent,room_id:sent.room_id??id!,sender_id:sent.sender_id??currentUserId,read_at:sent.read_at??null}]))
+      retryMessage.current=null
+      return true
+    }catch{return false}
+    finally{
+      if(stateKey.current===key){sendingRef.current=false;setSending(false)}
+    }
+  },[db,buyerId,sellerId,currentUserId,requestedRoomId,configured,error,refresh])
+
+  const markRead=useCallback(async()=>{
+    const id=activeRoom.current
+    const key=stateKey.current
+    if(!id||!currentUserId)return false
+    const unreadIds=new Set(messages.filter(m=>m.sender_id!==currentUserId&&!m.read_at).map(m=>m.id))
+    if(!unreadIds.size)return true
+    try{
+      const {error}=await db.rpc('mark_messages_read',{p_room_id:id})
+      if(error||stateKey.current!==key)return false
+      // Reply from server confirms receipt. Mark only rows already visible;
+      // new ones will prompt another mark after they arrive.
+      setMessages(prev=>prev.map(m=>unreadIds.has(m.id)&&!m.read_at?{...m,read_at:new Date().toISOString()}:m))
+      return true
+    }catch{return false}
+  },[db,currentUserId,messages])
+
+  const loadOlder=useCallback(async()=>{
+    const id=activeRoom.current
+    const before=messages[0]?.created_at
+    const key=stateKey.current
+    if(!id||!before||olderLoading)return false
+    setOlderLoading(true)
+    try{
+      const old=await fetchMessages(db,id,before)
+      if(stateKey.current!==key)return false
+      setMessages(prev=>mergeChatMessages(prev,old));setHasOlder(old.length>=PAGE_SIZE)
+      return true
+    }catch{return false}
+    finally{if(stateKey.current===key)setOlderLoading(false)}
+  },[db,messages,olderLoading])
+
+  return {roomId,messages,loading,sending,error,stale,hasOlder,olderLoading,sendMessage,markRead,loadOlder,retry:()=>setRestart(v=>v+1)}
+}

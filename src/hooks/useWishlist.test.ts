@@ -80,5 +80,15 @@ describe('useWishlist', () => {
 
     expect(result.current.isWishlisted).toBe(false)
   })
+  it('does not claim saved when the insert returns an error result', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({data:{user:{id:'user1'}}})
+    mockSupabase.single.mockResolvedValue({data:null,error:{code:'PGRST116'}})
+    mockSupabase.insert.mockResolvedValue({data:null,error:{code:'42501'}})
+    const {result}=renderHook(()=>useWishlist('product1'))
+    await waitFor(()=>expect(result.current.loading).toBe(false))
+    await act(async()=>{await result.current.toggleWishlist()})
+    expect(result.current.isWishlisted).toBe(false)
+  })
+
 })
 

@@ -17,11 +17,14 @@ interface OrderItemAnalytics {
   quantity: number
   created_at: string
   product_id: string
-  buyer_id: string
-  product: { name: string; category: { name_sw: string }[] }[]
+  order_id: string
+  order: {buyer_id:string;status:string}
+  product: { name: string; category: { name_sw: string } }
 }
 
 interface PrevOrderItem {
+  order_id: string
+  order: {buyer_id:string;status:string}
   total_price: number
   quantity: number
   created_at: string
@@ -46,31 +49,37 @@ export default function SellerAnalyticsPage() {
     prevRevenue: 0, prevOrders: 0, conversionRate: 0, returningCustomers: 0, newCustomers: 0,
   })
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
   const [hoveredBar, setHoveredBar] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!seller) return
     setLoading(true)
+    setError(false)
+    try {
     const days = period === '7d' ? 7 : period === '30d' ? 30 : 90
     const since = new Date(Date.now() - days * 86400000).toISOString()
     const prevSince = new Date(Date.now() - days * 2 * 86400000).toISOString()
 
     // First get seller's product IDs for the reviews query
-    const { data: sellerProducts } = await supabase
+    const { data: sellerProducts, error: productsError } = await supabase
       .from('products')
       .select('id')
       .eq('seller_id', seller!.id)
+    if (productsError) throw productsError
     const productIds = (sellerProducts ?? []).map((p: { id: string }) => p.id)
 
     const [itemsRes, prevItemsRes, reviewsRes] = await Promise.all([
       supabase
         .from('order_items')
-        .select('total_price, quantity, created_at, product_id, buyer_id, product:products(name, category:categories(name_sw))')
+        .select('order_id,total_price, quantity, created_at, product_id, order:orders!inner(buyer_id,status), product:products(name, category:categories(name_sw))')
+        .eq('order.status', 'delivered')
         .eq('seller_id', seller!.id)
         .gte('created_at', since),
       supabase
         .from('order_items')
-        .select('total_price, quantity, created_at')
+        .select('order_id,total_price, quantity, created_at,order:orders!inner(buyer_id,status)')
+        .eq('order.status', 'delivered')
         .eq('seller_id', seller!.id)
         .gte('created_at', prevSince)
         .lt('created_at', since),
@@ -80,19 +89,21 @@ export default function SellerAnalyticsPage() {
             .select('rating, created_at')
             .in('product_id', productIds)
             .gte('created_at', since)
-        : Promise.resolve({ data: [] as ReviewRow[] }),
+        : Promise.resolve({ data: [] as ReviewRow[], error: null }),
     ])
 
-    const items = itemsRes.data ?? []
-    const prevItems = prevItemsRes.data ?? []
+    if (itemsRes.error || prevItemsRes.error || reviewsRes.error) throw itemsRes.error || prevItemsRes.error || reviewsRes.error
+    const items = (itemsRes.data ?? []) as unknown as OrderItemAnalytics[]
+    const prevItems = (prevItemsRes.data ?? []) as unknown as PrevOrderItem[]
 
     // Daily revenue aggregation
     const dayMap: Record<string, DayRevenue> = {}
+    const countedOrders = new Set<string>()
     items.forEach((item: OrderItemAnalytics) => {
       const date = item.created_at.slice(0, 10)
       if (!dayMap[date]) dayMap[date] = { date, revenue: 0, orders: 0, units: 0 }
       dayMap[date].revenue += item.total_price
-      dayMap[date].orders += 1
+      if (!countedOrders.has(item.order_id)) { dayMap[date].orders++; countedOrders.add(item.order_id) }
       dayMap[date].units += item.quantity
     })
     const sortedDays = Object.values(dayMap).sort((a, b) => a.date.localeCompare(b.date))
@@ -100,11 +111,12 @@ export default function SellerAnalyticsPage() {
 
     // Previous period for comparison
     const prevDayMap: Record<string, DayRevenue> = {}
+    const prevCounted = new Set<string>()
     prevItems.forEach((item: PrevOrderItem) => {
       const date = item.created_at.slice(0, 10)
       if (!prevDayMap[date]) prevDayMap[date] = { date, revenue: 0, orders: 0, units: 0 }
       prevDayMap[date].revenue += item.total_price
-      prevDayMap[date].orders += 1
+      if (!prevCounted.has(item.order_id)) { prevDayMap[date].orders++; prevCounted.add(item.order_id) }
       prevDayMap[date].units += item.quantity
     })
     setPrevDaily(Object.values(prevDayMap))
@@ -112,7 +124,7 @@ export default function SellerAnalyticsPage() {
     // Category breakdown
     const catMap: Record<string, CategoryBreakdown> = {}
     items.forEach((item: OrderItemAnalytics) => {
-      const cat = item.product?.[0]?.category?.[0]?.name_sw ?? 'Nyingine'
+      const cat = item.product?.category?.name_sw ?? 'Nyingine'
       if (!catMap[cat]) catMap[cat] = { name: cat, revenue: 0, count: 0, avgPrice: 0 }
       catMap[cat].revenue += item.total_price
       catMap[cat].count += item.quantity
@@ -123,7 +135,7 @@ export default function SellerAnalyticsPage() {
     // Top products
     const prodMap: Record<string, TopProduct> = {}
     items.forEach((item: OrderItemAnalytics) => {
-      const name = item.product?.[0]?.name ?? 'Unknown'
+      const name = item.product?.name ?? 'Unknown'
       if (!prodMap[name]) prodMap[name] = { name, revenue: 0, quantity: 0, avgRating: 0 }
       prodMap[name].revenue += item.total_price
       prodMap[name].quantity += item.quantity
@@ -133,24 +145,31 @@ export default function SellerAnalyticsPage() {
     const totalRevenue = items.reduce((s: number, i: OrderItemAnalytics) => s + i.total_price, 0)
     const totalUnits = items.reduce((s: number, i: OrderItemAnalytics) => s + i.quantity, 0)
     const prevRevenue = prevItems.reduce((s: number, i: PrevOrderItem) => s + i.total_price, 0)
-    const prevOrders = prevItems.length
+    const prevOrders = prevCounted.size
     const reviews = reviewsRes.data ?? []
-    const uniqueBuyers = new Set(items.map((i: OrderItemAnalytics) => i.buyer_id)).size
+    const buyerOrders = new Map<string,Set<string>>()
+    for (const item of items) {
+      const id=item.order?.buyer_id
+      if(!id)continue
+      if(!buyerOrders.has(id))buyerOrders.set(id,new Set())
+      buyerOrders.get(id)?.add(item.order_id)
+    }
+    const repeatBuyers=Array.from(buyerOrders.values()).filter(set=>set.size>1).length
 
     setSummary({
       revenue: totalRevenue,
-      orders: items.length,
+      orders: countedOrders.size,
       units: totalUnits,
-      avgOrder: items.length ? Math.round(totalRevenue / items.length) : 0,
+      avgOrder: countedOrders.size ? Math.round(totalRevenue / countedOrders.size) : 0,
       reviewCount: reviews.length,
       avgRating: reviews.length ? reviews.reduce((s: number, r: ReviewRow) => s + r.rating, 0) / reviews.length : 0,
       prevRevenue,
       prevOrders,
-      conversionRate: uniqueBuyers > 0 ? Math.min((items.length / (uniqueBuyers * 3)) * 100, 100) : 0,
-      returningCustomers: Math.round(uniqueBuyers * 0.3),
-      newCustomers: Math.round(uniqueBuyers * 0.7),
+      conversionRate: 0,
+      returningCustomers: repeatBuyers,
+      newCustomers: buyerOrders.size-repeatBuyers,
     })
-    setLoading(false)
+    } catch (err) { console.error('Seller analytics request failed',err); setError(true) } finally { setLoading(false) }
   }, [supabase, seller, period])
 
   useEffect(() => { load() }, [load])
@@ -186,20 +205,20 @@ export default function SellerAnalyticsPage() {
   const ordersChange = summary.prevOrders > 0 ? ((summary.orders - summary.prevOrders) / summary.prevOrders * 100) : 0
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
         <div>
           <h1 className="font-display font-black text-2xl text-ink-900">Takwimu</h1>
           <p className="text-sm text-ink-500 mt-0.5">Muhtasari wa biashara yako</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={exportCSV} className="btn-secondary text-sm gap-1.5">
+          <button disabled={loading||error} onClick={exportCSV} className="btn-secondary text-sm gap-1.5">
             <Download className="w-4 h-4" /> Pakua
           </button>
           <div className="flex bg-ink-100 rounded-xl p-1 gap-1">
             {(['7d', '30d', '90d'] as const).map(p => (
-              <button key={p} onClick={() => setPeriod(p)}
+              <button key={p} aria-pressed={period===p} onClick={() => setPeriod(p)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${period === p ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-700'}`}>
                 {p === '7d' ? '7 siku' : p === '30d' ? '30 siku' : '90 siku'}
               </button>
@@ -208,7 +227,7 @@ export default function SellerAnalyticsPage() {
         </div>
       </div>
 
-      {loading ? (
+      {error ? <div role="alert" className="card p-5"><p>Imeshindwa kupakia takwimu.</p><button className="btn-secondary mt-3" onClick={load}>Jaribu tena</button></div> : loading ? (
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[1,2,3,4].map(i => <div key={i} className="card h-24 animate-pulse rounded-2xl" />)}
@@ -220,7 +239,7 @@ export default function SellerAnalyticsPage() {
           {/* Summary Cards with Trends */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
             <StatCard
-              label="Mapato"
+              label="Mauzo yaliyofikishwa"
               value={formatTZS(summary.revenue)}
               icon={<TrendingUp className="w-5 h-5" />}
               accent="brand"
@@ -228,7 +247,7 @@ export default function SellerAnalyticsPage() {
               subtitle={summary.prevRevenue > 0 ? `Mwisho: ${formatTZS(summary.prevRevenue)}` : undefined}
             />
             <StatCard
-              label="Maagizo"
+              label="Maagizo yaliyofikishwa"
               value={summary.orders}
               icon={<ShoppingBag className="w-5 h-5" />}
               accent="spice"
@@ -257,15 +276,15 @@ export default function SellerAnalyticsPage() {
               <p className="font-display font-bold text-lg text-ink-900">{summary.units}</p>
             </div>
             <div className="card p-3 rounded-xl text-center">
-              <p className="text-xs text-ink-500 mb-1">Viwango vya Uongofu</p>
-              <p className="font-display font-bold text-lg text-ink-900">{summary.conversionRate.toFixed(1)}%</p>
+              <p className="text-xs text-ink-500 mb-1">Wateja katika kipindi</p>
+              <p className="font-display font-bold text-lg text-ink-900">{summary.newCustomers+summary.returningCustomers}</p>
             </div>
             <div className="card p-3 rounded-xl text-center">
-              <p className="text-xs text-ink-500 mb-1">Wateja Wapya</p>
+              <p className="text-xs text-ink-500 mb-1">Agizo moja kwa mteja</p>
               <p className="font-display font-bold text-lg text-emerald-600">{summary.newCustomers}</p>
             </div>
             <div className="card p-3 rounded-xl text-center">
-              <p className="text-xs text-ink-500 mb-1">Wateja Wanaorudi</p>
+              <p className="text-xs text-ink-500 mb-1">Wateja wenye maagizo mengi</p>
               <p className="font-display font-bold text-lg text-brand-600">{summary.returningCustomers}</p>
             </div>
           </div>

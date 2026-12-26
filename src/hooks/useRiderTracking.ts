@@ -26,8 +26,10 @@ export function useRiderTracking(riderId: string | undefined) {
   const [isOnline, setIsOnline] = useState(false)
   const [offer, setOffer] = useState<ActiveOffer | null>(null)
   const [activeDeliveryId, setActiveDeliveryId] = useState<string | null>(null)
+  const [activeDeliveryStatus, setActiveDeliveryStatus] = useState<string | null>(null)
   const watchIdRef = useRef<number | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
   const { publish } = useDeliveryBroadcastPublisher(activeDeliveryId)
 
   const pingLocation = useCallback(
@@ -57,14 +59,16 @@ export function useRiderTracking(riderId: string | undefined) {
     if (!('geolocation' in navigator)) return
 
     watchIdRef.current = navigator.geolocation.watchPosition(
-      (pos) => pingLocation(pos.coords.latitude, pos.coords.longitude, pos.coords.heading),
+      (pos) => pingLocation(pos.coords.latitude,pos.coords.longitude,pos.coords.heading),
       (err) => console.warn('[useRiderTracking] geolocation error:', err.message),
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     )
 
-    return () => {
-      if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current)
-    }
+    const heartbeat = setInterval(() => navigator.geolocation.getCurrentPosition(
+      pos => pingLocation(pos.coords.latitude,pos.coords.longitude,pos.coords.heading),
+      () => {}, {enableHighAccuracy:true,maximumAge:5000,timeout:10000}
+    ), 30000)
+    return () => { clearInterval(heartbeat); if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current) }
   }, [isOnline, riderId, pingLocation])
 
   // Load the delivery the rider is already working on.
@@ -77,14 +81,16 @@ export function useRiderTracking(riderId: string | undefined) {
     ;(async () => {
       const { data } = await supabase
         .from('deliveries')
-        .select('id, status')
+        .select('id,status,pickup_address,delivery_address,delivery_fee,distance_meters,timeout_expires_at')
         .eq('rider_id', riderId)
-        .in('status', ['accepted', 'picked_up'])
+        .in('status', ['pending_dispatch', 'accepted', 'picked_up'])
         .order('updated_at', { ascending: false })
         .limit(1)
       if (cancelled) return
-      const row = (data ?? [])[0] as { id: string; status: string } | undefined
-      setActiveDeliveryId(row?.id ?? null)
+      const row = (data ?? [])[0] as ActiveOffer | undefined
+      setOffer(row?.status === 'pending_dispatch' ? row : null)
+      setActiveDeliveryId(row && ['accepted', 'picked_up'].includes(row.status) ? row.id : null)
+      setActiveDeliveryStatus(row && ['accepted','picked_up'].includes(row.status) ? row.status : null)
     })()
     return () => { cancelled = true }
   }, [riderId, supabase])
@@ -100,7 +106,7 @@ export function useRiderTracking(riderId: string | undefined) {
         { event: '*', schema: 'public', table: 'deliveries', filter: `rider_id=eq.${riderId}` },
         (payload: { new: unknown }) => {
           const row = payload.new as ActiveOffer
-          if (row.status === 'pending_dispatch') {
+          if (row.status === 'pending_dispatch' && row.id && (payload.new as {rider_id?: string}).rider_id === riderId) {
             setOffer(row)
           } else {
             setOffer((current) => (current?.id === row.id ? null : current))
@@ -108,8 +114,10 @@ export function useRiderTracking(riderId: string | undefined) {
 
           if (row.status === 'accepted' || row.status === 'picked_up') {
             setActiveDeliveryId(row.id)
+            setActiveDeliveryStatus(row.status)
           } else if (row.status === 'delivered' || row.status === 'cancelled' || row.status === 'declined') {
             setActiveDeliveryId((current) => (current === row.id ? null : current))
+            setActiveDeliveryStatus(null)
           }
         }
       )
@@ -120,32 +128,37 @@ export function useRiderTracking(riderId: string | undefined) {
     }
   }, [riderId, supabase])
 
-  // Client-side timeout poller — checks the active offer every 4s. This is
-  // the zero-budget stand-in for a server cron job (see Phase 9 notes).
+  // Recover missed realtime updates and release expired offers to the board.
   useEffect(() => {
-    if (!offer?.id) {
-      if (pollRef.current) clearInterval(pollRef.current)
-      return
-    }
-
-    pollRef.current = setInterval(async () => {
+    if (!riderId || !isOnline) return
+    let cancelled = false
+    let busy = false
+    const poll = async () => {
+      if (busy) return
+      busy = true
       try {
-        const res = await fetch('/api/delivery/check-timeout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ delivery_id: offer.id }),
-        })
-        const json = await res.json()
-        if (json.expired) setOffer(null)
-      } catch {
-        // ignore transient network errors, next tick will retry
-      }
-    }, 4000)
-
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current)
+        const { data, error } = await supabase.from('deliveries')
+          .select('id,status,pickup_address,delivery_address,delivery_fee,distance_meters,timeout_expires_at')
+          .eq('rider_id', riderId).in('status', ['pending_dispatch','accepted','picked_up'])
+          .order('updated_at', { ascending: false }).limit(1)
+        if (cancelled || error) return
+        const row = (data ?? [])[0] as ActiveOffer | undefined
+        if (row?.status === 'pending_dispatch') {
+          if (row.timeout_expires_at && new Date(row.timeout_expires_at).getTime() <= Date.now()) {
+            const { data: released } = await supabase.rpc('release_rider_offer', {p_delivery_id: row.id, p_expired: true})
+            if (released && !cancelled) setOffer(null)
+          } else if (!cancelled) setOffer(row)
+        } else if (!cancelled) {
+          setOffer(null)
+          setActiveDeliveryId(row?.id ?? null)
+          setActiveDeliveryStatus(row?.status ?? null)
+        }
+      } catch { /* next poll retries */ } finally { busy = false }
     }
-  }, [offer?.id])
+    void poll()
+    pollRef.current = setInterval(poll, 10000)
+    return () => { cancelled = true; if (pollRef.current) clearInterval(pollRef.current) }
+  }, [riderId, isOnline, supabase])
 
   async function toggleOnline(next: boolean) {
     if (!riderId) return
@@ -156,29 +169,30 @@ export function useRiderTracking(riderId: string | undefined) {
 
   async function acceptOffer() {
     if (!offer) return false
-    const res = await fetch('/api/delivery/accept', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ delivery_id: offer.id }),
-    })
-    if (res.ok) {
+    try {
+      const { error } = await supabase.rpc('claim_delivery', {p_delivery_id: offer.id})
+      if (error) return false
+      setActiveDeliveryId(offer.id)
+      setActiveDeliveryStatus('accepted')
       setOffer(null)
       return true
-    }
-    return false
+    } catch { return false }
   }
 
   async function declineOffer() {
     if (!offer) return false
-    await fetch('/api/delivery/decline', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ delivery_id: offer.id }),
-    })
-    setOffer(null)
-    return true
+    try {
+      const res = await fetch('/api/delivery/decline', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ delivery_id: offer.id }),
+      })
+      if (!res.ok) return false
+      setOffer(null)
+      return true
+    } catch { return false }
   }
 
-  return { isOnline, setIsOnline, toggleOnline, offer, acceptOffer, declineOffer, activeDeliveryId }
+  return { isOnline, setIsOnline, toggleOnline, offer, acceptOffer, declineOffer, activeDeliveryId, activeDeliveryStatus }
 }
 

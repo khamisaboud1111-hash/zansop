@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
@@ -9,7 +10,6 @@ import { PageLoader } from '@/components/ui'
 import RiderDocumentUploader from '@/components/rider/RiderDocumentUploader'
 import { useLangStore } from '@/store'
 import { t, type Language } from '@/i18n/translations'
-import { DismissibleAlert } from '@/components/shared/DismissibleAlert'
 
 interface FormState {
   full_name: string
@@ -65,6 +65,8 @@ export default function RiderApplyPage() {
     )
   }
 
+  if (profile.role === 'seller' || profile.role === 'admin') return <div className="min-h-screen bg-black flex items-center justify-center p-4"><div className="rounded-2xl bg-neutral-900 border border-neutral-800 p-6 max-w-sm text-white"><h1 className="text-xl font-bold mb-2">{t('joinAsRider',lang)}</h1><p className="text-neutral-300">{lang==='sw'?'Tumia akaunti tofauti ya mnunuzi kuomba kuwa dereva.':'Use a separate buyer account to apply as a rider.'}</p><Link href="/" className="inline-flex mt-4 items-center min-h-11 px-5 bg-white text-black font-semibold rounded-xl">{lang==='sw'?'Rudi dukani':'Back to shop'}</Link></div></div>
+
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }))
   }
@@ -117,10 +119,13 @@ export default function RiderApplyPage() {
   }
 
   function back() {
+    setValidationError(null)
     setStep((s) => Math.max(s - 1, 0))
   }
 
   async function submit() {
+    if (submitting) return
+    setValidationError(null)
     setSubmitting(true)
     try {
       const res = await fetch('/api/rider/apply', {
@@ -130,14 +135,14 @@ export default function RiderApplyPage() {
       })
       const json = await res.json()
       if (!res.ok) {
-        toast.error(json.error ?? 'Imeshindikana kutuma maombi')
-        if (json.details?.length) console.error(json.details)
+        setValidationError(json.error ?? 'Imeshindikana kutuma maombi')
         setSubmitting(false)
         return
       }
       setSubmitted(true)
+      setSubmitting(false)
     } catch {
-      toast.error('Hitilafu ya mtandao')
+      setValidationError(lang==='sw'?'Hitilafu ya mtandao. Jaribu tena.':'Network error. Try again.')
       setSubmitting(false)
     }
   }
@@ -151,10 +156,10 @@ export default function RiderApplyPage() {
           </div>
           <h1 className="font-display font-bold text-2xl text-white mb-2">Maombi Yamepokelewa!</h1>
           <p className="text-neutral-400 text-sm mb-6">
-            Asante kwa kujiunga na Zanshop kama dereva. Msimamizi atahakiki vyeti vyako ndani ya saa 24-48.
+            Asante kwa kujiunga na Zanshop kama dereva. Msimamizi atahakiki vyeti vyako.
             Utapokea taarifa pindi utakapothibitishwa.
           </p>
-          <button onClick={() => router.push('/')} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm hover:bg-neutral-200 transition-colors">Rudi Nyumbani</button>
+          <button onClick={() => window.location.assign('/rider/dashboard')} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm hover:bg-neutral-200 transition-colors">Fungua Dashibodi</button>
         </div>
       </div>
     )
@@ -164,11 +169,12 @@ export default function RiderApplyPage() {
     <div className="min-h-screen bg-black">
       <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-xl border-b border-neutral-800">
         <div className="max-w-lg mx-auto px-4 py-4">
-          <h1 className="font-display font-black text-xl text-white text-center">{t('joinAsRider', lang)}</h1>
+          <Link href="/" className="text-sm text-neutral-300 min-h-11 inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4"/>{lang === 'sw' ? 'Rudi dukani' : 'Back to shop'}</Link>
+          <h1 className="font-display font-bold text-xl text-white text-center">{t('joinAsRider', lang)}</h1>
           <p className="text-sm text-neutral-500 text-center mt-1">Pata kipato kwa kusafirisha bidhaa Zanzibar</p>
           <div className="flex items-center justify-center gap-2 mt-4">
             {STEPS.map((s, i) => (
-              <div key={s.key} className="flex items-center">
+              <div key={s.key} aria-current={i===step ? "step" : undefined} className="flex items-center">
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold ${
                   i < step ? 'bg-emerald-500 text-white'
                   : i === step ? 'bg-brand-500 text-white'
@@ -183,7 +189,7 @@ export default function RiderApplyPage() {
             ))}
           </div>
           <p className="text-center text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mt-2">
-            {STEPS[step].label}
+            {lang === 'sw' ? ['Taarifa binafsi','Nyaraka','Malipo','Hakiki'][step] : STEPS[step].label} · {step+1}/{STEPS.length}
           </p>
         </div>
       </header>
@@ -191,12 +197,7 @@ export default function RiderApplyPage() {
       <div className="max-w-lg mx-auto px-4 py-4">
         {/* Validation Error Alert */}
         {validationError && (
-          <DismissibleAlert
-            message={validationError}
-            onDismiss={() => setValidationError(null)}
-            type="error"
-            autoDismissMs={8000}
-          />
+          <div role="alert" className="mb-4 rounded-xl border border-red-500/50 bg-red-950 p-4 text-sm text-white">{validationError}</div>
         )}
 
         <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4 space-y-3">
@@ -221,8 +222,8 @@ export default function RiderApplyPage() {
           {step === 2 && (
             <>
               <div>
-                <label className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mb-1.5 block">Njia ya Malipo</label>
-                <select value={form.payout_method} onChange={(e) => update('payout_method', e.target.value as FormState['payout_method'])} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-brand-500 w-full">
+                <label htmlFor="rider-payout-method" className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider mb-1.5 block">Njia ya Malipo</label>
+                <select id="rider-payout-method" value={form.payout_method} onChange={(e) => update('payout_method', e.target.value as FormState['payout_method'])} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-brand-500 w-full">
                   <option value="mpesa">M-Pesa</option>
                   <option value="tigo_pesa">Tigo Pesa</option>
                   <option value="airtel_money">Airtel Money</option>
@@ -247,18 +248,18 @@ export default function RiderApplyPage() {
           )}
         </div>
 
-        <div className="flex gap-3 mt-4">
+        <div className="flex gap-3 mt-4 sticky bottom-0 py-4 bg-black/95">
           {step > 0 && (
-            <button onClick={back} disabled={submitting} className="bg-neutral-800 text-neutral-300 font-semibold flex-1 py-3 rounded-full text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-700 transition-colors disabled:opacity-60">
+            <button onClick={back} disabled={submitting} className="bg-neutral-800 text-neutral-300 font-semibold flex-1 min-h-12 rounded-xl text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-700 transition-colors disabled:opacity-60">
               <ChevronLeft className="w-4 h-4" /> Rudi
             </button>
           )}
           {step < STEPS.length - 1 ? (
-            <button onClick={next} className="bg-white text-black font-semibold flex-1 py-3 rounded-full text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-200 transition-colors">
+            <button onClick={next} className="bg-white text-black font-semibold flex-1 min-h-12 rounded-xl text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-200 transition-colors">
               Endelea <ChevronRight className="w-4 h-4" />
             </button>
           ) : (
-            <button onClick={submit} disabled={submitting} className="bg-white text-black font-semibold flex-1 py-3 rounded-full text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-200 transition-colors disabled:opacity-60">
+            <button onClick={submit} disabled={submitting} className="bg-white text-black font-semibold flex-1 min-h-12 rounded-xl text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-200 transition-colors disabled:opacity-60">
               {submitting ? 'Inatuma...' : 'Tuma Maombi'}
             </button>
           )}
@@ -273,8 +274,7 @@ function FormInput({ label, value, onChange, placeholder, hint }: {
 }) {
   return (
     <div>
-      <label className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mb-1.5 block">{label}</label>
-      <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-brand-500 w-full" />
+      <label className="text-sm font-medium text-neutral-300 mb-1.5 block">{label}<input aria-label={label} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="block mt-1 bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-brand-500 w-full" /></label>
       {hint && <p className="text-[10px] text-neutral-600 mt-1">{hint}</p>}
     </div>
   )

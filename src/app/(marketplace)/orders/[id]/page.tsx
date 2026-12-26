@@ -16,9 +16,9 @@ import { WhatsAppTrackingButton } from '@/components/order/WhatsAppTrackingButto
 export default async function OrderPage({ params }: { params: { id: string } }) {
   const supabase = createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  if (!user) redirect('/login?redirect='+encodeURIComponent('/orders/'+params.id))
 
-  const { data: order } = await supabase
+  const { data: order, error } = await supabase
     .from('orders')
     .select(`
       *,
@@ -27,8 +27,9 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
     `)
     .eq('id', params.id)
     .eq('buyer_id', user.id)
-    .single() as { data: any }
+    .maybeSingle() as { data: any; error: any }
 
+  if (error) throw new Error('Unable to load order details')
   if (!order) notFound()
 
   // PostgREST no longer accepts "order:" inside an embed, so the tracking
@@ -96,7 +97,7 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
         </div>
 
         {/* Delivery & payment */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="bg-card border border-border rounded-2xl p-4">
             <h2 className="font-semibold text-xs text-muted-foreground uppercase tracking-wide mb-2"><LText k="delivery" /></h2>
             <p className="font-semibold text-sm text-foreground">{order.delivery_name}</p>
@@ -111,7 +112,7 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
             <span className={`mt-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${order.payment_confirmed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
               <LText k={order.payment_confirmed ? 'confirmed' : 'pending'} />
             </span>
-            {!order.payment_confirmed && order.payment_method !== 'cod' && (
+            {!order.payment_confirmed && order.payment_method !== 'cod' && !['cancelled','refunded','delivered'].includes(order.status) && (
               <div>
                 <PayNowButton orderId={order.id} />
               </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { Power, Wallet, Package, Star, TrendingUp, ShieldAlert, RefreshCw, Clock, MapPin, Navigation, Banknote, Phone, MessageCircle, ChevronRight, Zap, ArrowUpRight, Calendar, CheckCircle, Car, Route, DollarSign, Activity, Gauge, TrendingDown } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
@@ -14,13 +14,7 @@ import { formatTZS } from '@/utils'
 import { useLangStore } from '@/store'
 import { t, type Language } from '@/i18n/translations'
 
-const RiderNavigationMap = dynamic(
-  () => import('@/components/rider/RiderNavigationMap').then((mod) => mod.RiderNavigationMap),
-  {
-    ssr: false,
-    loading: () => <div className="w-full h-64 bg-neutral-900 rounded-2xl animate-pulse flex items-center justify-center text-neutral-500 text-xs">Loading map...</div>
-  }
-)
+import ActiveDeliveryNavigation from '@/components/rider/ActiveDeliveryNavigation'
 
 enum DeliveryStatus {
   Accepted = 'accepted',
@@ -75,14 +69,16 @@ export default function RiderDashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [togglingOnline, setTogglingOnline] = useState(false)
   const [activeDelivery, setActiveDelivery] = useState<ActiveDelivery | null>(null)
-  const [riderLatLng, setRiderLatLng] = useState<{ lat: number; lng: number } | null>(null)
+  const [deliveryLoadError,setDeliveryLoadError] = useState(false)
+  const [deliveryRetry,setDeliveryRetry] = useState(0)
+  const [lastCompletedId,setLastCompletedId] = useState<string|null>(null)
   const [updatingDeliveryStatus, setUpdatingDeliveryStatus] = useState(false)
+  const [confirmDelivery, setConfirmDelivery] = useState(false)
 
-  const { isOnline, setIsOnline, toggleOnline, offer, acceptOffer, declineOffer, activeDeliveryId } = useRiderTracking(profile?.id)
+  const { isOnline, setIsOnline, toggleOnline, offer, acceptOffer, declineOffer, activeDeliveryId, activeDeliveryStatus } = useRiderTracking(profile?.id)
 
   const loadRiderData = useCallback(async () => {
     if (!profile) return
-    setLoadingData(true)
     setLoadError(null)
     let isMounted = true
 
@@ -106,6 +102,7 @@ export default function RiderDashboardPage() {
         setIsOnline(profileResult.data.is_online)
       }
 
+      if (metricsResult.error) throw new Error(metricsResult.error.message)
       if (metricsResult.data) {
         setMetrics({
           todayEarnings: metricsResult.data.todayEarnings || 0,
@@ -126,7 +123,7 @@ export default function RiderDashboardPage() {
     }
 
     return () => { isMounted = false }
-  }, [profile, supabase, setIsOnline])
+  }, [profile, supabase, setIsOnline, lang])
 
   useEffect(() => { if (profile) loadRiderData() }, [profile, loadRiderData])
 
@@ -146,43 +143,47 @@ export default function RiderDashboardPage() {
   }, [profile, loadRiderData])
 
   useEffect(() => {
-    if (!loadingData && profile?.role === 'rider' && !riderProfile) router.replace('/rider/apply')
-  }, [loadingData, profile, riderProfile, router])
+    if (!loadingData && !loadError && profile?.role === 'rider' && !riderProfile) router.replace('/rider/apply')
+  }, [loadingData, loadError, profile, riderProfile, router])
 
   useEffect(() => {
-    if (!activeDeliveryId || !profile) { setActiveDelivery(null); return }
-    supabase.rpc('get_active_delivery_for_rider', { p_rider_id: profile.id }).then(({ data, error }: { data: unknown; error: { message: string } | null }) => {
-      if (error) { toast.error(t('failedToGetTrip', lang)); return }
-      const row = Array.isArray(data) ? data[0] : null
-      setActiveDelivery(row ?? null)
-    })
-  }, [activeDeliveryId, profile, supabase])
-
-  useEffect(() => {
-    if (!activeDelivery || !isOnline || !('geolocation' in navigator)) { setRiderLatLng(null); return }
-    const id = navigator.geolocation.watchPosition(
-      (pos) => { if (pos.coords.accuracy <= 25) setRiderLatLng({ lat: pos.coords.latitude, lng: pos.coords.longitude }) },
-      (err) => { if (err.code === err.PERMISSION_DENIED) toast.error(t('gpsPermissionDenied', lang)) },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
-    )
-    return () => navigator.geolocation.clearWatch(id)
-  }, [activeDelivery, isOnline])
+    if (!activeDeliveryId || !profile || activeDeliveryId===lastCompletedId) {
+      setActiveDelivery(null)
+      setDeliveryLoadError(false)
+      return
+    }
+    let cancelled=false
+    setDeliveryLoadError(false)
+    async function loadActive() {
+      try {
+        const {data,error}=await supabase.rpc('get_active_delivery_for_rider',{p_rider_id:profile!.id})
+        if(cancelled) return
+        if(error) {setDeliveryLoadError(true);return}
+        const row=Array.isArray(data)?data[0]:null
+        if(row?.delivery_id===activeDeliveryId && ['accepted','picked_up'].includes(row.status)) setActiveDelivery(row)
+        else setDeliveryLoadError(true)
+      } catch { if(!cancelled) setDeliveryLoadError(true) }
+    }
+    void loadActive()
+    return()=>{cancelled=true}
+  }, [activeDeliveryId, activeDeliveryStatus, profile, supabase, deliveryRetry,lastCompletedId])
 
   const handleToggle = useCallback(async () => {
     if (!riderProfile) return
-    if (!riderProfile.is_verified) { toast.error(t('accountPendingVerification', lang)); return }
+    if (activeDelivery && isOnline) { toast.error(lang === 'sw' ? 'Maliza safari kwanza.' : 'Finish your active delivery first.'); return }
+    if (!riderProfile.is_verified || riderProfile.account_status !== 'active') { toast.error(t('accountPendingVerification', lang)); return }
     const previousState = isOnline
     setTogglingOnline(true)
     setIsOnline(!previousState)
     setRiderProfile((prev) => prev ? { ...prev, is_online: !previousState } : null)
-    const ok = await toggleOnline(!previousState)
+    const ok = await toggleOnline(!previousState).catch(() => false)
     if (!ok) {
       setIsOnline(previousState)
       setRiderProfile((prev) => prev ? { ...prev, is_online: previousState } : null)
       toast.error(t('onlineStatusFailed', lang))
     }
     setTogglingOnline(false)
-  }, [riderProfile, isOnline, toggleOnline, setIsOnline, lang])
+  }, [riderProfile, activeDelivery, isOnline, toggleOnline, setIsOnline, lang])
 
   async function handleUpdateStatus() {
     if (!activeDelivery || updatingDeliveryStatus) return
@@ -196,7 +197,9 @@ export default function RiderDashboardPage() {
       })
       const json = await res.json()
       if (res.ok) {
+        setConfirmDelivery(false)
         if (nextStatus === DeliveryStatus.Delivered) {
+          setLastCompletedId(activeDelivery.delivery_id)
           setActiveDelivery(null)
           toast.success(t('tripCompleted', lang))
           loadRiderData()
@@ -205,7 +208,7 @@ export default function RiderDashboardPage() {
           toast.success(t('itemsPickedUp', lang))
         }
       } else {
-        toast.error(json.message || t('statusUpdateFailed', lang))
+        toast.error(json.error || json.message || t('statusUpdateFailed', lang))
       }
     } catch {
       toast.error(t('networkErrorOccurred', lang))
@@ -218,17 +221,17 @@ export default function RiderDashboardPage() {
     return (
       <div className="min-h-screen bg-black p-4 sm:p-6">
         <div className="max-w-3xl mx-auto space-y-4">
-          <div className="h-32 bg-neutral-900 rounded-2xl animate-pulse" />
+          <div className="h-32 bg-neutral-900 rounded-2xl motion-safe:animate-pulse" />
           <div className="grid grid-cols-2 gap-3">
-            {[1,2,3,4].map(i => <div key={i} className="h-24 bg-neutral-900 rounded-2xl animate-pulse" />)}
+            {[1,2,3,4].map(i => <div key={i} className="h-24 bg-neutral-900 rounded-2xl motion-safe:animate-pulse" />)}
           </div>
-          <div className="h-48 bg-neutral-900 rounded-2xl animate-pulse" />
+          <div className="h-48 bg-neutral-900 rounded-2xl motion-safe:animate-pulse" />
         </div>
       </div>
     )
   }
 
-  if (loadError) {
+  if (loadError && !activeDelivery) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center p-4">
         <div className="bg-neutral-900 rounded-2xl p-8 text-center max-w-md border border-neutral-800">
@@ -284,17 +287,40 @@ export default function RiderDashboardPage() {
     )
   }
 
+  if (activeDelivery && (activeDelivery.status===DeliveryStatus.Accepted || activeDelivery.status===DeliveryStatus.PickedUp)) {
+    return <ActiveDeliveryNavigation
+      delivery={{...activeDelivery,status:activeDelivery.status}}
+      sw={lang==='sw'}
+      sharingLocation={isOnline}
+      togglingOnline={togglingOnline}
+      onGoOnline={handleToggle}
+      onPrimaryAction={()=>activeDelivery.status===DeliveryStatus.PickedUp && !confirmDelivery?setConfirmDelivery(true):handleUpdateStatus()}
+      confirmDelivery={confirmDelivery}
+      onCancelConfirmation={()=>setConfirmDelivery(false)}
+      updating={updatingDeliveryStatus}
+    />
+  }
+
+  if (activeDeliveryId && activeDeliveryId!==lastCompletedId) {
+    return <div className="min-h-[60vh] grid place-items-center px-5 text-center">
+      <div role="status" className="text-neutral-200">
+        <p>{deliveryLoadError?(lang==='sw'?'Imeshindikana kupakia safari.':'Unable to load the active delivery.'):(lang==='sw'?'Inapakia safari…':'Loading your active delivery…')}</p>
+        {deliveryLoadError && <button type="button" onClick={()=>setDeliveryRetry(n=>n+1)} className="bg-white text-black rounded-xl min-h-12 px-5 mt-4 font-semibold">{t('retry',lang)}</button>}
+      </div>
+    </div>
+  }
+
   return (
     <div className="min-h-screen bg-black">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-xl border-b border-neutral-800">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-500">{t('goodMorning', lang)}</p>
+            <p className="text-xs text-neutral-500">{t('riderDashboard', lang)}</p>
             <p className="font-display font-bold text-lg text-white">{profile.full_name ?? 'Dereva'}</p>
           </div>
           <div className="flex items-center gap-2">
-            <div className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-600'}`} />
+            <div className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-400 motion-safe:animate-pulse' : 'bg-neutral-600'}`} />
             <span className="text-xs text-neutral-400">{isOnline ? t('online', lang) : t('offline', lang)}</span>
           </div>
         </div>
@@ -304,16 +330,16 @@ export default function RiderDashboardPage() {
         {/* Online Toggle */}
         <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-600'}`} />
+            <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-emerald-400 motion-safe:animate-pulse' : 'bg-neutral-600'}`} />
             <div>
               <p className="font-display font-bold text-white">{isOnline ? t('online', lang) : t('offline', lang)}</p>
-              <p className="text-xs text-neutral-500">{isOnline ? t('receivingNewTrips', lang) : t('goOnlineToStart', lang)}</p>
+              <p className="text-xs text-neutral-500">{activeDelivery ? (lang === 'sw' ? 'Safari inaendelea' : 'Delivery in progress') : isOnline ? t('receivingNewTrips', lang) : t('goOnlineToStart', lang)}</p>
             </div>
           </div>
           <button
             onClick={handleToggle}
-            disabled={togglingOnline}
-            role="switch" aria-checked={isOnline}
+            disabled={togglingOnline || Boolean(activeDeliveryId && isOnline)}
+            role="switch" aria-label={lang === 'sw' ? 'Badili hali ya kupokea safari' : 'Accept new deliveries'} aria-checked={isOnline}
             className={`w-14 h-8 rounded-full relative transition-colors flex-shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-neutral-700'} disabled:opacity-60 cursor-pointer`}
           >
             <span className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-white shadow-sm flex items-center justify-center transition-transform ${isOnline ? 'translate-x-6' : ''}`}>
@@ -321,6 +347,28 @@ export default function RiderDashboardPage() {
             </span>
           </button>
         </div>
+
+        {/* Waiting State */}
+        {!activeDelivery && isOnline && (
+          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-8 text-center">
+            <div className="w-16 h-16 rounded-full bg-brand-500/20 flex items-center justify-center mx-auto mb-4">
+              <Zap className="w-8 h-8 text-brand-400 motion-safe:animate-pulse" />
+            </div>
+            <p className="font-semibold text-white mb-1">{t('searchingForTrips', lang)}</p>
+            <p className="text-sm text-neutral-300">{lang === 'sw' ? 'Safari mpya itaonekana hapa.' : 'New offers will appear here.'}</p>
+            <Link href="/rider/available" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-white text-black px-5 mt-5 font-semibold">{t('availableDeliveries', lang)}</Link>
+          </div>
+        )}
+
+        {!activeDelivery && !isOnline && (
+          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-8 text-center">
+            <div className="w-16 h-16 rounded-full bg-neutral-800 flex items-center justify-center mx-auto mb-4">
+              <Power className="w-8 h-8 text-neutral-500" />
+            </div>
+            <p className="font-semibold text-white mb-1">{t('offline', lang)}</p>
+            <p className="text-sm text-neutral-500">{t('switchOnlineDesc', lang)}</p>
+          </div>
+        )}
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 gap-3">
@@ -350,7 +398,7 @@ export default function RiderDashboardPage() {
               <Star className="w-4 h-4 text-amber-400" />
               <span className="text-xs text-neutral-500">{t('rating', lang)}</span>
             </div>
-            <p className="font-display font-bold text-xl text-white">{riderProfile.rating_average.toFixed(1)}</p>
+            <p className="font-display font-bold text-xl text-white">{Number(riderProfile.rating_average ?? 0).toFixed(1)}</p>
             <p className="text-[10px] text-neutral-500">{riderProfile.total_ratings} {t('ratingCount', lang)}</p>
           </div>
         </div>
@@ -370,117 +418,6 @@ export default function RiderDashboardPage() {
             <p className="text-[10px] text-neutral-500">{t('week', lang)}</p>
           </div>
         </div>
-
-        {/* Active Delivery */}
-        {activeDelivery && (
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 overflow-hidden">
-            <div className="p-4 border-b border-neutral-800 flex items-center justify-between">
-              <h2 className="font-display font-bold text-white">{t('activeDelivery', lang)}</h2>
-              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-brand-500/20 text-brand-400">
-                {activeDelivery.status === DeliveryStatus.Accepted ? t('goingToPickup', lang) : t('pickedUp', lang)}
-              </span>
-            </div>
-
-            <div className="p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <MapPin className="w-4 h-4 text-emerald-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-neutral-500 font-semibold uppercase">{t('pickupLocation', lang)}</p>
-                  <p className="text-sm font-medium text-white truncate">{activeDelivery.pickup_address}</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Navigation className="w-4 h-4 text-red-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[10px] text-neutral-500 font-semibold uppercase">{t('deliveryLocation', lang)}</p>
-                  <p className="text-sm font-medium text-white truncate">{activeDelivery.delivery_address}</p>
-                </div>
-              </div>
-
-              {activeDelivery.customer_name && (
-                <div className="flex items-center gap-3 bg-neutral-800 rounded-xl p-3">
-                  <div className="w-10 h-10 rounded-full bg-brand-500/20 flex items-center justify-center text-brand-400 font-bold text-sm flex-shrink-0">
-                    {activeDelivery.customer_name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{activeDelivery.customer_name}</p>
-                    {activeDelivery.customer_phone && (
-                      <p className="text-xs text-neutral-500">{activeDelivery.customer_phone}</p>
-                    )}
-                  </div>
-                  {activeDelivery.customer_phone && (
-                    <div className="flex gap-2">
-                      <a href={`tel:${activeDelivery.customer_phone}`} className="w-9 h-9 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 hover:bg-emerald-500/30 transition-colors">
-                        <Phone className="w-4 h-4" />
-                      </a>
-                      <a href={`https://wa.me/${activeDelivery.customer_phone.replace('+', '')}`} target="_blank" className="w-9 h-9 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 hover:bg-emerald-500/30 transition-colors">
-                        <MessageCircle className="w-4 h-4" />
-                      </a>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between bg-brand-500/10 rounded-xl p-3 border border-brand-500/20">
-                <span className="text-sm text-brand-400 font-medium">{t('tripEarnings', lang)}</span>
-                <span className="font-display font-bold text-brand-400">{formatTZS(activeDelivery.delivery_fee)}</span>
-              </div>
-            </div>
-
-            <div className="px-4 pb-4">
-              <RiderNavigationMap
-                riderLocation={riderLatLng}
-                pickupLocation={{ lat: activeDelivery.pickup_lat, lng: activeDelivery.pickup_lng }}
-                deliveryLocation={activeDelivery.delivery_lat && activeDelivery.delivery_lng ? { lat: activeDelivery.delivery_lat, lng: activeDelivery.delivery_lng } : null}
-                leg={activeDelivery.status === DeliveryStatus.Accepted ? 'to_pickup' : 'to_delivery'}
-                customerName={activeDelivery.customer_name}
-                customerPhone={activeDelivery.customer_phone}
-                customerAddress={activeDelivery.delivery_address}
-              />
-            </div>
-
-            <div className="px-4 pb-4">
-              <button
-                onClick={handleUpdateStatus}
-                disabled={updatingDeliveryStatus}
-                className="bg-white text-black font-semibold w-full justify-center py-3.5 rounded-full text-base gap-2 hover:bg-neutral-200 transition-colors disabled:opacity-60 flex items-center"
-              >
-                {updatingDeliveryStatus ? (
-                  t('updating', lang)
-                ) : activeDelivery.status === DeliveryStatus.Accepted ? (
-                  <><Package className="w-5 h-5" /> {t('pickUpItems', lang)}</>
-                ) : (
-                  <><CheckCircle className="w-5 h-5" /> {t('delivered', lang)}</>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Waiting State */}
-        {!activeDelivery && isOnline && (
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-8 text-center">
-            <div className="w-16 h-16 rounded-full bg-brand-500/20 flex items-center justify-center mx-auto mb-4">
-              <Zap className="w-8 h-8 text-brand-400 animate-pulse" />
-            </div>
-            <p className="font-semibold text-white mb-1">{t('searchingForTrips', lang)}</p>
-            <p className="text-sm text-neutral-500">{t('estimatedArrival', lang)}</p>
-          </div>
-        )}
-
-        {!activeDelivery && !isOnline && (
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-8 text-center">
-            <div className="w-16 h-16 rounded-full bg-neutral-800 flex items-center justify-center mx-auto mb-4">
-              <Power className="w-8 h-8 text-neutral-500" />
-            </div>
-            <p className="font-semibold text-white mb-1">{t('goOffline', lang)}</p>
-            <p className="text-sm text-neutral-500">{t('switchOnlineDesc', lang)}</p>
-          </div>
-        )}
 
         {/* Offer Overlay */}
         {offer && <ActiveJobOverlay offer={offer} onAccept={acceptOffer} onDecline={declineOffer} />}

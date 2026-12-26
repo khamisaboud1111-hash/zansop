@@ -59,6 +59,7 @@ export default function RiderDocumentUploader({
     // checks (storage.foldername(name))[1] = auth.uid() to grant access.
     const path = `${userId}/${docType}-${Date.now()}.${ext}`
 
+    try {
     const { data, error } = await supabase.storage
       .from('rider-documents')
       .upload(path, file, { upsert: false, contentType: file.type })
@@ -76,6 +77,7 @@ export default function RiderDocumentUploader({
     }
     setUploading(false)
     toast.success('Imepakiwa')
+    } catch { toast.error('Imeshindikana kupakia. Jaribu tena.') } finally { setUploading(false) }
   }
 
   function handleFiles(files: FileList | null) {
@@ -85,13 +87,14 @@ export default function RiderDocumentUploader({
 
   return (
     <div className="space-y-1.5">
-      <label className="label">{label}</label>
+      <p className="text-sm font-medium text-neutral-300">{label}</p>
       <div
+        role="group" aria-label={label}
         className={cn(
           'relative overflow-hidden rounded-xl border-2 border-dashed transition-colors cursor-pointer aspect-[4/3]',
           value ? 'border-emerald-300 bg-emerald-50' : 'border-ink-200 bg-ink-50 hover:border-brand-300 hover:bg-brand-50/50'
         )}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => !uploading && inputRef.current?.click()}
       >
         {value ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4">
@@ -104,24 +107,24 @@ export default function RiderDocumentUploader({
               Imepakiwa kwa usalama
             </span>
             <button
-              type="button"
+              type="button" aria-label={`Remove ${label}`}
               onClick={(e) => { e.stopPropagation(); onChange(''); if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(null) }}
-              className="absolute top-2 right-2 w-7 h-7 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 shadow-sm z-10"
+              className="absolute top-2 right-2 w-11 h-11 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 shadow-sm z-10"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         ) : uploading ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-            <Loader2 className="w-6 h-6 text-brand-500 animate-spin" />
+            <Loader2 className="w-6 h-6 text-brand-500 motion-safe:animate-spin" />
             <span className="text-xs text-ink-500">Inapakia...</span>
           </div>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4">
+          <button type="button" className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 w-full" onClick={e => { e.stopPropagation(); inputRef.current?.click() }}>
             <Upload className="w-6 h-6 text-ink-400" />
             <p className="text-xs font-medium text-ink-600 text-center">Bonyeza kupakia picha au PDF</p>
             <p className="text-xs text-ink-400">Hadi MB {maxSizeMB} • Faragha imehifadhiwa</p>
-          </div>
+          </button>
         )}
       </div>
       <input

@@ -27,6 +27,7 @@ const FLW_BASE_URL = 'https://api.flutterwave.com/v3'
 
 export interface CreateCheckoutLinkInput {
   orderId: string
+  txRef?: string
   amount: number // TZS, whole shillings
   customerEmail: string
   customerPhone: string
@@ -60,7 +61,7 @@ export async function createCheckoutLink(input: CreateCheckoutLinkInput): Promis
 
   // tx_ref must be unique per attempt — include a timestamp so retries on the
   // same order don't collide with a previous attempt's reference.
-  const txRef = `zanshop-${input.orderId}-${Date.now()}`
+  const txRef = input.txRef ?? `zanshop-${input.orderId}-${Date.now()}`
 
   try {
     const res = await fetch(`${FLW_BASE_URL}/payments`, {

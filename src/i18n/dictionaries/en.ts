@@ -209,7 +209,7 @@ export const en = {
   required: 'This field is required',
 
   // Search & Nav
-  searchPlaceholder: 'Search millions of products, verified stores & brands...',
+  searchPlaceholder: 'Search products and local stores…',
   searchButton: 'Search',
   toggleMenu: 'Toggle menu',
   closeMenu: 'Close menu',
@@ -317,8 +317,7 @@ export const en = {
   bottomCtaSubtitle: 'Join the thousands of Zanzibaris using Zanshop.',
   bottomCtaTitleV2: 'Don\'t Miss Out — Shop Now!',
   bottomCtaSubtitleV2: 'Thousands of products from verified sellers in Zanzibar. Secure payments, fast delivery.',
-  limitedTimeOffer: 'Join 10,000+ happy customers',
-
+  limitedTimeOffer: 'Discover Zanshop',
   // Categories
   browseCategories: 'Categories',
   shopByCategory: 'Shop by Category',

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
 import { useSeller } from '@/hooks/useSeller'
@@ -35,7 +36,7 @@ export default function SellerSettingsPage() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [locationLabel, setLocationLabel] = useState('')
   const [locating, setLocating] = useState(false)
-  const [activeSection, setActiveSection] = useState<string | null>(null)
+  const [activeSection, setActiveSection] = useState<string | null>('details')
 
   const [whatsapp, setWhatsapp] = useState('')
   const [deliveryZones, setDeliveryZones] = useState<string[]>([])
@@ -49,7 +50,7 @@ export default function SellerSettingsPage() {
       setLogo(seller.logo_url ?? undefined)
       setBanner(seller.banner_url ?? undefined)
       const s = seller as any
-      if (s.latitude && s.longitude) setCoords({ lat: s.latitude, lng: s.longitude })
+      if (s.latitude != null && s.longitude != null) setCoords({ lat: s.latitude, lng: s.longitude })
       setLocationLabel(s.location_label ?? '')
       setWhatsapp(seller.whatsapp_number ?? '')
       setDeliveryZones((s.delivery_zones as string[]) ?? [])
@@ -63,22 +64,26 @@ export default function SellerSettingsPage() {
   }, [seller])
 
   async function uploadImage(file: File, bucket: string, field: 'logo' | 'banner') {
-    if (!profile) return
+    if (!profile || !seller || saving) return
+    if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) { toast.error('Chagua picha iliyo chini ya 10MB'); return }
+    setSaving(true)
     const ext = file.name.split('.').pop()
     const path = `${profile.id}/${field}.${ext}`
     const { error: uploadError } = await supabase.storage.from(bucket).upload(path, file, { upsert: true })
-    if (uploadError) { toast.error(uploadError.message); return }
+    if (uploadError) { toast.error(uploadError.message); setSaving(false); return }
     const { data } = supabase.storage.from(bucket).getPublicUrl(path)
     const publicUrl = data.publicUrl
-    if (field === 'logo') setLogo(publicUrl)
-    else setBanner(publicUrl)
     if (seller) {
       const updateData: any = { updated_at: new Date().toISOString() }
       updateData[field + '_url'] = publicUrl
-      await supabase.from('sellers').update(updateData).eq('id', seller.id)
-      refetch()
+      const {error} = await supabase.from('sellers').update(updateData).eq('id', seller.id).select('id').single()
+      if (error) { toast.error('Picha haikuhifadhiwa'); setSaving(false); return }
+      if (field === 'logo') setLogo(publicUrl)
+      else setBanner(publicUrl)
+      await refetch()
     }
     toast.success(field === 'logo' ? 'Logo imesasishwa' : 'Banner imesasishwa')
+    setSaving(false)
   }
 
   function startEdit(field: string, current: string) {
@@ -93,9 +98,11 @@ export default function SellerSettingsPage() {
 
   async function saveField() {
     if (!editField || !seller) return
+    if (editField === 'store_name' && fieldValue.trim().length < 2) { toast.error('Jina la duka lazima liwe na herufi 2 au zaidi'); return }
     setSaving(true)
-    await supabase.from('sellers').update({ [editField]: fieldValue || null, updated_at: new Date().toISOString() }).eq('id', seller.id)
-    refetch()
+    const {error} = await supabase.from('sellers').update({ [editField]: fieldValue.trim() || null, updated_at: new Date().toISOString() }).eq('id', seller.id).select('id').single()
+    if (error) { toast.error('Imeshindwa kuhifadhi mabadiliko'); setSaving(false); return }
+    await refetch()
     toast.success('Imesasishwa')
     setSaving(false)
     setEditField(null)
@@ -105,13 +112,14 @@ export default function SellerSettingsPage() {
     if (!seller) return
     setSaving(true)
     const s = seller as any
-    await supabase.from('sellers').update({
+    const {error} = await supabase.from('sellers').update({
       latitude: coords?.lat ?? s.latitude ?? null,
       longitude: coords?.lng ?? s.longitude ?? null,
       location_label: locationLabel || null,
       updated_at: new Date().toISOString(),
-    }).eq('id', seller.id)
-    refetch()
+    }).eq('id', seller.id).select('id').single()
+    if (error) { toast.error('Imeshindwa kuhifadhi eneo'); setSaving(false); return }
+    await refetch()
     toast.success('Eneo limebadilishwa')
     setSaving(false)
   }
@@ -119,13 +127,14 @@ export default function SellerSettingsPage() {
   async function saveDeliverySettings() {
     if (!seller) return
     setSaving(true)
-    await supabase.from('sellers').update({
+    const {error} = await supabase.from('sellers').update({
       whatsapp_number: whatsapp,
       delivery_zones: deliveryZones,
       operating_hours: operatingHours,
       updated_at: new Date().toISOString(),
-    }).eq('id', seller.id)
-    refetch()
+    }).eq('id', seller.id).select('id').single()
+    if (error) { toast.error('Imeshindwa kuhifadhi mipangilio'); setSaving(false); return }
+    await refetch()
     toast.success('Mipangilio ya usafirishaji imesasishwa')
     setSaving(false)
   }
@@ -133,17 +142,14 @@ export default function SellerSettingsPage() {
   async function handleCreateStore() {
     if (!profile || fieldValue.trim().length < 2) return
     setSaving(true)
-    const slug = slugify(fieldValue) + '-' + Date.now().toString(36).slice(-4)
-    const { error } = await supabase.from('sellers').insert({
-      user_id: profile.id,
-      store_name: fieldValue,
-      store_slug: slug,
-      whatsapp_number: profile.phone ?? '',
-      status: 'pending',
-    })
-    if (error) { toast.error(error.message); setSaving(false); return }
+    try {
+      const response=await fetch('/api/sellers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store_name:fieldValue.trim(),whatsapp_number:profile.phone??''})})
+      const result=await response.json()
+      if(!response.ok)throw new Error(result.error||'Imeshindwa kutengeneza duka')
+    } catch(err:any){toast.error(err?.message||'Imeshindwa kutengeneza duka');setSaving(false);return}
     toast.success('Duka limetengenezwa! Inasubiri idhini.')
-    router.push('/seller/dashboard')
+    // Reload the enclosing seller shell as its seller hook has its own cache.
+    window.location.replace('/seller/verification')
   }
 
   function toggleSection(section: string) {
@@ -157,15 +163,16 @@ export default function SellerSettingsPage() {
   if (authLoading || sellerLoading) return <PageLoader />
 
   return (
-    <div className="p-4 sm:p-6 max-w-3xl">
-      <h1 className="font-display font-black text-2xl text-ink-900 mb-6">Mipangilio ya Duka</h1>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-3xl mx-auto">
+      <h1 className="font-semibold tracking-tight text-2xl text-foreground mb-4">Mipangilio ya Duka</h1>
 
-      {/* Hero Section - Banner + Logo */}
-      <div className="card rounded-2xl overflow-hidden mb-6">
+      {seller?.status === 'pending' && <p className="rounded-xl border border-border p-4 mb-4 text-sm">Duka linasubiri idhini. Unaweza kukamilisha wasifu na <Link className="underline font-semibold" href="/seller/verification">kupakia hati za uthibitisho.</Link></p>}
+      {/* Store identity */}
+      {seller && <div className="card rounded-2xl overflow-hidden mb-6">
         <div className="relative h-36 sm:h-48 bg-gradient-to-br from-brand-400 via-brand-500 to-teal-500 overflow-hidden">
           {banner && <Image src={banner} alt="" width={600} height={200} unoptimized className="w-full h-full object-cover" />}
           <div className="absolute inset-0 bg-black/20" />
-          <button onClick={() => bannerRef.current?.click()}
+          <button aria-label="Badilisha picha ya duka" disabled={saving} onClick={() => bannerRef.current?.click()}
             className="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-lg transition-all hover:scale-105">
             <Camera className="w-4 h-4 text-ink-700" />
           </button>
@@ -184,7 +191,7 @@ export default function SellerSettingsPage() {
                   </div>
                 )}
               </div>
-              <button onClick={() => logoRef.current?.click()}
+              <button aria-label="Badilisha nembo ya duka" disabled={saving} onClick={() => logoRef.current?.click()}
                 className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-brand-500 hover:bg-brand-600 flex items-center justify-center shadow-lg transition-all hover:scale-105 border-2 border-white">
                 <Camera className="w-3.5 h-3.5 text-white" />
               </button>
@@ -204,7 +211,7 @@ export default function SellerSettingsPage() {
             </div>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Onboarding banner */}
       {isOnboarding && !seller && (
@@ -284,10 +291,10 @@ export default function SellerSettingsPage() {
             onToggle={() => toggleSection('delivery')}
           >
             <div className="px-4 py-3">
-              <p className="text-xs text-ink-500 mb-3">Chagua maeneo unayofikisha bidhaa:</p>
+              <p className="text-xs text-ink-500 mb-3">Chagua maeneo unayopendelea kuhudumia; gharama za usafirishaji huhesabiwa wakati wa malipo.</p>
               <div className="grid grid-cols-2 gap-2">
                 {CANONICAL_ZONES.map(z => (
-                  <button key={z.zone} onClick={() => toggleDeliveryZone(z.zone)}
+                  <button aria-pressed={deliveryZones.includes(z.zone)} key={z.zone} onClick={() => toggleDeliveryZone(z.zone)}
                     className={`text-left text-xs font-medium px-3 py-2 rounded-xl border transition-all ${
                       deliveryZones.includes(z.zone)
                         ? 'border-brand-400 bg-brand-50 text-brand-700'
@@ -313,7 +320,7 @@ export default function SellerSettingsPage() {
                 const h = operatingHours[day] ?? { open: '08:00', close: '18:00', enabled: true }
                 return (
                   <div key={day} className={`flex items-center gap-3 py-2 ${!h.enabled ? 'opacity-50' : ''}`}>
-                    <button onClick={() => setOperatingHours(prev => ({
+                    <button role="switch" aria-label={day} aria-checked={h.enabled} onClick={() => setOperatingHours(prev => ({
                       ...prev, [day]: { ...h, enabled: !h.enabled }
                     }))} className={`w-10 h-5 rounded-full transition-colors relative ${h.enabled ? 'bg-brand-500' : 'bg-ink-200'}`}>
                       <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${h.enabled ? 'left-5' : 'left-0.5'}`} />
@@ -368,11 +375,11 @@ function SettingsSection({ icon, title, isOpen, onToggle, children }: {
 }) {
   return (
     <div className="card rounded-2xl overflow-hidden">
-      <button onClick={onToggle} className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-ink-50 transition-colors text-left">
+      <button aria-expanded={isOpen} onClick={onToggle} className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-muted/50 transition-colors text-left">
         <div className="w-8 h-8 rounded-xl bg-ink-50 flex items-center justify-center flex-shrink-0">
           {icon}
         </div>
-        <span className="flex-1 text-sm font-semibold text-ink-800">{title}</span>
+        <span className="flex-1 text-sm font-semibold text-foreground">{title}</span>
         <ChevronRight className={`w-4 h-4 text-ink-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
       </button>
       {isOpen && <div className="border-t border-ink-100">{children}</div>}
@@ -404,7 +411,7 @@ function SettingsRow({ label, value, editing, editValue, onEditValue, onStartEdi
     )
   }
   return (
-    <button onClick={onStartEdit} className="w-full flex items-center justify-between px-4 py-3 hover:bg-ink-50 transition-colors text-left">
+    <button onClick={onStartEdit} className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors text-left">
       <div className="min-w-0">
         <p className="text-[11px] font-semibold text-ink-400 uppercase tracking-wider">{label}</p>
         <p className="text-sm font-medium text-ink-900 truncate">{value}</p>

@@ -1,16 +1,16 @@
-﻿@tailwind base;
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
+    --background: 90 13% 97%;
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 173 80% 40%;
+    --primary: 165 52% 19%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -22,7 +22,7 @@
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 173 80% 40%;
+    --ring: 165 52% 19%;
     --radius: 0.75rem;
     --chart-1: 173 80% 40%;
     --chart-2: 43 96% 56%;
@@ -46,7 +46,7 @@
     --card-foreground: 210 40% 98%;
     --popover: 222.2 84% 8%;
     --popover-foreground: 210 40% 98%;
-    --primary: 173 80% 40%;
+    --primary: 155 48% 57%;
     --primary-foreground: 210 40% 98%;
     --secondary: 217.2 32.6% 20%;
     --secondary-foreground: 210 40% 98%;
@@ -75,6 +75,7 @@
   }
 
   body {
+    font-family: var(--font-inter), system-ui, sans-serif;
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     -webkit-font-smoothing: antialiased;
@@ -155,10 +156,10 @@
            hover:shadow-glow-brand active:scale-[0.97]
            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2
            disabled:pointer-events-none disabled:opacity-50;
-    background-color: #14b8a6;
+    background-color: #17483c;
   }
-  .btn-primary:hover { background-color: #0d9488; }
-  .btn-primary:active { background-color: #0f766e; }
+  .btn-primary:hover { background-color: #103c31; }
+  .btn-primary:active { background-color: #0c3027; }
 
   .btn-secondary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5
@@ -345,4 +346,9 @@ html:not([data-hydrated]) [style*="opacity: 0"] {
 html:not([data-hydrated]) [style*="opacity"] {
   opacity: 1 !important;
   transform: none !important;
+}
+
+/* Interactions should retain clear focus and work without animation. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

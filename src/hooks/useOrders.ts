@@ -8,24 +8,28 @@ export function useBuyerOrders() {
   const supabase = useMemo(() => createClient(), [])
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const fetch = useCallback(async () => {
     setLoading(true)
+    setError(null)
+    try {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { setLoading(false); return }
 
-    const { data } = await supabase
+    const { data, error: queryError } = await supabase
       .from('orders')
       .select(`*, items:order_items(*, product:products(name, images:product_images(*)))`)
       .eq('buyer_id', user.id)
       .order('created_at', { ascending: false })
 
+    if(queryError) throw queryError
     setOrders(data ?? [])
-    setLoading(false)
+    } catch {setError('Unable to load your orders')} finally {setLoading(false)}
   }, [supabase])
 
   useEffect(() => { fetch() }, [fetch])
-  return { orders, loading, refetch: fetch }
+  return { orders, loading, error, refetch: fetch }
 }
 
 export function useSellerOrders(sellerId: string | null) {
