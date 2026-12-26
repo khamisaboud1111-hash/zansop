@@ -34,6 +34,8 @@ export default function RiderProfilePage() {
   const lang = useLangStore((s) => s.lang)
   const [riderProfile, setRiderProfile] = useState<RiderProfile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
   const [editField, setEditField] = useState<string | null>(null)
   const [fieldValue, setFieldValue] = useState('')
@@ -42,9 +44,12 @@ export default function RiderProfilePage() {
     if (!profile) return
     async function load() {
       setLoading(true)
-      const { data } = await supabase.from('rider_profiles').select('*').eq('id', profile!.id).single()
-      setRiderProfile(data)
-      setLoading(false)
+      try {
+        const { data, error } = await supabase.from('rider_profiles').select('*').eq('id', profile!.id).single()
+        if (error || !data) throw error
+        setRiderProfile(data)
+        setName(profile!.full_name ?? '')
+      } catch { setLoadError(true) } finally { setLoading(false) }
     }
     load()
   }, [profile, supabase])
@@ -62,17 +67,22 @@ export default function RiderProfilePage() {
   async function saveField() {
     if (!editField || !profile) return
     setSaving(true)
-    const updateData: Record<string, string | null> = {}
-    updateData[editField] = fieldValue || null
-    const { error } = await supabase.from('rider_profiles').update(updateData).eq('id', profile.id)
+    const value = fieldValue.trim()
+    if ((editField === 'full_name' && (value.length < 3 || value.length > 120)) ||
+        (editField === 'payout_account_number' && !/^(\+?255|0)[67]\d{8}$/.test(value)) ||
+        (editField === 'payout_method' && !['mpesa','tigo_pesa','airtel_money','halopesa'].includes(value))) {
+      setSaving(false); toast.error('Tafadhali weka taarifa sahihi'); return
+    }
+    const { error } = await supabase.from(editField === 'full_name' ? 'profiles' : 'rider_profiles').update({ [editField]: value }).eq('id', profile.id)
     if (error) {
       toast.error('Imeshindikana kusasisha')
     } else {
-      setRiderProfile((prev) => prev ? { ...prev, [editField]: fieldValue } : prev)
+      if (editField === 'full_name') setName(value)
+      else setRiderProfile((prev) => prev ? { ...prev, [editField]: value } : prev)
+      setEditField(null)
       toast.success('Imesasishwa')
     }
     setSaving(false)
-    setEditField(null)
   }
 
   async function handleSignOut() {
@@ -81,6 +91,7 @@ export default function RiderProfilePage() {
   }
 
   if (userLoading || loading) return <PageLoader />
+  if (loadError) return <div role="alert" className="p-6 text-white"><p>Unable to load rider profile.</p><button className="mt-4 py-3 px-5 bg-white text-black rounded-xl" onClick={() => window.location.reload()}>{t('retry',lang)}</button></div>
 
   return (
     <div className="min-h-screen bg-black">
@@ -92,10 +103,10 @@ export default function RiderProfilePage() {
 
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-6 text-center">
-          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center mx-auto mb-3">
-            <span className="text-3xl font-bold text-white">{profile?.full_name?.charAt(0)?.toUpperCase() ?? 'D'}</span>
+          <div className="w-20 h-20 rounded-full bg-neutral-800 flex items-center justify-center mx-auto mb-3">
+            <span className="text-3xl font-bold text-white">{name.charAt(0).toUpperCase() || 'D'}</span>
           </div>
-          <h2 className="font-display font-bold text-lg text-white">{profile?.full_name}</h2>
+          <h2 className="font-display font-bold text-lg text-white">{name}</h2>
           <p className="text-sm text-neutral-500">{profile?.email}</p>
           {riderProfile?.is_verified && (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 bg-emerald-500/20 px-3 py-1 rounded-full mt-2">
@@ -126,19 +137,19 @@ export default function RiderProfilePage() {
           <ProfileRow
             icon={<User className="w-5 h-5 text-neutral-400" />}
             label="Jina"
-            value={profile?.full_name || '—'}
+            value={name || '—'}
             editing={editField === 'full_name'}
             editValue={fieldValue}
             onEditValue={setFieldValue}
-            onStartEdit={() => startEdit('full_name', profile?.full_name ?? '')}
+            onStartEdit={() => startEdit('full_name', name)}
             onSave={saveField}
             onCancel={cancelEdit}
             saving={saving}
           />
           <ProfileRow
             icon={<Phone className="w-5 h-5 text-neutral-400" />}
-            label="Simu"
-            value={riderProfile?.payout_account_number || profile?.phone || '—'}
+            label="Namba ya malipo"
+            value={riderProfile?.payout_account_number || '—'}
             editing={editField === 'payout_account_number'}
             editValue={fieldValue}
             onEditValue={setFieldValue}
@@ -150,6 +161,7 @@ export default function RiderProfilePage() {
           <ProfileRow
             icon={<Mail className="w-5 h-5 text-neutral-400" />}
             label="Barua Pepe"
+            readOnly
             value={profile?.email || '—'}
             editing={false}
             editValue=""
@@ -162,6 +174,7 @@ export default function RiderProfilePage() {
           <ProfileRow
             icon={<MapPin className="w-5 h-5 text-neutral-400" />}
             label="Njia ya Malipo"
+            options={['mpesa','tigo_pesa','airtel_money','halopesa']}
             value={riderProfile?.payout_method === 'mpesa' ? 'M-Pesa' : riderProfile?.payout_method === 'tigo_pesa' ? 'Tigo Pesa' : riderProfile?.payout_method === 'airtel_money' ? 'Airtel Money' : riderProfile?.payout_method === 'halopesa' ? 'Halopesa' : '—'}
             editing={editField === 'payout_method'}
             editValue={fieldValue}
@@ -181,34 +194,35 @@ export default function RiderProfilePage() {
   )
 }
 
-function ProfileRow({ icon, label, value, editing, editValue, onEditValue, onStartEdit, onSave, onCancel, saving }: {
+function ProfileRow({ icon, label, value, editing, editValue, onEditValue, onStartEdit, onSave, onCancel, saving, readOnly, options }: {
   icon: React.ReactNode; label: string; value: string; editing: boolean; editValue: string
   onEditValue: (v: string) => void; onStartEdit: () => void; onSave: () => void
-  onCancel: () => void; saving: boolean
+  onCancel: () => void; saving: boolean; readOnly?: boolean; options?: string[]
 }) {
   if (editing) {
     return (
       <div className="px-4 py-3 bg-brand-500/10 border-b border-neutral-800">
         <p className="text-[11px] font-semibold text-brand-400 uppercase tracking-wider mb-2">{label}</p>
-        <input value={editValue} onChange={e => onEditValue(e.target.value)} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-brand-500 w-full" autoFocus />
+        {options ? <select aria-label={label} value={editValue} onChange={e => onEditValue(e.target.value)} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white w-full"><option value="">Chagua</option>{options.map(option => <option key={option} value={option}>{option.replaceAll('_',' ')}</option>)}</select> : <input aria-label={label} value={editValue} onChange={e => onEditValue(e.target.value)} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-brand-500 w-full" autoFocus />}
         <div className="flex gap-2 mt-2">
-          <button onClick={onSave} disabled={saving} className="text-xs font-semibold text-brand-400 bg-brand-500/20 px-3 py-1.5 rounded-lg hover:bg-brand-500/30">
+          <button onClick={onSave} disabled={saving} className="text-xs font-semibold text-brand-400 bg-brand-500/20 px-4 min-h-11 rounded-lg hover:bg-brand-500/30">
             {saving ? 'Inahifadhi...' : 'Hifadhi'}
           </button>
-          <button onClick={onCancel} className="text-xs font-semibold text-neutral-500 bg-neutral-800 px-3 py-1.5 rounded-lg hover:bg-neutral-700">Ghairi</button>
+          <button onClick={onCancel} className="text-xs font-semibold text-neutral-500 bg-neutral-800 px-4 min-h-11 rounded-lg hover:bg-neutral-700">Ghairi</button>
         </div>
       </div>
     )
   }
+  const Row = readOnly ? 'div' : 'button'
   return (
-    <button onClick={onStartEdit} className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-neutral-800 transition-colors text-left border-b border-neutral-800 last:border-0">
+    <Row onClick={readOnly ? undefined : onStartEdit} className="w-full flex items-center gap-3 px-4 py-3.5 hover:bg-neutral-800 transition-colors text-left border-b border-neutral-800 last:border-0">
       <div className="w-8 h-8 rounded-xl bg-neutral-800 flex items-center justify-center flex-shrink-0">{icon}</div>
       <div className="flex-1 min-w-0">
         <p className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider">{label}</p>
         <p className="text-sm font-medium text-white truncate">{value}</p>
       </div>
-      <ChevronRight className="w-4 h-4 text-neutral-600 flex-shrink-0" />
-    </button>
+      {!readOnly && <ChevronRight className="w-4 h-4 text-neutral-600 flex-shrink-0" />}
+    </Row>
   )
 }
 

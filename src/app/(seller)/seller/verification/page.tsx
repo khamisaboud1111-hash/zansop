@@ -19,15 +19,18 @@ export default function SellerVerificationPage() {
   const { seller, loading: sellerLoading, refetch } = useSeller()
   const [docs, setDocs] = useState<SellerVerificationDocument[]>([])
   const [loading, setLoading] = useState(true)
+  const [error,setError]=useState(false)
   const [uploadingType, setUploadingType] = useState<VerificationDocType | null>(null)
 
   async function loadDocs() {
     if (!seller) return
-    const { data } = await supabase
+    setError(false)
+    const { data,error } = await supabase
       .from('seller_verification_documents')
       .select('*')
       .eq('seller_id', seller.id)
       .order('created_at', { ascending: false })
+    if(error){setError(true);setLoading(false);return}
     setDocs(data ?? [])
     setLoading(false)
   }
@@ -35,7 +38,8 @@ export default function SellerVerificationPage() {
   useEffect(() => { if (seller) loadDocs() }, [seller])
 
   async function handleUpload(docType: VerificationDocType, file: File) {
-    if (!seller) return
+    if (!seller || uploadingType) return
+    if (!(file.type.startsWith('image/')||file.type==='application/pdf')) {toast.error('Pakia picha au PDF');return}
     if (file.size > 10 * 1024 * 1024) { toast.error('Faili lazima liwe chini ya 10MB'); return }
 
     setUploadingType(docType)
@@ -60,7 +64,7 @@ export default function SellerVerificationPage() {
     })
 
     if (insertError) {
-      toast.error(insertError.message)
+      toast.error('Hati haikuhifadhiwa. Jaribu tena.')
     } else {
       toast.success('Hati imepakiwa, inasubiri ukaguzi')
       loadDocs()
@@ -70,11 +74,12 @@ export default function SellerVerificationPage() {
 
   if (sellerLoading || loading) return <PageLoader />
   if (!seller) return null
+  if(error)return <div role="alert" className="p-5"><p>Hati hazijapakiwa.</p><button className="btn-secondary mt-3" onClick={loadDocs}>Jaribu tena</button></div>
 
   const isVerified = seller.national_id_verified || docs.some(d => d.doc_type === 'national_id' && d.status === 'approved')
 
   return (
-    <div className="space-y-6 max-w-xl">
+    <div className="space-y-4 max-w-xl mx-auto p-4 sm:p-6 lg:p-8">
       <div className="card p-5">
         <div className="flex items-center gap-3 mb-2">
           <div className={`w-10 h-10 rounded-full flex items-center justify-center ${isVerified ? 'bg-emerald-100' : 'bg-amber-100'}`}>

@@ -25,6 +25,13 @@ export async function POST(req: NextRequest) {
   }
   const targetRole = role
 
+  const { data: currentProfile, error: profileError } = await supabase
+    .from('profiles').select('role').eq('id', user.id).single()
+  if (profileError || !currentProfile) return NextResponse.json({ error: 'Unable to load account role' }, { status: 500 })
+  if (currentProfile.role === 'admin') {
+    return NextResponse.json({ error: 'admin_role_preserved', message: 'Administrators can use the marketplace without changing their admin role.' }, { status: 409 })
+  }
+
   // Buyer is always available ΓÇö everyone can browse and buy.
   if (targetRole === 'seller') {
     const { data: seller } = await supabase

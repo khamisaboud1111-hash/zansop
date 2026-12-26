@@ -1,76 +1,57 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { Mail, ArrowLeft, CheckCircle } from 'lucide-react'
+import { Suspense, useRef, useState } from 'react'
+import { MailCheck, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useLangStore } from '@/store'
-import { t } from '@/i18n/translations'
 import { createClient } from '@/lib/supabase/client'
-import toast from 'react-hot-toast'
+import { onboardingHref, safeReturnPath } from '@/lib/auth/navigation'
+import { AuthAction, AuthField, InlineAuthError, secondaryClass } from '@/components/onboarding/AuthControls'
+import { PageLoader } from '@/components/ui'
 
-export default function ForgotPasswordPage() {
-  const supabase = useMemo(() => createClient(), [])
-  const { lang } = useLangStore()
-  const [email, setEmail] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [sent, setSent] = useState(false)
-
-  async function handleSubmit(e: React.FormEvent) {
+function ForgotPasswordForm() {
+  const sw = useLangStore(s=>s.lang)==='sw'
+  const redirect=safeReturnPath(useSearchParams().get('redirect'))
+  const signin=onboardingHref('signin',{redirect})
+  const [email,setEmail]=useState('')
+  const [loading,setLoading]=useState(false)
+  const [sent,setSent]=useState(false)
+  const [problem,setProblem]=useState('')
+  const busy=useRef(false)
+  async function handleSubmit(e:React.FormEvent) {
     e.preventDefault()
-    if (!email) return
-    setLoading(true)
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/api/auth/callback?next=/update-password`,
-    })
-    if (error) toast.error(error.message)
-    else setSent(true)
-    setLoading(false)
+    if(busy.current)return
+    busy.current=true;setLoading(true);setProblem('')
+    try{
+      const next='/update-password'+(redirect?'?redirect='+encodeURIComponent(redirect):'')
+      const url=new URL('/api/auth/callback',window.location.origin)
+      url.searchParams.set('next',next)
+      const { error }=await createClient().auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:url.toString()})
+      if(error)throw error
+      setSent(true)
+    } catch{
+      setProblem(sw?'Kiungo hakikutumwa. Subiri kidogo kisha ujaribu tena.':'Could not send the link. Wait a moment and try again.')
+    }finally{busy.current=false;setLoading(false)}
   }
-
-  return (
-    <div className="w-full max-w-sm">
-      <div className="card p-6 sm:p-8">
-        {sent ? (
-          <div className="text-center py-4">
-            <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-4" />
-            <h2 className="font-bold text-lg text-ink-900 mb-2">{t('checkYourEmail', lang)}</h2>
-            <p className="text-sm text-ink-500 mb-6">
-              {t('weSentResetLink', lang).replace('{email}', email)}
-            </p>
-            <Link href="/login" className="btn-primary inline-flex">{t('goBackToLogin', lang)}</Link>
-          </div>
-        ) : (
-          <>
-            <div className="mb-6">
-              <Link href="/login" className="flex items-center gap-1.5 text-sm text-ink-500 hover:text-brand-600 mb-4">
-                <ArrowLeft className="w-4 h-4" /> Rudi
-              </Link>
-              <h1 className="font-display font-black text-2xl text-ink-900 mb-1">{t('forgotPassword', lang)}</h1>
-              <p className="text-sm text-ink-500">{t('weWillSendResetLink', lang)}</p>
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="label">Barua pepe</label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-400" />
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="barua@mfano.com"
-                    className="input pl-9"
-                    required
-                  />
-                </div>
-              </div>
-              <button type="submit" disabled={loading} className="btn-primary w-full justify-center py-3">
-                {loading ? t('sending', lang) : t('sendResetLink', lang)}
-              </button>
-            </form>
-          </>
-        )}
+  return <div className="space-y-5">
+    <Link href={signin} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" aria-hidden/>{sw?'Rudi kuingia':'Back to sign in'}</Link>
+    {sent ? <>
+      <div className="grid size-14 place-items-center rounded-2xl bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300"><MailCheck className="size-7" aria-hidden/></div>
+      <div role="status">
+        <h1 className="text-3xl font-semibold">{sw?'Angalia barua pepe yako.':'Check your email.'}</h1>
+        <p className="mt-3 text-sm text-muted-foreground">{sw?'Ikiwa akaunti hiyo ipo, kiungo cha kuweka upya nywila kimetumwa kwa':'If an account exists, a password reset link has been sent to'} <strong className="break-all text-foreground">{email.trim().toLowerCase()}</strong>.</p>
       </div>
-    </div>
-  )
+      <p className="text-sm text-muted-foreground">{sw?'Angalia folda ya spam au jaribu anwani nyingine.':'Check your spam folder or try a different email address.'}</p>
+      <button type="button" onClick={()=>setSent(false)} className={secondaryClass+' w-full'}>{sw?'Tumia barua pepe nyingine':'Use another email address'}</button>
+    </> : <>
+      <div><h1 className="text-3xl font-semibold">{sw?'Umesahau nywila?':'Forgot your password?'}</h1><p className="mt-2 text-sm text-muted-foreground">{sw?'Tutakutumia kiungo cha kuweka nywila mpya.':'We’ll send you a secure link to create a new password.'}</p></div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {problem&&<InlineAuthError>{problem}</InlineAuthError>}
+        <AuthField id="recovery-email" type="email" label={sw?'Barua pepe':'Email'} value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" inputMode="email" required disabled={loading} placeholder="you@example.com"/>
+        <AuthAction type="submit" loading={loading}>{loading?(sw?'Inatuma…':'Sending…'):(sw?'Tuma kiungo':'Send reset link')}</AuthAction>
+      </form>
+    </>}
+  </div>
 }
-
+export default function ForgotPasswordPage(){return <Suspense fallback={<PageLoader/>}><ForgotPasswordForm/></Suspense>}

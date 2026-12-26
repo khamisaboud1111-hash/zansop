@@ -29,9 +29,10 @@ async function getProduct(slug: string) {
   const supabase = createServerClient()
   const { data, error } = await supabase
     .from('products')
-    .select(`*, seller:sellers(id, store_name, store_slug, status, logo_url, national_id_verified, average_rating, review_count, total_sales, whatsapp_number), category:categories(*), images:product_images(*)`, { count: 'exact' })
+    .select(`*, seller:sellers!inner(id, store_name, store_slug, status, logo_url, national_id_verified, average_rating, review_count, total_sales, whatsapp_number), category:categories(*), images:product_images(*)`, { count: 'exact' })
     .eq('slug', slug)
     .eq('status', 'active')
+    .eq('seller.status','approved')
     .single()
   
   if (error) {
@@ -45,9 +46,10 @@ async function getRelated(categoryId: string, productId: string) {
   const supabase = createServerClient()
   const { data } = await supabase
     .from('products')
-    .select(`*, seller:sellers(store_name, status, national_id_verified), images:product_images(*)`)
+    .select(`*, seller:sellers!inner(store_name, status, national_id_verified), images:product_images(*)`)
     .eq('category_id', categoryId)
     .eq('status', 'active')
+    .eq('seller.status','approved')
     .neq('id', productId)
     .limit(4)
   return data ?? []
@@ -111,7 +113,7 @@ export default async function ProductPage({ params }: Props) {
                     <Star key={n} className={`w-4 h-4 ${n <= Math.round(product.average_rating ?? 0) ? 'fill-amber-400 text-amber-400' : 'text-muted'}`} />
                   ))}
                 </div>
-                <span className="text-sm font-semibold text-foreground">{(product.average_rating ?? 0).toFixed(1)}</span>
+                <span className="text-sm font-semibold text-foreground">{Number(product.average_rating ?? 0).toFixed(1)}</span>
                 <span className="text-sm text-muted-foreground">({product.review_count} <LText k="reviews" />)</span>
               </div>
             )}

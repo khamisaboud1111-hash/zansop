@@ -1,10 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import { Bike, Loader2, CheckCircle2, XCircle } from 'lucide-react'
+import { Bike, Loader2, CheckCircle2, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/Button'
+import { formatTZS } from '@/utils'
+import { useLangStore } from '@/store'
 
 interface ReadyForPickupButtonProps {
   orderId: string
@@ -15,166 +18,86 @@ interface ReadyForPickupButtonProps {
   deliveryAddress: string
   suggestedFee: number
 }
-
-interface DispatchState {
-  deliveryId: string | null
-  status: 'idle' | 'searching' | 'pending_dispatch' | 'accepted' | 'picked_up' | 'delivered' | 'no_rider'
+type Status = 'idle' | 'searching' | 'pending_dispatch' | 'accepted' | 'picked_up' | 'delivered' | 'no_rider'
+interface DispatchState { deliveryId: string | null; status: Status }
+function normalizeStatus(row: {id:string; status:string; rider_id?:string|null}): DispatchState {
+  const status = row.status === 'pending_dispatch' && !row.rider_id ? 'no_rider' : row.status
+  return { deliveryId: row.id, status: ['pending_dispatch','accepted','picked_up','delivered','no_rider'].includes(status) ? status as Status : 'idle' }
 }
 
-export default function ReadyForPickupButton({
-  orderId,
-  sellerId,
-  sellerLatitude,
-  sellerLongitude,
-  sellerAddress,
-  deliveryAddress,
-  suggestedFee,
-}: ReadyForPickupButtonProps) {
+export default function ReadyForPickupButton({ orderId, sellerId, sellerLatitude, sellerLongitude, sellerAddress, deliveryAddress, suggestedFee }: ReadyForPickupButtonProps) {
+  const sw = useLangStore(s=>s.lang)==='sw'
+  const copy=(en:string,kiswahili:string)=>sw?kiswahili:en
   const supabase = useMemo(() => createClient(), [])
   const [dispatch, setDispatch] = useState<DispatchState>({ deliveryId: null, status: 'idle' })
-  const [fee, setFee] = useState(suggestedFee || 2000)
+  const [loading, setLoading] = useState(true)
+  const [lookupError, setLookupError] = useState(false)
+  const [retry, setRetry] = useState(0)
 
-  // Watch for status changes on this order's delivery row in real time.
+  // Read the authoritative row on every mount; reopening an order must not
+  // turn an accepted driver job back into an unassigned order.
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setLookupError(false)
+    async function load() {
+      const { data, error } = await supabase.from('deliveries').select('id,status,rider_id')
+        .eq('seller_id', sellerId).eq('order_id', orderId)
+        .order('created_at',{ascending:false}).limit(1).maybeSingle()
+      if (!active) return
+      if (error) setLookupError(true)
+      else setDispatch(data ? normalizeStatus(data) : {deliveryId:null,status:'idle'})
+      setLoading(false)
+    }
+    load().catch(()=>{if(active){setLookupError(true);setLoading(false)}})
+    return ()=>{active=false}
+  }, [supabase, orderId, sellerId, retry])
+
   useEffect(() => {
     if (!dispatch.deliveryId) return
-
-    const channel = supabase
-      .channel(`delivery-status-${dispatch.deliveryId}`)
-.on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'deliveries', filter: `id=eq.${dispatch.deliveryId}` },
-        (payload: { new: { status: DispatchState['status'] } }) => {
-          const status = payload.new.status
-          setDispatch((d) => ({ ...d, status }))
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
+    const channel = supabase.channel(`delivery-status-${dispatch.deliveryId}`).on('postgres_changes', { event:'UPDATE',schema:'public',table:'deliveries',filter:`id=eq.${dispatch.deliveryId}` }, (payload: {new: {id:string;status:string;rider_id?:string|null}})=>setDispatch(normalizeStatus(payload.new))).subscribe()
+    return ()=>{supabase.removeChannel(channel)}
   }, [dispatch.deliveryId, supabase])
 
-  // Client-side timeout poller, same zero-budget pattern as the rider dashboard.
   useEffect(() => {
     if (dispatch.status !== 'pending_dispatch' || !dispatch.deliveryId) return
-
-    const id = setInterval(async () => {
+    let busy = false, cancelled = false
+    const timer = setInterval(async () => {
+      if (busy) return
+      busy=true
       try {
-        const res = await fetch('/api/delivery/check-timeout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ delivery_id: dispatch.deliveryId }),
-        })
-        const json = await res.json()
-        if (json.expired && !json.rider_found) {
-          setDispatch((d) => ({ ...d, status: 'no_rider' }))
+        const res=await fetch('/api/delivery/check-timeout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delivery_id:dispatch.deliveryId})})
+        if(res.ok){
+          const json=await res.json()
+          if(!cancelled&&json.expired&&!json.rider_found) setDispatch(d=>({...d,status:'no_rider'}))
         }
-        // If a new rider was found, the postgres_changes listener above will
-        // catch the updated row (still pending_dispatch with a new rider_id).
-      } catch {
-        // ignore, next tick retries
-      }
-    }, 4000)
-
-    return () => clearInterval(id)
-  }, [dispatch.status, dispatch.deliveryId])
+      } catch {} finally {busy=false}
+    },4000)
+    return ()=>{cancelled=true;clearInterval(timer)}
+  },[dispatch.deliveryId,dispatch.status])
 
   async function handleDispatch() {
-    if (!sellerLatitude || !sellerLongitude) {
-      toast.error('Weka eneo la duka lako kwanza (latitude/longitude) kabla ya kutafuta dereva')
-      return
-    }
-
-    setDispatch({ deliveryId: null, status: 'searching' })
-
+    if (salesLocationMissing || dispatch.status === 'searching' || lookupError) return
+    setDispatch(d=>({...d,status:'searching'}))
     try {
-      const res = await fetch('/api/delivery/dispatch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          order_id: orderId,
-          seller_id: sellerId,
-          pickup_lat: sellerLatitude,
-          pickup_lng: sellerLongitude,
-          pickup_address: sellerAddress,
-          delivery_address: deliveryAddress,
-          delivery_fee: fee,
-        }),
-      })
-      const json = await res.json()
-
-      if (!res.ok) {
-        toast.error(json.error ?? 'Imeshindikana kutuma ombi')
-        setDispatch({ deliveryId: null, status: 'idle' })
-        return
-      }
-
-      setDispatch({
-        deliveryId: json.delivery.id,
-        status: json.rider_found ? 'pending_dispatch' : 'no_rider',
-      })
-
-      if (!json.rider_found) {
-        toast.error('Hakuna dereva aliyepo mtandaoni kwa sasa. Tutaendelea kutafuta.')
-      }
-    } catch {
-      toast.error('Hitilafu ya mtandao')
-      setDispatch({ deliveryId: null, status: 'idle' })
-    }
+      const res=await fetch('/api/delivery/dispatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        order_id:orderId,seller_id:sellerId,pickup_lat:sellerLatitude,pickup_lng:sellerLongitude,pickup_address:sellerAddress,delivery_address:deliveryAddress,delivery_fee:suggestedFee,
+      })})
+      const json=await res.json()
+      if(!res.ok||!json.delivery) throw new Error(json.error||copy('Could not find rider','Imeshindikana kutafuta dereva'))
+      setDispatch(normalizeStatus(json.delivery))
+    } catch(err){toast.error(err instanceof Error?err.message:copy('Network error','Hitilafu ya mtandao'));setRetry(i=>i+1)}
   }
 
-  if (dispatch.status === 'idle') {
-    return (
-      <div className="flex items-center gap-2">
-        <input
-          type="number"
-          value={fee}
-          onChange={(e) => setFee(Number(e.target.value))}
-          className="input text-xs w-24 py-2"
-          min={0}
-          step={500}
-        />
-        <Button onClick={handleDispatch} className="flex-1" size="sm">
-          <Bike className="w-4 h-4" /> Tafuta Dereva
-        </Button>
-      </div>
-    )
-  }
-
-  if (dispatch.status === 'searching') {
-    return (
-      <div className="flex items-center gap-2 text-sm text-ink-600">
-        <Loader2 className="w-4 h-4 animate-spin" /> Tunatafuta dereva...
-      </div>
-    )
-  }
-
-  if (dispatch.status === 'pending_dispatch') {
-    return (
-      <div className="flex items-center gap-2 text-sm text-brand-600 bg-brand-50 px-3 py-2 rounded-xl">
-        <Loader2 className="w-4 h-4 animate-spin" /> Ombi limetumwa kwa dereva, tunasubiri jibu...
-      </div>
-    )
-  }
-
-  if (dispatch.status === 'no_rider') {
-    return (
-      <div className="flex items-center justify-between gap-2 text-sm text-amber-700 bg-amber-50 px-3 py-2 rounded-xl">
-        <span className="flex items-center gap-2"><XCircle className="w-4 h-4" /> Hakuna dereva kwa sasa</span>
-        <button onClick={handleDispatch} className="text-xs font-semibold underline">Jaribu Tena</button>
-      </div>
-    )
-  }
-
-  if (dispatch.status === 'accepted' || dispatch.status === 'picked_up') {
-    return (
-      <div className="flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">
-        <CheckCircle2 className="w-4 h-4" /> Dereva amekubali — {dispatch.status === 'picked_up' ? 'amechukua bidhaa' : 'anakuja kuchukua'}
-      </div>
-    )
-  }
-
-  return null
+  const salesLocationMissing = sellerLatitude == null || sellerLongitude == null || !Number.isFinite(sellerLatitude) || !Number.isFinite(sellerLongitude)
+  return <section className="rounded-xl border border-border p-4 space-y-3">
+    <div className="flex items-baseline justify-between gap-3"><h3 className="text-sm font-semibold">{copy('Rider pickup','Dereva wa usafirishaji')}</h3><span className="text-sm tabular-nums">{formatTZS(suggestedFee)}</span></div>
+    {loading ? <p className="flex gap-2 items-center text-sm text-muted-foreground"><Loader2 className="h-4 w-4 motion-safe:animate-spin"/>{copy('Checking driver status…','Inakagua hali ya dereva…')}</p> : lookupError ? <div role="alert"><p className="text-sm">{copy('Could not check driver status.','Hali ya dereva haijapatikana.')}</p><Button className="mt-2 w-full" onClick={()=>setRetry(i=>i+1)} variant="outline"><RefreshCw className="h-4 w-4"/>{copy('Retry','Jaribu tena')}</Button></div> : dispatch.status === 'idle' || dispatch.status === 'no_rider' ? <>
+      {salesLocationMissing ? <p className="text-sm">{copy('Add your store location first.','Weka eneo la duka kwanza.')} <Link className="underline" href="/seller/settings">{copy('Store settings','Mipangilio ya duka')}</Link></p> : <Button onClick={handleDispatch} className="w-full"><Bike className="h-4 w-4"/>{dispatch.status==='no_rider'?copy('Find another rider','Tafuta tena'):copy('Find rider','Tafuta dereva')}</Button>}
+      {dispatch.status==='no_rider' && <p role="status" className="text-sm text-muted-foreground">{copy('No rider currently available.','Hakuna dereva kwa sasa.')}</p>}
+    </> : <p role="status" className="flex gap-2 items-center text-sm text-muted-foreground">
+      {['searching','pending_dispatch'].includes(dispatch.status)?<Loader2 className="h-4 w-4 motion-safe:animate-spin shrink-0"/>:<CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0"/>}
+      {dispatch.status==='searching'?copy('Finding a rider…','Tunatafuta dereva…'):dispatch.status==='pending_dispatch'?copy('Waiting for a rider to accept','Tunasubiri dereva'):dispatch.status==='accepted'?copy('Rider accepted, heading to pickup','Dereva amekubali, anakuja kuchukua'):dispatch.status==='picked_up'?copy('Order picked up','Bidhaa zimechukuliwa'):copy('Delivered','Imefikishwa')}
+    </p>}
+  </section>
 }
-

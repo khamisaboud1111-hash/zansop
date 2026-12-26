@@ -50,8 +50,9 @@ export async function GET(req: NextRequest) {
 
   let query = supabase
     .from('products')
-    .select(`*, seller:sellers(id, store_name, store_slug, status, logo_url, national_id_verified), category:categories(*), images:product_images(*)`, { count: 'exact' })
+    .select(`*, seller:sellers!inner(id, store_name, store_slug, status, logo_url, national_id_verified), category:categories(*), images:product_images(*)`, { count: 'exact' })
     .eq('status', 'active')
+    .eq('seller.status','approved')
     .range(from, to)
 
   if (madeInZanzibar) query = query.eq('is_made_in_zanzibar', true)

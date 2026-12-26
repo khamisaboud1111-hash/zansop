@@ -1,9 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Truck, Star, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Truck, Star, RefreshCw, ChevronRight, MapPin } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { PageLoader, EmptyState } from '@/components/ui'
+import { EmptyState } from '@/components/ui'
+import { AdminPage, AdminLoadError } from '@/components/admin/AdminUI'
+import { checkedPoint, readMapPoint, type MapPoint } from '@/components/admin/mapPoint'
 import LiveDeliveryMap from '@/components/delivery/LiveDeliveryMap'
 import toast from 'react-hot-toast'
 
@@ -19,140 +21,105 @@ interface OnlineRider {
   active_delivery_status: string | null
 }
 
-interface DeliveryDetail {
-  id: string
-  pickup_lat: number
-  pickup_lng: number
-  delivery_lat: number | null
-  delivery_lng: number | null
+interface DeliveryDetail { id: string; pickup: MapPoint; dropoff: MapPoint | null; rider: MapPoint | null }
+const STATUS: Record<string,string> = {
+  pending_dispatch:'Ombi limetumwa', accepted:'Anakwenda kuchukua', picked_up:'Amechukua',
+  in_transit:'Anasafirisha', out_for_delivery:'Anasafirisha', delivered:'Amefikisha',
 }
 
 export default function AdminDeliveriesPage() {
   const supabase = useMemo(() => createClient(), [])
   const [riders, setRiders] = useState<OnlineRider[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
   const [selectedDelivery, setSelectedDelivery] = useState<DeliveryDetail | null>(null)
+  const [opening, setOpening] = useState<string | null>(null)
+  const [detailError, setDetailError] = useState('')
+  const request = useRef(0)
+  const refresh = useRef(false)
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc('list_online_riders')
-    if (error) {
-      console.error('Failed to load online riders:', error.message)
-      toast.error('Imeshindikana kupakia madereva mtandaoni')
-    }
-    setRiders((data as OnlineRider[]) ?? [])
-    setLoading(false)
+    if (refresh.current) return
+    refresh.current = true
+    setLoading(true)
+    try {
+      const { data, error: rpcError } = await supabase.rpc('list_online_riders')
+      if (rpcError) throw rpcError
+      setRiders((data as OnlineRider[]) ?? [])
+      setUpdatedAt(new Date())
+      setError(false)
+    } catch { setError(true) }
+    finally { setLoading(false); refresh.current = false }
   }, [supabase])
 
   useEffect(() => {
-    load()
-    const interval = setInterval(load, 20000)
-    return () => clearInterval(interval)
+    void load()
+    const timer = setInterval(load, 20000)
+    return () => { clearInterval(timer); request.current++ }
   }, [load])
 
-  async function viewDelivery(deliveryId: string) {
-    const { data, error } = await supabase
-      .from('deliveries')
-      .select('id, pickup_location, delivery_location')
-      .eq('id', deliveryId)
-      .single()
-
-    if (error || !data) {
-      console.error('Failed to load delivery:', error?.message)
-      toast.error('Imeshindikana kupakia maelezo ya usafirishaji')
-      return
-    }
-
-    // pickup_location/delivery_location come back as GeoJSON via PostgREST.
-    const pickupCoords = (data.pickup_location as any)?.coordinates
-    const deliveryCoords = (data.delivery_location as any)?.coordinates
-
-    setSelectedDelivery({
-      id: data.id,
-      pickup_lat: pickupCoords?.[1],
-      pickup_lng: pickupCoords?.[0],
-      delivery_lat: deliveryCoords?.[1] ?? null,
-      delivery_lng: deliveryCoords?.[0] ?? null,
-    })
+  async function viewDelivery(rider: OnlineRider) {
+    if (!rider.active_delivery_id) return
+    const current = ++request.current
+    setOpening(rider.active_delivery_id)
+    setDetailError('')
+    try {
+      const { data, error } = await supabase.from('deliveries').select('id,pickup_location,delivery_location')
+        .eq('id',rider.active_delivery_id).single()
+      if (current !== request.current) return
+      if (error || !data) throw new Error('Delivery unavailable')
+      const pickup = readMapPoint(data.pickup_location)
+      if (!pickup) throw new Error('Missing pickup coordinates')
+      setSelectedDelivery({ id:data.id, pickup, dropoff:readMapPoint(data.delivery_location), rider:checkedPoint(rider.lat,rider.lng) })
+    } catch {
+      if (current !== request.current) return
+      setSelectedDelivery(null)
+      setDetailError('Mahali pa safari halijapatikana. Chagua dereva mwingine, au ujaribu tena.')
+    } finally { if (current === request.current) setOpening(null) }
   }
 
-  if (loading) return <PageLoader />
+  // If the selected trip is no longer active, keep the monitor truthful.
+  useEffect(() => {
+    if (!selectedDelivery || loading || error) return
+    if (!riders.some(r=>r.active_delivery_id === selectedDelivery.id)) setSelectedDelivery(null)
+  }, [riders,loading,error,selectedDelivery])
 
-  const activeCount = riders.filter((r) => r.active_delivery_id).length
+  const onlineCount = new Set(riders.map(r=>r.rider_id)).size
+  const activeCount = new Set(riders.filter(r=>r.active_delivery_id).map(r=>r.active_delivery_id)).size
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display font-black text-xl text-ink-900 flex items-center gap-2">
-          <Truck className="w-5 h-5" /> Ufuatiliaji wa Usafirishaji
-        </h1>
-        <button onClick={load} className="text-xs font-semibold text-ink-500 flex items-center gap-1.5 hover:text-ink-700">
-          <RefreshCw className="w-3.5 h-3.5" /> Onyesha Upya
-        </button>
-      </div>
-
-      <div className="flex gap-3 text-sm">
-        <div className="card px-4 py-2.5">
-          <span className="text-ink-500">Mtandaoni: </span>
-          <strong className="text-ink-900">{riders.length}</strong>
+  return <AdminPage title="Ufuatiliaji wa usafirishaji" description="Angalia madereva walio mtandaoni na safari zinazoendelea."
+    action={<button onClick={load} disabled={loading} className="btn-secondary min-h-11 gap-2 px-3 text-sm"><RefreshCw className={`size-4 ${loading?'motion-safe:animate-spin':''}`} aria-hidden/> Onyesha upya</button>}>
+    {error && <AdminLoadError retry={load} message={updatedAt?'Takwimu zilizohifadhiwa hapa zinaweza kuwa za zamani.':'Hali ya madereva haijathibitishwa.'} />}
+    {updatedAt && <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground" role="status"><span className={`size-2 rounded-full ${error?'bg-amber-500':'bg-emerald-600'}`}/>{error?'Data ya awali':'Imesasishwa'} {updatedAt.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>}
+    {!updatedAt && loading ? <div className="h-48 rounded-xl bg-muted motion-safe:animate-pulse" role="status" aria-label="Inapakia" /> :
+      !updatedAt ? null : <>
+        <div className="grid grid-cols-2 gap-3 mb-5">
+          <div className="card p-4"><p className="text-xs text-muted-foreground">Madereva mtandaoni</p><p className="text-2xl font-bold mt-1 tabular-nums">{onlineCount}</p></div>
+          <div className="card p-4"><p className="text-xs text-muted-foreground">Safari zinazoendelea</p><p className="text-2xl font-bold mt-1 tabular-nums">{activeCount}</p></div>
         </div>
-        <div className="card px-4 py-2.5">
-          <span className="text-ink-500">Wanaosafirisha: </span>
-          <strong className="text-emerald-600">{activeCount}</strong>
-        </div>
-      </div>
-
-      {riders.length === 0 ? (
-        <EmptyState icon={<Truck className="w-10 h-10" />} title="Hakuna dereva mtandaoni" description="Madereva watakapowaka mtandaoni wataonekana hapa" />
-      ) : (
-        <div className="grid lg:grid-cols-[1fr_380px] gap-4">
-          <div className="space-y-2">
-            {riders.map((r) => (
-              <button
-                key={r.rider_id}
-                onClick={() => r.active_delivery_id && viewDelivery(r.active_delivery_id)}
-                disabled={!r.active_delivery_id}
-                className={`w-full text-left card p-3.5 flex items-center justify-between transition-colors ${
-                  r.active_delivery_id ? 'hover:border-brand-300 cursor-pointer' : 'opacity-60 cursor-default'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${r.active_delivery_id ? 'bg-emerald-500 animate-pulse' : 'bg-ink-300'}`} />
-                  <div>
-                    <p className="font-semibold text-sm text-ink-900">{r.full_name}</p>
-                    <p className="text-xs text-ink-500 flex items-center gap-1">
-                      <Star className="w-3 h-3 fill-amber-400 text-amber-400" /> {(r.rating_average ?? 0).toFixed(1)} · {r.total_deliveries} safari
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-ink-100 text-ink-600">
-                  {r.active_delivery_status === 'pending_dispatch' ? 'Ombi limetumwa' :
-                   r.active_delivery_status === 'accepted' ? 'Anakwenda kuchukua' :
-                   r.active_delivery_status === 'picked_up' ? 'Anasafirisha' : 'Bure'}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <div>
-            {selectedDelivery ? (
-              <LiveDeliveryMap
-                deliveryId={selectedDelivery.id}
-                pickupLocation={{ lat: selectedDelivery.pickup_lat, lng: selectedDelivery.pickup_lng }}
-                deliveryLocation={
-                  selectedDelivery.delivery_lat && selectedDelivery.delivery_lng
-                    ? { lat: selectedDelivery.delivery_lat, lng: selectedDelivery.delivery_lng }
-                    : null
-                }
-              />
-            ) : (
-              <div className="h-[320px] sm:h-[420px] rounded-2xl border border-dashed border-ink-200 flex items-center justify-center text-sm text-ink-400 text-center px-4">
-                Bonyeza dereva anayesafirisha ili kuona ramani ya safari yake moja kwa moja
+        {riders.length === 0 ? <EmptyState icon={<Truck className="size-7"/>} title="Hakuna dereva mtandaoni" description="Madereva watakapoingia mtandaoni wataonekana hapa."/> :
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4">
+            <section className="rounded-xl border border-border bg-card self-start">
+              <h2 className="border-b border-border px-4 py-3 font-semibold text-sm">Madereva</h2>
+              <div className="divide-y divide-border">
+                {riders.map(r=><button key={`${r.rider_id}-${r.active_delivery_id??'free'}`} type="button" onClick={()=>viewDelivery(r)} disabled={!r.active_delivery_id || opening===r.active_delivery_id}
+                  aria-pressed={!!r.active_delivery_id && r.active_delivery_id===selectedDelivery?.id}
+                  className={`flex w-full items-center gap-3 p-4 text-left min-h-16 motion-safe:transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${r.active_delivery_id===selectedDelivery?.id?'bg-brand-50 dark:bg-brand-900/30':r.active_delivery_id?'hover:bg-muted/50':'cursor-default'}`}>
+                  <span className={`size-2.5 shrink-0 rounded-full ${r.active_delivery_id?'bg-emerald-500':'bg-muted-foreground/50'}`} />
+                  <div className="min-w-0 flex-1"><p className="font-semibold text-sm">{r.full_name}</p><p className="text-xs text-muted-foreground flex flex-wrap items-center gap-1"><Star className="size-3 fill-amber-400 text-amber-500" aria-hidden /> {Number(r.rating_average??0).toFixed(1)} · {r.total_deliveries} safari</p></div>
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-foreground">{opening===r.active_delivery_id && opening?'Inapakia…':r.active_delivery_status?STATUS[r.active_delivery_status]??'Safari inaendelea':'Bure'}</span>
+                  {r.active_delivery_id && <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden/>}
+                </button>)}
               </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
+            </section>
+            <section className="self-start rounded-xl border border-border bg-card p-3">
+              <h2 className="px-1 pb-3 text-sm font-semibold">Ramani ya safari</h2>
+              {detailError ? <div role="alert" className="p-5 text-sm text-red-700 dark:text-red-300">{detailError}</div> :
+                selectedDelivery ? <LiveDeliveryMap key={selectedDelivery.id} deliveryId={selectedDelivery.id} pickupLocation={selectedDelivery.pickup} deliveryLocation={selectedDelivery.dropoff} initialRiderLocation={selectedDelivery.rider} /> :
+                  <div className="flex min-h-56 flex-col items-center justify-center rounded-xl bg-muted/50 text-center p-5 text-sm text-muted-foreground"><MapPin className="size-8 mb-3" aria-hidden/>Chagua dereva mwenye safari ili kuona ramani.</div>}
+            </section>
+          </div>}
+      </>}
+  </AdminPage>
 }
-

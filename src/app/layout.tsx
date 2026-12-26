@@ -26,7 +26,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#1da8ab' },
+    { media: '(prefers-color-scheme: light)', color: '#17483c' },
     { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
   ],
 }
@@ -34,6 +34,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteOrigin()),
   applicationName: 'Zanshop',
+  manifest: '/manifest.json',
+  icons: { icon: '/favicon.ico', apple: '/icon-192.png' },
   authors: [{ name: 'Zanshop Team' }],
   creator: 'Zanshop',
   publisher: 'Zanshop',

@@ -1,39 +1,23 @@
 export const dynamic = 'force-dynamic'
-
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-
-const DEFAULT_REDIRECT = '/'
-
-function sanitizeNext(next: string | null): string {
-  if (!next) return DEFAULT_REDIRECT
-  if (!next.startsWith('/')) return DEFAULT_REDIRECT
-  if (next.startsWith('//')) return DEFAULT_REDIRECT
-  if (next.includes('\\')) return DEFAULT_REDIRECT
-  return next
-}
+import { accountDestination, isAccountRole, onboardingHref, safeReturnPath } from '@/lib/auth/navigation'
 
 export async function GET(req: NextRequest) {
   const { searchParams, origin } = new URL(req.url)
   const code = searchParams.get('code')
-  const next = sanitizeNext(searchParams.get('next'))
-
-  if (!code) {
-    return NextResponse.redirect(`${origin}/login?error=missing_code${encodeRedirect(next)}`)
-  }
-
+  const next = safeReturnPath(searchParams.get('next'))
+  const signup = searchParams.get('signup') === '1'
+  const fail = (error: string) => NextResponse.redirect(new URL(onboardingHref('signin',{redirect:next,error}), origin))
+  if (!code) return fail('missing_code')
   const supabase = createServerClient()
-  const { error } = await supabase.auth.exchangeCodeForSession(code)
-
-  if (error) {
-    console.error('Auth callback code exchange failed:', error.message)
-    return NextResponse.redirect(`${origin}/login?error=auth_exchange_failed${encodeRedirect(next)}`)
+  const {data,error} = await supabase.auth.exchangeCodeForSession(code)
+  if (error || !data.user) return fail('auth_exchange_failed')
+  if (next && new URL(next,origin).pathname === '/update-password') return NextResponse.redirect(new URL(next,origin))
+  const {data:profile,error:profileError} = await supabase.from('profiles').select('role').eq('id',data.user.id).single()
+  if (profileError || !profile || !isAccountRole(profile.role)) {
+    await supabase.auth.signOut()
+    return fail('auth_exchange_failed')
   }
-
-  return NextResponse.redirect(`${origin}${next}`)
+  return NextResponse.redirect(new URL(accountDestination(profile.role,next,signup),origin))
 }
-
-function encodeRedirect(next: string) {
-  return next === DEFAULT_REDIRECT ? '' : `&redirect=${encodeURIComponent(next)}`
-}
-

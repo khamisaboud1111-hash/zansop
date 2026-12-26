@@ -1,111 +1,67 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { MapPin, Navigation, Banknote, Clock } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
+import { useEffect, useState, useRef } from 'react'
+import { MapPin, Navigation, Clock } from 'lucide-react'
+import * as Dialog from '@radix-ui/react-dialog'
 import type { ActiveOffer } from '@/hooks/useRiderTracking'
+import { formatTZS } from '@/utils'
+import { useLangStore } from '@/store'
 
-interface ActiveJobOverlayProps {
-  offer: ActiveOffer
-  onAccept: () => Promise<boolean>
-  onDecline: () => Promise<boolean>
-}
+interface Props { offer: ActiveOffer; onAccept: () => Promise<boolean>; onDecline: () => Promise<boolean> }
 
-export default function ActiveJobOverlay({ offer, onAccept, onDecline }: ActiveJobOverlayProps) {
-  const [secondsLeft, setSecondsLeft] = useState<number>(30)
-  const [busy, setBusy] = useState(false)
+export default function ActiveJobOverlay({ offer, onAccept, onDecline }: Props) {
+  const sw = useLangStore(s => s.lang) === 'sw'
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
+  const [busy, setBusy] = useState<'accept' | 'decline' | null>(null)
+  const [error, setError] = useState(false)
+  const lock = useRef(false)
 
   useEffect(() => {
-    if (!offer.timeout_expires_at) return
+    if (!offer.timeout_expires_at) { setSecondsLeft(null); return }
     const target = new Date(offer.timeout_expires_at).getTime()
-
-    const tick = () => {
-      const remaining = Math.max(0, Math.round((target - Date.now()) / 1000))
-      setSecondsLeft(remaining)
-    }
+    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((target - Date.now()) / 1000)))
     tick()
     const id = setInterval(tick, 1000)
     return () => clearInterval(id)
   }, [offer.timeout_expires_at])
 
-  const pct = Math.max(0, Math.min(100, (secondsLeft / 30) * 100))
-  const distanceKm = offer.distance_meters ? (offer.distance_meters / 1000).toFixed(1) : null
-
   async function handle(action: 'accept' | 'decline') {
-    setBusy(true)
-    if (action === 'accept') await onAccept()
-    else await onDecline()
-    setBusy(false)
+    if (lock.current) return
+    lock.current = true
+    setBusy(action)
+    setError(false)
+    try {
+      const ok = await (action === 'accept' ? onAccept() : onDecline())
+      if (!ok) setError(true)
+    } catch { setError(true) }
+    finally { lock.current = false; setBusy(null) }
   }
 
+  const expired = secondsLeft === 0
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-
-      <div className="relative w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-modal overflow-hidden">
-        {/* Countdown bar */}
-        <div className="h-2 bg-ink-100 w-full">
-          <div
-            className={`h-full transition-all duration-1000 ease-linear ${secondsLeft <= 10 ? 'bg-red-500' : 'bg-brand-500'}`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-
-        <div className="p-5 sm:p-6">
-          <div className="flex items-center justify-between mb-4">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-brand-600 bg-brand-50 px-2.5 py-1 rounded-full">
-              <Clock className="w-3.5 h-3.5" /> Safari Mpya
-            </span>
-            <span className={`font-display font-black text-2xl ${secondsLeft <= 10 ? 'text-red-500' : 'text-ink-900'}`}>
-              {secondsLeft}s
-            </span>
+    <Dialog.Root open>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-black/70 z-50" />
+        <Dialog.Content onEscapeKeyDown={e => e.preventDefault()} onPointerDownOutside={e => e.preventDefault()} className="fixed z-50 inset-x-0 bottom-0 w-full sm:bottom-auto sm:top-1/2 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-neutral-950 text-white border border-neutral-700 shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] motion-safe:animate-in motion-safe:slide-in-from-bottom motion-safe:duration-200">
+          <div className="flex items-center justify-between gap-2">
+            <Dialog.Title className="text-xl font-bold">{sw ? 'Safari mpya' : 'New delivery'}</Dialog.Title>
+            {secondsLeft !== null && <span className={`inline-flex gap-1 items-center font-mono text-sm font-semibold ${secondsLeft <= 10 ? 'text-red-300' : 'text-neutral-300'}`} aria-label={sw ? 'Sekunde zilizobaki' : 'Seconds remaining'}><Clock className="w-4 h-4"/>{secondsLeft}s</span>}
           </div>
-
-          <div className="space-y-3 mb-5">
-            <div className="flex gap-3">
-              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                <MapPin className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div>
-                <p className="text-xs text-ink-500 font-medium">Mahali pa Kuchukua</p>
-                <p className="text-sm font-semibold text-ink-900">{offer.pickup_address}</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
-                <Navigation className="w-4 h-4 text-red-600" />
-              </div>
-              <div>
-                <p className="text-xs text-ink-500 font-medium">Mahali pa Kufikisha</p>
-                <p className="text-sm font-semibold text-ink-900">{offer.delivery_address}</p>
-              </div>
-            </div>
+          <Dialog.Description className="text-sm text-neutral-400 mt-1">{sw ? 'Angalia njia kabla ya kukubali.' : 'Review the route before accepting.'}</Dialog.Description>
+          {secondsLeft !== null && <div role="progressbar" aria-label={sw ? 'Muda uliobaki' : 'Time remaining'} aria-valuemin={0} aria-valuemax={30} aria-valuenow={Math.min(secondsLeft,30)} className="mt-4 h-1 rounded-full bg-neutral-800 overflow-hidden"><div style={{ width: `${Math.min(100, secondsLeft / 30 * 100)}%` }} className={`h-full motion-safe:transition-[width] motion-safe:duration-1000 ${secondsLeft <= 10 ? 'bg-red-400' : 'bg-brand-400'}`}/></div>}
+          <strong className="text-3xl font-display font-bold block mt-4">{formatTZS(offer.delivery_fee)}</strong><p className="text-xs text-neutral-400">{sw ? 'Malipo ya safari' : 'Delivery fee'}</p>
+          <ol className="my-5 space-y-4">
+            <li className="flex gap-3"><MapPin className="w-5 h-5 shrink-0 text-brand-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{sw ? 'Mahali pa kuchukua' : 'Pickup'}</p><p className="text-base font-medium break-words">{offer.pickup_address}</p></div></li>
+            <li className="flex gap-3"><Navigation className="w-5 h-5 shrink-0 text-neutral-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{sw ? 'Mahali pa kufikisha' : 'Delivery'}</p><p className="text-base font-medium break-words">{offer.delivery_address}</p></div></li>
+          </ol>
+          {expired && <p role="status" className="text-sm text-amber-300 mb-3">{sw ? 'Muda umeisha.' : 'Offer expired.'}</p>}
+          {error && <p role="alert" className="text-sm text-red-300 mb-3">{sw ? 'Imeshindikana. Angalia mtandao na ujaribu tena.' : 'Could not confirm. Check your connection and try again.'}</p>}
+          <div className="grid grid-cols-[1fr_2fr] gap-3">
+            <button className="min-h-12 rounded-xl bg-neutral-800 text-white font-semibold disabled:opacity-50" disabled={Boolean(busy)} onClick={() => handle('decline')}>{busy==='decline' ? '…' : sw ? 'Kataa' : 'Decline'}</button>
+            <button className="min-h-12 rounded-xl bg-white text-black font-bold disabled:opacity-50" disabled={Boolean(busy) || expired} onClick={() => handle('accept')}>{busy==='accept' ? '…' : sw ? 'Kubali' : 'Accept'}</button>
           </div>
-
-          <div className="flex items-center justify-between bg-ink-50 rounded-xl p-3 mb-5">
-            <div>
-              <p className="text-xs text-ink-500">Umbali</p>
-              <p className="font-semibold text-ink-900">{distanceKm ? `${distanceKm} km` : '—'}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-xs text-ink-500">Mapato</p>
-              <p className="font-display font-black text-lg text-brand-600 flex items-center gap-1 justify-end">
-                <Banknote className="w-4 h-4" /> TZS {offer.delivery_fee.toLocaleString()}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-3">
-            <Button variant="secondary" fullWidth disabled={busy} onClick={() => handle('decline')}>
-              Kataa
-            </Button>
-            <Button variant="primary" fullWidth disabled={busy} onClick={() => handle('accept')}>
-              Kubali
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
-

@@ -1,23 +1,64 @@
 'use client'
+
 import Link from 'next/link'
 import Image from 'next/image'
-import {ArrowRight,ArrowUpRight,ShoppingBag,PackageCheck,MapPin,Store,Truck,ChevronRight,Search} from 'lucide-react'
-import {useLangStore} from '@/store'
-import {formatTZS} from '@/utils'
-import type {Product} from '@/types'
-import type {HomeStats} from '@/components/home/HeroSection'
-import type {Language} from '@/i18n/translations'
+import { ArrowRight, ArrowUpRight, ShoppingBag, PackageCheck, MapPin, Store, Truck, ChevronRight, Grid2X2, Sprout, Shirt, Utensils, Paintbrush, Zap, Armchair, Sparkles, Wheat } from 'lucide-react'
+import { useLangStore } from '@/store'
+import type { Product } from '@/types'
+import type { HomeStats } from '@/components/home/HeroSection'
+import type { Language } from '@/i18n/translations'
 import ProductCard from '@/components/product/ProductCard'
 import Footer from '@/components/layout/Footer'
-interface Props{stats:HomeStats;featuredSellers:any[];recentProducts:Product[];categories:any[];testimonials:any[];lang:Language}
-export function HomePageClient({stats,featuredSellers,recentProducts,categories}:Props){
- const lang=useLangStore(s=>s.lang);const sw=lang==='sw';const featured=recentProducts.find(p=>/jewel|urembo|jewelry/i.test(p.name)&&p.images?.length)||recentProducts.find(p=>p.images?.length)||recentProducts[0];const photo=featured?.images?.find(i=>i.is_primary)??featured?.images?.[0];const products=recentProducts.filter(p=>p.stock_quantity>0);const visible=products.length?products:recentProducts
- return <><div className="page-container pt-5 sm:pt-8 sm:pb-8">
- <div className="hidden items-stretch overflow-hidden rounded-lg border sm:grid border-[#dbe2d9] bg-[#edf2e9] dark:border-border dark:bg-card md:grid-cols-[1.05fr_1fr]"><div className="flex flex-col justify-center px-6 py-7 sm:px-10 sm:py-9 lg:px-12"><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#38634f] dark:text-brand-300"><span className="h-px w-7 bg-[#38634f]"/>{sw?'Soko la Zanzibar':'Zanzibar marketplace'}</div><h1 className="mt-3 max-w-lg font-display text-[34px] font-semibold leading-[1.09] tracking-[-.045em] text-[#173e35] dark:text-white sm:text-[46px] lg:text-[52px]">{sw?'Bidhaa za karibu, kwa maisha yako.':'Local finds for everyday life.'}</h1><p className="mt-3 max-w-[390px] text-[15px] leading-relaxed text-[#4d6055] dark:text-muted-foreground">{sw?'Gundua bidhaa kutoka kwa maduka ya Zanzibar. Chagua unachopenda na agiza moja kwa moja.':'Discover products from Zanzibar shops. Find what you love and place your order directly.'}</p><div className="mt-5 flex flex-wrap items-center gap-4"><Link href="/search" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#17483c] px-5 text-sm font-semibold text-white hover:bg-[#0d3229]">{sw?'Nunua sasa':'Explore products'}<ArrowRight className="size-4"/></Link><Link href="/sellers" className="text-sm font-semibold text-[#17483c] underline underline-offset-4 dark:text-brand-300">{sw?'Tazama maduka':'Explore stores'}</Link></div></div>
- <div className="relative min-h-[205px] overflow-hidden bg-white dark:bg-ink-900 md:min-h-[315px]">{featured&&photo?<Link href={`/products/${featured.slug}`} aria-label={featured.name} className="group block h-full min-h-[205px] md:min-h-[315px]"><Image src={photo.url} alt={featured.name} fill priority sizes="(min-width:768px) 50vw,100vw" className="object-contain p-6 transition-transform duration-500 group-hover:scale-[1.02]"/><span className="absolute left-4 top-4 rounded border border-[#dde3db] bg-white px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.09em] text-[#17483c]">{sw?'Kutoka dukani':'From the catalogue'}</span><div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 border-t border-[#e5e9e1] bg-white/95 px-5 py-3 dark:border-border dark:bg-card"><div className="min-w-0"><div className="truncate text-sm font-semibold text-foreground">{featured.name}</div><div className="text-sm font-bold text-[#17483c] dark:text-brand-300">{formatTZS(featured.price,lang)}</div></div><div className="grid size-9 shrink-0 place-items-center rounded border border-border"><ArrowUpRight className="size-4 text-foreground"/></div></div></Link>:<Image src="/dddd.webp" alt="Zanzibar" fill priority className="object-cover"/>}</div></div>
- <div className="mb-4 sm:hidden"><p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Zanzibar, Tanzania</p><h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-foreground">{sw?'Tafuta unachohitaji':'Find what you need'}</h1><p className="mt-1 text-xs text-muted-foreground">{stats.products_available} {sw?'bidhaa sokoni':'products in the marketplace'}</p></div><section className="mt-3 sm:mt-7" aria-label={sw?'Vinjari kwa kategoria':'Browse categories'}><div className="flex items-center justify-between gap-4"><h2 className="text-sm font-semibold text-foreground">{sw?'Vinjari kwa kategoria':'Browse by category'}</h2><Link href="/search" className="text-xs font-semibold text-[#17483c] hover:underline dark:text-brand-300">{sw?'Ona zote':'View all'} <ChevronRight className="inline size-3.5"/></Link></div><div className="mt-3 flex gap-2 overflow-x-auto pb-1 scrollbar-hide sm:flex-wrap">{categories.map((c:any)=><Link href={`/search?category=${encodeURIComponent(c.slug)}`} key={c.id} className="shrink-0 rounded-full border border-[#dce2da] bg-white px-3.5 py-2 sm:rounded-md text-[13px] font-medium text-foreground hover:border-[#17483c] hover:text-primary dark:border-border dark:bg-card">{sw?c.name_sw:c.name_en}</Link>)}</div></section>
- <section className="mt-5 sm:mt-10"><div className="mb-4 flex items-end justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[.13em] text-[#607368] dark:text-muted-foreground">{sw?'Sokoni sasa':'Available now'}</p><h2 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-.03em] text-foreground sm:text-[30px]">{sw?'Gundua bidhaa':'Discover products'}</h2></div><Link href="/search?sort=newest" className="flex shrink-0 items-center gap-1 border-b border-[#17483c] pb-1 text-sm font-semibold text-[#17483c] dark:border-brand-300 dark:text-brand-300">{sw?'Ona bidhaa zote':'Shop all'}<ArrowRight className="size-4"/></Link></div>{visible.length?<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:gap-5">{visible.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<div className="rounded-lg border border-border bg-card p-10 text-center text-muted-foreground"><ShoppingBag className="mx-auto mb-3 size-9"/>{sw?'Bidhaa zitaonekana hapa zikichapishwa.':'Published products will appear here.'}</div>}</section>
- {featuredSellers.length>0&&<section className="mt-10"><div className="mb-4 flex items-end justify-between"><h2 className="text-2xl font-semibold tracking-tight">{sw?'Maduka ya karibu':'Local stores'}</h2><Link href="/sellers" className="text-sm font-semibold text-primary">{sw?'Ona yote':'View all'} →</Link></div><div className="grid gap-3 sm:grid-cols-3">{featuredSellers.map(s=><Link key={s.id} href={`/sellers/${s.store_slug}`} className="flex items-center gap-3 rounded-lg border border-border bg-card p-4"><div className="relative grid size-12 place-items-center overflow-hidden rounded bg-muted">{s.logo_url?<Image src={s.logo_url} alt="" fill className="object-cover" sizes="48px"/>:<Store className="size-5"/>}</div><div className="flex-1"><p className="font-semibold">{s.store_name}</p><p className="text-xs text-muted-foreground">{sw?'Tembelea duka':'Visit store'}</p></div><ArrowUpRight className="size-4"/></Link>)}</div></section>}
- <section className="mt-10 grid gap-0 divide-y divide-[#dce2da] rounded-lg border border-[#dce2da] bg-white px-5 dark:divide-border dark:border-border dark:bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0"><Link href="/help/shipping" className="flex gap-3 py-5 sm:px-4"><Truck className="mt-1 size-5 shrink-0 text-[#17483c] dark:text-brand-300"/><div><p className="font-semibold">{sw?'Usafirishaji':'Delivery'}</p><p className="text-sm text-muted-foreground">{sw?'Ona maeneo na gharama.':'See zones and delivery costs.'}</p></div></Link><Link href="/orders" className="flex gap-3 py-5 sm:px-4"><PackageCheck className="mt-1 size-5 shrink-0 text-[#17483c] dark:text-brand-300"/><div><p className="font-semibold">{sw?'Fuatilia maagizo':'Track your orders'}</p><p className="text-sm text-muted-foreground">{sw?'Tazama hali ya agizo lako.':'Check your order status.'}</p></div></Link><Link href="/contact" className="flex gap-3 py-5 sm:px-4"><MapPin className="mt-1 size-5 shrink-0 text-[#17483c] dark:text-brand-300"/><div><p className="font-semibold">{sw?'Msaada wa karibu':'Local help'}</p><p className="text-sm text-muted-foreground">{sw?'Wasiliana na Zanshop.':'Contact the Zanshop team.'}</p></div></Link></section>
- </div><Footer/></>
+
+interface Props {
+  stats: HomeStats
+  featuredSellers: any[]
+  recentProducts: Product[]
+  categories: any[]
+  testimonials: any[]
+  lang: Language
+}
+const categoryIcons: Record<string, typeof Grid2X2> = {
+  spices: Sprout, fashion: Shirt, food: Utensils, crafts: Paintbrush,
+  electronics: Zap, home: Armchair, beauty: Sparkles, agriculture: Wheat,
+}
+
+export function HomePageClient({ stats, featuredSellers, recentProducts, categories }: Props) {
+  const lang = useLangStore(s => s.lang)
+  const sw = lang === 'sw'
+  const products = recentProducts.filter(p => p.stock_quantity > 0)
+  const visible = products.length ? products : recentProducts
+  return <>
+    <div className="page-container pb-5 pt-5 sm:pt-7">
+      <section className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-5 sm:pb-6">
+        <div>
+          <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><MapPin className="size-3.5" aria-hidden/> Zanzibar, Tanzania</div>
+          <h1 className="text-3xl font-semibold leading-tight tracking-[-.045em] text-foreground sm:text-4xl">{sw?'Soko lako, karibu nawe.':'Your local marketplace.'}</h1>
+          <p className="mt-1 max-w-lg text-sm text-muted-foreground">{sw?'Chagua bidhaa kutoka maduka ya Zanzibar.':'Shop products from stores across Zanzibar.'}</p>
+        </div>
+        <Link href="/sellers" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-primary"><Store className="size-4"/>{sw?'Maduka':'Find stores'}<ChevronRight className="size-4"/></Link>
+      </section>
+      <section className="mt-5" aria-label={sw?'Kategoria':'Categories'}>
+        <div className="flex items-center justify-between"><h2 className="text-base font-semibold">{sw?'Kategoria':'Categories'}</h2><Link href="/search" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-primary">{sw?'Ona zote':'View all'} <ChevronRight className="size-4"/></Link></div>
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-4 md:grid-cols-8">
+          {categories.slice(0,8).map(c => { const Icon = categoryIcons[c.slug] ?? Grid2X2; return <Link key={c.id} href={`/search?category=${encodeURIComponent(c.slug)}`} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-border bg-card p-2.5 text-center transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary sm:py-4">
+            <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary transition-transform motion-safe:group-active:scale-95 sm:size-12"><Icon className="size-5 sm:size-6" strokeWidth={1.75}/></span>
+            <span className="line-clamp-2 text-xs font-semibold leading-tight sm:text-sm">{sw?(c.name_sw ?? c.name_en):(c.name_en ?? c.name_sw)}</span>
+          </Link> })}
+        </div>
+      </section>
+      <section className="mt-7 sm:mt-9">
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div><h2 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{sw?'Bidhaa sokoni':'Shop the marketplace'}</h2><p className="mt-1 text-sm text-muted-foreground">{stats.products_available>0?`${stats.products_available} ${sw?'bidhaa':'products'}`:(sw?'Bidhaa mpya':'New arrivals')}</p></div>
+          <Link href="/search?sort=newest" className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary">{sw?'Ona zote':'View all'}<ArrowRight className="size-4"/></Link>
+        </div>
+        {visible.length?<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:gap-4">{visible.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<div className="rounded-xl border border-border bg-card p-10 text-center"><ShoppingBag className="mx-auto mb-3 size-8 text-muted-foreground"/><p className="font-semibold">{sw?'Hakuna bidhaa kwa sasa.':'No products available right now.'}</p><Link href="/search" className="mt-3 inline-block text-sm font-semibold text-primary">{sw?'Jaribu kutafuta':'Try searching'}</Link></div>}
+        {visible.length>0&&<Link href="/search" className="mx-auto mt-6 flex min-h-12 max-w-sm items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold hover:border-primary">{sw?'Vinjari bidhaa zote':'Browse all products'}<ArrowRight className="size-4"/></Link>}
+      </section>
+      {featuredSellers.length>0&&<section className="mt-9"><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-2xl font-semibold tracking-tight">{sw?'Maduka ya karibu':'Local stores'}</h2><Link href="/sellers" className="text-sm font-semibold text-primary">{sw?'Ona yote':'View all'} →</Link></div><div className="grid gap-3 sm:grid-cols-3">{featuredSellers.map(s=><Link key={s.id} href={`/sellers/${s.store_slug}`} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 hover:border-primary"><div className="relative grid size-12 place-items-center overflow-hidden rounded-lg bg-muted">{s.logo_url?<Image src={s.logo_url} alt="" fill className="object-cover" sizes="48px"/>:<Store className="size-5"/>}</div><div className="min-w-0 flex-1"><p className="truncate font-semibold">{s.store_name}</p><p className="text-xs text-muted-foreground">{sw?'Tembelea duka':'Visit store'}</p></div><ArrowUpRight className="size-4 shrink-0"/></Link>)}</div></section>}
+      <section className="mt-9 grid divide-y divide-border rounded-xl border border-border bg-card px-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {([{href:'/help/shipping',Icon:Truck,title:sw?'Usafirishaji':'Delivery',description:sw?'Maeneo na gharama.':'Zones and costs.'},{href:'/orders',Icon:PackageCheck,title:sw?'Fuatilia maagizo':'Track orders',description:sw?'Ona hali ya agizo lako.':'See your order status.'},{href:'/contact',Icon:MapPin,title:sw?'Msaada':'Local help',description:sw?'Wasiliana nasi.':'Contact our team.'}]).map(({href,Icon,title,description})=><Link key={href} href={href} className="flex items-center gap-3 py-5 sm:px-4"><Icon className="size-5 shrink-0 text-primary"/><div className="flex-1"><p className="font-semibold">{title}</p><p className="text-sm text-muted-foreground">{description}</p></div><ChevronRight className="size-4 text-muted-foreground"/></Link>)}
+      </section>
+    </div><Footer/>
+  </>
 }

@@ -58,6 +58,9 @@ export interface Order {
   buyer_id: string
   buyer?: { full_name: string; email: string; phone: string }
   delivery_address: string
+  delivery_name?: string
+  payment_confirmed?: boolean
+  payment_method?: string
   delivery_phone: string
   items: any[]
   delivery_zone: string
@@ -128,34 +131,7 @@ async function fetchOrders(params: { page?: number; limit?: number; search?: str
 export function useDashboardStats() {
   return useQuery({
     queryKey: ['seller', 'dashboard', 'stats'],
-    queryFn: async () => {
-      try {
-        return await fetchDashboardStats()
-      } catch (err) {
-        // Never surface a full-page error for dashboard stats - return empty
-        // defaults so the seller always sees content, never an error page.
-        // Logged, because a silent fallback is indistinguishable from a seller
-        // with no sales at all, which is how a broken stats endpoint went
-        // unnoticed.
-        console.error('[seller/dashboard] stats request failed:', err)
-        return {
-          totalRevenue: 0,
-          totalOrders: 0,
-          pendingOrders: 0,
-          completedOrders: 0,
-          totalProducts: 0,
-          lowStockProducts: 0,
-          unpaidCommissions: 0,
-          totalCustomers: 0,
-          averageOrderValue: 0,
-          conversionRate: 0,
-          recentRevenue: 0,
-          inventoryValue: 0,
-          walletBalance: 0,
-          pendingWithdrawals: 0,
-        } as SellerDashboardStats
-      }
-    },
+    queryFn: fetchDashboardStats,
     staleTime: 30 * 1000,
     gcTime: 5 * 60 * 1000,
     retry: 0,
@@ -201,6 +177,7 @@ export function useCreateProduct() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['seller', 'products'] })
+      queryClient.invalidateQueries({ queryKey: ['seller', 'dashboard', 'stats'] })
     },
   })
 }
@@ -216,11 +193,12 @@ export function useUpdateProduct() {
         credentials: 'include',
         body: JSON.stringify(data),
       })
-      if (!response.ok) throw new Error('Failed to update product')
+      if (!response.ok) { const result = await response.json().catch(() => null); throw new Error(result?.error || 'Failed to update product') }
       return response.json()
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['seller', 'products'] })
+      queryClient.invalidateQueries({ queryKey: ['seller', 'dashboard', 'stats'] })
     },
   })
 }
@@ -234,11 +212,12 @@ export function useDeleteProduct() {
         method: 'DELETE',
         credentials: 'include',
       })
-      if (!response.ok) throw new Error('Failed to delete product')
+      if (!response.ok) { const result = await response.json().catch(() => null); throw new Error(result?.error || 'Failed to delete product') }
       return response.json()
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['seller', 'products'] })
+      queryClient.invalidateQueries({ queryKey: ['seller', 'dashboard', 'stats'] })
     },
   })
 }
@@ -259,6 +238,7 @@ export function useUpdateOrderStatus() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['seller', 'orders'] })
+      queryClient.invalidateQueries({ queryKey: ['seller', 'dashboard', 'stats'] })
     },
   })
 }
@@ -287,6 +267,7 @@ export function useBulkUpdateOrders() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['seller', 'orders'] })
+      queryClient.invalidateQueries({ queryKey: ['seller', 'dashboard', 'stats'] })
     },
   })
 }

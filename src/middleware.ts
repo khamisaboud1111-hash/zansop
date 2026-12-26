@@ -1,10 +1,11 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isSignupRole, safeReturnPath } from '@/lib/auth/navigation'
 
 const ADMIN_ROUTES = ['/admin']
 const SELLER_ROUTES = ['/seller']
 const RIDER_ROUTES = ['/rider']
-const PROTECTED_ROUTES = ['/orders', '/wishlist', '/notifications', '/checkout', '/messages']
+const PROTECTED_ROUTES = ['/orders', '/wishlist', '/notifications', '/checkout', '/messages', '/settings']
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password']
 const PUBLIC_PREFIXES = ['/cart', '/category', '/about', '/contact', '/help', '/privacy', '/terms', '/products', '/sellers', '/search', '/categories', '/policies', '/onboarding', '/welcome', '/_next', '/api', '/favicon.ico', '/login', '/register', '/forgot-password', '/update-password']
 
@@ -38,12 +39,14 @@ export async function middleware(req: NextRequest) {
     url.pathname = '/onboarding'
     url.search = ''
     url.searchParams.set('mode', authTarget)
-    const redirect = req.nextUrl.searchParams.get('redirect')
-    if (redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\')) {
+    const redirect = safeReturnPath(req.nextUrl.searchParams.get('redirect'))
+    if (redirect) {
       url.searchParams.set('redirect', redirect)
     }
     const type = req.nextUrl.searchParams.get('type')
-    if (type && ['buyer','seller','rider'].includes(type)) url.searchParams.set('type', type)
+    if (isSignupRole(type)) url.searchParams.set('type', type)
+    const error = req.nextUrl.searchParams.get('error')
+    if (error === 'missing_code' || error === 'auth_exchange_failed') url.searchParams.set('error',error)
     return NextResponse.redirect(url)
   }
 
@@ -91,7 +94,7 @@ const { data: { user } } = await supabase.auth.getUser()
 
   if (!user && needsAuth) {
     const redirectUrl = new URL('/login', req.url)
-    redirectUrl.searchParams.set('redirect', pathname)
+    redirectUrl.searchParams.set('redirect', pathname + req.nextUrl.search)
     return NextResponse.redirect(redirectUrl)
   }
 

@@ -19,6 +19,7 @@ interface CartState {
   removeItem: (productId: string) => void
   updateQuantity: (productId: string, quantity: number) => void
   clearCart: () => void
+  clearSellerCart: (sellerId: string) => void
   setOnlineStatus: (online: boolean) => void
   syncCart: () => void
 }
@@ -101,6 +102,7 @@ function createCartStore() {
           }))
         },
         clearCart: () => set({ items: [] }),
+        clearSellerCart: (sellerId) => set((state) => ({ items: state.items.filter(i => i.product.seller_id !== sellerId) })),
         setOnlineStatus: (online) => {
           set({ isOnline: online })
           if (online) get().syncCart()
@@ -117,6 +119,7 @@ function createCartStore() {
             product: {
               id: product.id,
               name: product.name,
+              slug: product.slug,
               price: product.price,
               compare_at_price: product.compare_at_price,
               stock_quantity: product.stock_quantity,

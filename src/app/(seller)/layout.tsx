@@ -33,6 +33,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
   const isOnboarding = searchParams.get('onboarding') === 'true'
   const isSettingsPage = pathname === '/seller/settings'
   const isDashboardPage = pathname === '/seller/dashboard'
+  const isVerificationPage = pathname === '/seller/verification'
   const { profile, loading } = useUser()
   const { seller, loading: sellerLoading } = useSeller()
   const lang = useLangStore((state) => state.lang)
@@ -64,7 +65,10 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
   }
 
   // If seller record exists but is not approved, show pending state
-  if (seller && seller.status !== 'approved' && !isStoreCreationFlow) {
+  const isPending = seller?.status === 'pending'
+  const canEditPending = isPending && (isSettingsPage || isVerificationPage)
+  const activeNav = isPending ? NAV.filter(item => item.href === '/seller/settings' || item.href === '/seller/verification') : !seller ? NAV.filter(item => item.href === '/seller/settings' || item.href === '/seller/dashboard') : NAV
+  if (seller && seller.status !== 'approved' && !canEditPending) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="card w-full max-w-sm p-8 text-center">
@@ -73,7 +77,8 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
           </div>
           <p className="mb-3 text-lg font-semibold text-ink-900 dark:text-white">{t('sellerNotApproved', lang)}</p>
           <p className="mb-6 text-sm text-ink-500 dark:text-ink-400">{t('sellerApprovalWait', lang)}</p>
-          <Link href="/seller/settings" className="btn-primary inline-flex">{t('viewSellerStatus', lang)}</Link>
+          {isPending && <div className="flex flex-col gap-3"><Link href="/seller/settings" className="btn-primary justify-center">{t('navSettings', lang)}</Link><Link href="/seller/verification" className="btn-secondary justify-center">{t('navVerification', lang)}</Link></div>}
+          <Link href="/" className="mt-4 inline-block text-sm text-muted-foreground">{t('backToShop', lang)}</Link>
         </div>
       </div>
     )
@@ -82,7 +87,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
   return (
     <div className="min-h-screen bg-background flex">
       {/* Sidebar — desktop */}
-      <aside className="hidden sm:flex flex-col w-56 bg-card border-r border-border sticky top-0 h-screen overflow-y-auto">
+      <aside className="hidden sm:flex flex-col w-56 shrink-0 bg-card border-r border-border sticky top-0 h-dvh overflow-y-auto">
         <div className="p-4 border-b border-ink-100">
           <Link href="/" className="flex items-center gap-1.5 text-xs text-ink-500 hover:text-brand-600 mb-3">
             <ArrowLeft className="w-3.5 h-3.5" /> {t('backToShop', lang)}
@@ -104,9 +109,9 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
           </div>
         </div>
         <nav className="flex-1 p-3">
-          {NAV.map(({ href, labelKey, icon: Icon }) => (
+          {activeNav.map(({ href, labelKey, icon: Icon }) => (
             <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined}
-              className={cn('flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium mb-0.5 transition-colors',
+              className={cn('flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium mb-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500',
                 pathname === href || pathname.startsWith(`${href}/`) ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'text-ink-600 hover:bg-ink-50 hover:text-ink-900 dark:text-ink-300 dark:hover:bg-ink-800 dark:hover:text-white')}>
               <Icon className="w-4 h-4 flex-shrink-0" />
               {t(labelKey, lang)}
@@ -116,11 +121,15 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
       </aside>
 
       {/* Main */}
-      <div className="min-w-0 flex-1 overflow-hidden pb-24 sm:pb-0">
+      <div className="min-w-0 flex-1 pb-24 sm:pb-0">
+        <header className="sm:hidden flex items-center justify-between gap-3 px-4 py-3 border-b border-border bg-card">
+          <div className="min-w-0"><p className="text-xs text-muted-foreground">{t('sellerDashboard',lang)}</p><p className="truncate font-semibold text-sm">{seller?.store_name ?? t('myStore',lang)}</p></div>
+          <Link href="/" className="min-h-10 inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4" />{t('backToShop',lang)}</Link>
+        </header>
         {children}
       </div>
 
-      <RoleMobileNav items={NAV} lang={lang} label={t('sellerDashboard', lang)} />
+      <RoleMobileNav items={activeNav} lang={lang} label={t('sellerDashboard', lang)} />
     </div>
   )
 }

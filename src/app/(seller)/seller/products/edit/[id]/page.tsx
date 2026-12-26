@@ -14,22 +14,27 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
   const { seller, loading: sellerLoading } = useSeller()
   const [product, setProduct] = useState<Product | null>(null)
   const [loading, setLoading] = useState(true)
+  const [failed,setFailed]=useState(false)
+  const [retry,setRetry]=useState(0)
 
   useEffect(() => {
-    if (!seller) return
+    if (!seller) {if(!sellerLoading)setLoading(false);return}
+    setLoading(true);setFailed(false)
     supabase
       .from('products')
-      .select(`*, images:product_images(*)`)
+      .select(`*, images:product_images(*), videos:product_videos(*)`)
       .eq('id', params.id)
       .eq('seller_id', seller.id)
       .single()
-      .then(({ data }: any) => { setProduct(data); setLoading(false) })
-  }, [seller, params.id])
+      .then(({ data,error }: any) => { setProduct(data); setFailed(!!error);setLoading(false) })
+  }, [seller, sellerLoading, params.id, retry, supabase])
 
   if (sellerLoading || loading) return <PageLoader />
   if (!seller || !product) return (
     <div className="p-6">
-      <p className="text-ink-600">Bidhaa haipatikani.</p>
+      <p role="alert">Bidhaa haipatikani.</p>
+      {failed&&<button className="btn-secondary mt-3" onClick={()=>setRetry(i=>i+1)}>Jaribu tena</button>}
+      <Link href="/seller/products" className="btn-secondary mt-3 ml-2">Bidhaa zangu</Link>
     </div>
   )
 
@@ -38,7 +43,6 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
       <Link href="/seller/products" className="flex items-center gap-2 text-sm text-ink-500 hover:text-brand-600 mb-5 transition-colors">
         <ArrowLeft className="w-4 h-4" /> Bidhaa zangu
       </Link>
-      <h1 className="font-display font-black text-2xl text-ink-900 mb-6">Hariri Bidhaa</h1>
       <ProductForm seller={seller} product={product} />
     </div>
   )

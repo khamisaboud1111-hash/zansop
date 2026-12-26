@@ -18,11 +18,11 @@ export async function GET(
 
     const { data: seller } = await supabase
       .from('sellers')
-      .select('id')
+      .select('id, status')
       .eq('user_id', user.id)
       .single()
 
-    if (!seller) {
+    if (!seller || seller.status !== 'approved') {
       return NextResponse.json({ error: 'Seller not found' }, { status: 404 })
     }
 
@@ -39,7 +39,7 @@ export async function GET(
 
     return NextResponse.json({ product: data }, {
       headers: {
-        'Cache-Control': 'private, s-maxage=60, stale-while-revalidate=30',
+        'Cache-Control': 'private, no-store',
       },
     })
   } catch (error) {
@@ -63,18 +63,18 @@ export async function PATCH(
 
     const { data: seller } = await supabase
       .from('sellers')
-      .select('id')
+      .select('id, status')
       .eq('user_id', user.id)
       .single()
 
-    if (!seller) {
+    if (!seller || seller.status !== 'approved') {
       return NextResponse.json({ error: 'Seller not found' }, { status: 404 })
     }
 
     // Verify ownership
     const { data: existingProduct } = await supabase
       .from('products')
-      .select('id')
+      .select('id,status,stock_quantity')
       .eq('id', id)
       .eq('seller_id', seller.id)
       .single()
@@ -84,7 +84,12 @@ export async function PATCH(
     }
 
     const body = await request.json()
-    const { images, videos, ...updateData } = body
+    const { images, videos, ...submitted } = body
+    const allowedFields = ['name','description','category_id','price','compare_at_price','stock_quantity','sku','weight_grams','is_made_in_zanzibar','location_area','pickup_available','delivery_available','status']
+    const updateData = Object.fromEntries(Object.entries(submitted).filter(([key]) => allowedFields.includes(key)))
+    if (updateData.status && !['active','draft','out_of_stock'].includes(String(updateData.status))) return NextResponse.json({error:'Invalid status'}, {status:400})
+    if (existingProduct.status === 'rejected' && updateData.status && updateData.status !== 'rejected') return NextResponse.json({error:'A rejected product cannot be published'}, {status:409})
+    if (updateData.status==='active' && Number(updateData.stock_quantity ?? existingProduct.stock_quantity)<=0) return NextResponse.json({error:'Add stock before publishing'}, {status:400})
 
     // Update product
     const { data, error } = await supabase
@@ -118,8 +123,8 @@ export async function PATCH(
       if (videos.length > 0) {
         const videoRows = videos.map((url: string, i: number) => ({
           product_id: id,
-          url,
-          sort_order: i,
+          seller_id: seller.id,
+          video_url: url,
         }))
         const { error: videosError } = await supabase.from('product_videos').insert(videoRows)
         if (videosError) throw videosError
@@ -148,18 +153,18 @@ export async function DELETE(
 
     const { data: seller } = await supabase
       .from('sellers')
-      .select('id')
+      .select('id, status')
       .eq('user_id', user.id)
       .single()
 
-    if (!seller) {
+    if (!seller || seller.status !== 'approved') {
       return NextResponse.json({ error: 'Seller not found' }, { status: 404 })
     }
 
     // Verify ownership
     const { data: existingProduct } = await supabase
       .from('products')
-      .select('id')
+      .select('id,status,stock_quantity')
       .eq('id', id)
       .eq('seller_id', seller.id)
       .single()
@@ -168,10 +173,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'Product not found or not authorized' }, { status: 404 })
     }
 
-    // Delete related images and videos first
-    await supabase.from('product_images').delete().eq('product_id', id)
-    await supabase.from('product_videos').delete().eq('product_id', id)
-
+    // Delete product first; media has ON DELETE CASCADE. Removing media separately
+    // would destroy an existing listing before the foreign-key failure if it has been ordered.
     // Delete product
     const { error } = await supabase
       .from('products')
@@ -179,6 +182,7 @@ export async function DELETE(
       .eq('id', id)
       .eq('seller_id', seller.id)
 
+    if (error?.code === '23503') return NextResponse.json({error:'This product belongs to an order. Hide it instead of deleting it.'}, {status:409})
     if (error) throw error
 
     return NextResponse.json({ success: true })

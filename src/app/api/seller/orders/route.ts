@@ -14,53 +14,59 @@ export async function GET(request: NextRequest) {
 
     const { data: seller } = await supabase
       .from('sellers')
-      .select('id')
+      .select('id, status')
       .eq('user_id', user.id)
       .single()
 
-    if (!seller) {
+    if (!seller || seller.status !== 'approved') {
       return NextResponse.json({ error: 'Seller not found' }, { status: 404 })
     }
 
     const searchParams = request.nextUrl.searchParams
-    const page = parseInt(searchParams.get('page') || '1')
-    const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100)
-    const offset = (page - 1) * limit
-    const search = searchParams.get('search') || ''
-    const status = searchParams.get('status') || 'all'
-
-    // Get order IDs for this seller
-    const { data: items } = await supabase
-      .from('order_items')
-      .select('order_id')
-      .eq('seller_id', seller.id)
-
-    const orderIds = [...new Set((items ?? []).map((i: any) => i.order_id))]
-    
-    if (orderIds.length === 0) {
-      return NextResponse.json({
-        orders: [],
-        pagination: { page, limit, total: 0, totalPages: 0 },
-      }, {
-        headers: { 'Cache-Control': 'private, s-maxage=30, stale-while-revalidate=15' },
-      })
+    const positiveInt = (value: string | null, fallback: number, maximum: number) => {
+      const parsed = Number(value)
+      return Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, maximum) : fallback
     }
+    const page = positiveInt(searchParams.get('page'), 1, 100000)
+    const limit = positiveInt(searchParams.get('limit'), 20, 100)
+    const offset = (page - 1) * limit
+    const search = (searchParams.get('search') || '').trim().slice(0, 120)
+    const status = searchParams.get('status') || 'all'
+    const statuses = ['all', 'pending','confirmed','packed','out_for_delivery','delivered','cancelled','refunded']
+    if (!statuses.includes(status)) return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
 
-    // Build query with server-side filtering and pagination
+    // Filter the related items to this seller in the database. Filtering
+    // the orders in the browser hid every match beyond the first page.
     let query = supabase
       .from('orders')
-      .select(`*, items:order_items(*, product:products(name, images:product_images(*))), buyer:profiles(full_name, email, phone)`, { count: 'exact' })
-      .in('id', orderIds)
+      .select('id,status,total_amount,delivery_fee,created_at,buyer_id,delivery_name,delivery_address,delivery_phone,delivery_zone,payment_confirmed,payment_method,items:order_items!inner(id,seller_id,quantity,total_price,product:products(name))', { count: 'exact' })
+      .eq('items.seller_id', seller.id)
 
-    // Server-side search
     if (search) {
-      query = query.or(`id.ilike.%${search}%,buyer.full_name.ilike.%${search}%,delivery_address.ilike.%${search}%`)
+      // Order IDs are uuid, not text. A PostgREST id.ilike filter fails;
+      // collect matching IDs safely only for hexadecimal/UUID searches.
+      const idTerm = search.replace(/^#/, '').toLowerCase()
+      const idMatches = new Set<string>()
+      if (/^[a-f0-9-]+$/.test(idTerm)) {
+        let offset = 0
+        while (true) {
+          const { data: ids, error } = await supabase.from('order_items')
+            .select('order_id').eq('seller_id', seller.id).order('id')
+            .range(offset, offset + 999)
+          if (error) throw error
+          for (const row of ids ?? []) if (row.order_id.toLowerCase().includes(idTerm)) idMatches.add(row.order_id)
+          if (!ids || ids.length < 1000) break
+          offset += 1000
+        }
+      }
+      // PostgREST logic values are quoted, and wildcard characters escaped.
+      const escaped = search.replace(/[\\%_]/g, '\\$&').replace(/"/g, '\\"')
+      const pattern = '"%' + escaped + '%"'
+      const filters = ['delivery_name.ilike.' + pattern, 'delivery_address.ilike.' + pattern]
+      if (idMatches.size) filters.push('id.in.(' + Array.from(idMatches).join(',') + ')')
+      query = query.or(filters.join(','))
     }
-
-    // Server-side status filter
-    if (status !== 'all') {
-      query = query.eq('status', status)
-    }
+    if (status !== 'all') query = query.eq('status', status)
 
     // Server-side sorting and pagination
     query = query.order('created_at', { ascending: false })
@@ -80,7 +86,7 @@ export async function GET(request: NextRequest) {
       },
     }, {
       headers: {
-        'Cache-Control': 'private, s-maxage=30, stale-while-revalidate=15',
+        'Cache-Control': 'private, no-store',
       },
     })
   } catch (error) {
@@ -105,7 +111,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    const validStatuses = ['pending', 'confirmed', 'packed', 'out_for_delivery', 'delivered', 'cancelled']
+    const validStatuses = ['confirmed', 'packed', 'cancelled']
     if (!validStatuses.includes(status)) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
     }
@@ -113,11 +119,11 @@ export async function PATCH(request: NextRequest) {
     // Verify seller owns this order
     const { data: seller } = await supabase
       .from('sellers')
-      .select('id')
+      .select('id, status')
       .eq('user_id', user.id)
       .single()
 
-    if (!seller) {
+    if (!seller || seller.status !== 'approved') {
       return NextResponse.json({ error: 'Seller not found' }, { status: 404 })
     }
 
@@ -137,7 +143,7 @@ export async function PATCH(request: NextRequest) {
     // message instead of a generic failure.
     const { data: current } = await supabase
       .from('orders')
-      .select('status')
+      .select('status,payment_confirmed,payment_method')
       .eq('id', orderId)
       .single()
 
@@ -145,45 +151,28 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     }
 
-    if (status !== 'cancelled') {
-      const next: Record<string, string> = {
-        pending: 'confirmed',
-        confirmed: 'packed',
-        packed: 'out_for_delivery',
-        out_for_delivery: 'delivered',
-      }
-      if (next[current.status] !== status) {
-        return NextResponse.json(
-          { error: `An order only moves forward (${current.status} -> ${status} is not a step)` },
-          { status: 409 }
-        )
-      }
-      if (status === 'delivered') {
-        const { data: trip } = await supabase
-          .from('deliveries')
-          .select('id')
-          .eq('order_id', orderId)
-          .eq('status', 'delivered')
-          .limit(1)
-        if (!trip || trip.length === 0) {
-          return NextResponse.json(
-            { error: 'The rider has not delivered this order yet' },
-            { status: 409 }
-          )
-        }
-      }
+    const next: Record<string, string> = { pending: 'confirmed', confirmed: 'packed' }
+    const canCancel = ['pending','confirmed'].includes(current.status) && !current.payment_confirmed
+    if(status==='cancelled' && current.payment_confirmed) return NextResponse.json({error:'Payment has been confirmed. Contact support to arrange cancellation.'},{status:409})
+    if (status === 'cancelled' ? !canCancel : next[current.status] !== status) {
+      return NextResponse.json({ error: 'Order status has changed or this action is not permitted' }, { status: 409 })
     }
 
     // Update order status
-    const { error: updateError } = await supabase
+    const { error: updateError, data: updated } = await supabase
       .from('orders')
       .update({ status, updated_at: new Date().toISOString() })
       .eq('id', orderId)
+      .eq('status', current.status)
+      .select('id')
+      .maybeSingle()
 
     if (updateError) {
       console.error('Error updating order:', updateError)
       return NextResponse.json({ error: updateError.message }, { status: 409 })
     }
+
+    if (!updated) return NextResponse.json({ error: 'Order changed. Refresh and try again.' }, { status: 409 })
 
     // Insert tracking record
     await supabase.from('order_tracking').insert({

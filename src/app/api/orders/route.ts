@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     const changed = error.message.includes('CHECKOUT_TOTAL_CHANGED')
+    if(error.message.includes('MIXED_SELLERS')) return NextResponse.json({error:'Checkout one store at a time.',code:'MIXED_SELLERS'},{status:422})
     return NextResponse.json({ error: changed ? 'Order total changed. Review the updated quote before confirming.' : 'Unable to place order. Please review your cart and retry.', code: changed ? 'QUOTE_CHANGED' : 'ORDER_FAILED' }, { status: changed ? 409 : 400 })
   }
   return NextResponse.json({ data, error: null })

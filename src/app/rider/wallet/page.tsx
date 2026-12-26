@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { Wallet as WalletIcon, TrendingUp, ArrowUpRight, ArrowDownRight, Clock, Banknote, ChevronRight } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { createClient } from '@/lib/supabase/client'
@@ -38,9 +38,11 @@ export default function RiderWalletPage() {
   const [payoutMethod, setPayoutMethod] = useState('')
   const [payoutAccountNumber, setPayoutAccountNumber] = useState('')
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
   const [withdrawAmount, setWithdrawAmount] = useState('')
   const [showWithdrawForm, setShowWithdrawForm] = useState(false)
+  const withdrawRequest = useRef<{amount:number;id:string}|null>(null)
 
   useEffect(() => {
     if (!profile) return
@@ -51,6 +53,7 @@ export default function RiderWalletPage() {
         supabase.from('rider_transactions').select('*').eq('rider_id', profile!.id).order('created_at', { ascending: false }).limit(100),
         supabase.from('rider_withdrawals').select('*').eq('rider_id', profile!.id).order('created_at', { ascending: false }).limit(20),
       ])
+      if (profileRes.error || transRes.error || withdrawalRes.error || !profileRes.data) { setLoadError(true); setLoading(false); return }
       if (profileRes.data) {
         setBalance(profileRes.data.wallet_balance || 0)
         setPayoutMethod(profileRes.data.payout_method || '')
@@ -71,10 +74,19 @@ export default function RiderWalletPage() {
   }, [transactions, withdrawals])
 
   async function handleWithdraw() {
-    const amount = parseInt(withdrawAmount)
-    if (!amount || amount <= 0 || amount > balance) {
+    const amount = Number(withdrawAmount)
+    if (!Number.isInteger(amount) || amount < 1000 || amount > balance) {
       toast.error('Kiasi si sahihi au hakuna salio la kutosha')
       return
+    }
+    if (withdrawing) return
+    const storageKey = 'wallet-request-' + profile?.id
+    try {
+      if (!withdrawRequest.current) { const saved = sessionStorage.getItem(storageKey); if (saved) withdrawRequest.current = JSON.parse(saved) }
+    } catch { /* session storage may be blocked */ }
+    if (!withdrawRequest.current || withdrawRequest.current.amount !== amount) {
+      withdrawRequest.current = {amount,id:crypto.randomUUID()}
+      try { sessionStorage.setItem(storageKey, JSON.stringify(withdrawRequest.current)) } catch {}
     }
     setWithdrawing(true)
     try {
@@ -85,9 +97,7 @@ export default function RiderWalletPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          amount,
-          account_number: payoutAccountNumber || '',
-          method: payoutMethod || 'mpesa',
+          amount, request_id: withdrawRequest.current.id,
         }),
       })
       const json = await res.json()
@@ -95,6 +105,9 @@ export default function RiderWalletPage() {
         toast.error(json.error || 'Imeshindikana kutuma ombi')
         return
       }
+      withdrawRequest.current = null
+      try { sessionStorage.removeItem(storageKey) } catch {}
+      if (typeof json.balance === 'number') setBalance(json.balance)
       toast.success('Ombi la kutoa pesa limetumwa')
       setWithdrawAmount('')
       setShowWithdrawForm(false)
@@ -112,6 +125,7 @@ export default function RiderWalletPage() {
   }
 
   if (userLoading || loading) return <PageLoader />
+  if (loadError) return <div role="alert" className="p-6 text-white"><p>{lang === 'sw' ? 'Imeshindikana kupakia pochi.' : 'Unable to load wallet.'}</p><button className="mt-4 py-3 px-5 bg-white text-black rounded-xl" onClick={() => window.location.reload()}>{t('retry',lang)}</button></div>
 
   return (
     <div className="min-h-screen bg-black">
@@ -122,10 +136,10 @@ export default function RiderWalletPage() {
       </header>
 
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        <div className="bg-gradient-to-br from-brand-600 via-brand-700 to-teal-700 rounded-2xl p-6 text-white">
+        <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 text-white">
           <p className="text-sm text-white/70 mb-1">{t('walletBalance', lang)}</p>
           <p className="font-display font-black text-4xl mb-4">{formatTZS(balance)}</p>
-          <button onClick={() => setShowWithdrawForm(!showWithdrawForm)} className="bg-white/20 hover:bg-white/30 rounded-xl py-2.5 px-4 text-sm font-semibold flex items-center gap-2 transition-colors">
+          <button onClick={() => setShowWithdrawForm(!showWithdrawForm)} aria-expanded={showWithdrawForm} disabled={balance < 1000 || !payoutAccountNumber} className="bg-white text-black hover:bg-neutral-200 rounded-xl py-2.5 px-4 text-sm font-semibold flex items-center gap-2 transition-colors">
             <ArrowUpRight className="w-4 h-4" /> {t('withdraw', lang)}
           </button>
         </div>
@@ -133,14 +147,16 @@ export default function RiderWalletPage() {
         {showWithdrawForm && (
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <h3 className="font-semibold text-white mb-3">{t('withdraw', lang)}</h3>
+            <p className="text-sm text-neutral-300 mb-3">{t('withdraw', lang)} · {payoutMethod.replaceAll('_', ' ')} · •••• {payoutAccountNumber.slice(-4)}</p>
             <div className="flex gap-2">
               <input
-                type="number"
+                type="number" aria-label="TZS" inputMode="numeric" step={1}
                 value={withdrawAmount}
                 onChange={e => setWithdrawAmount(e.target.value)}
                 placeholder="Kiasi (TZS)"
-                className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-brand-500 flex-1"
+                className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-brand-500 flex-1 min-w-0"
                 min={1000}
+                max={balance}
               />
               <button onClick={handleWithdraw} disabled={withdrawing || !withdrawAmount} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm hover:bg-neutral-200 transition-colors disabled:opacity-60">
                 {withdrawing ? 'Inatuma...' : 'Tuma'}
@@ -150,7 +166,7 @@ export default function RiderWalletPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <TrendingUp className="w-4 h-4 text-emerald-400" />

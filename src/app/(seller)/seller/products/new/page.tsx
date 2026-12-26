@@ -16,7 +16,6 @@ export default function NewProductPage() {
       <Link href="/seller/products" className="flex items-center gap-2 text-sm text-ink-500 hover:text-brand-600 mb-5 transition-colors">
         <ArrowLeft className="w-4 h-4" /> Bidhaa zangu
       </Link>
-      <h1 className="font-display font-black text-2xl text-ink-900 mb-6">Ongeza Bidhaa Mpya</h1>
       <ProductForm seller={seller} />
     </div>
   )

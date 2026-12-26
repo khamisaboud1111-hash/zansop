@@ -1,81 +1,30 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
 
 export const dynamic = 'force-dynamic'
 
-/**
- * A seller asks to be paid out. The money leaves the wallet as soon as the
- * request is made - the request itself is the promise to pay, and leaving
- * the balance untouched would let a seller ask for the same money twice.
- */
 export async function POST(request: Request) {
   const supabase = createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: 'Hujaingia (not authenticated)' }, { status: 401 })
+  if (!user) return NextResponse.json({ error:'Hujaingia (not authenticated)' }, {status:401})
+
+  let body: {amount?:number; account_number?:string; method?:string; request_id?:string}
+  try { body=await request.json() } catch { return NextResponse.json({error:'Invalid request'},{status:400}) }
+  if (!body || typeof body !== 'object') return NextResponse.json({error:'Invalid request'},{status:400})
+  const amount=body.amount
+  const account=typeof body.account_number==='string'?body.account_number.trim().replace(/[\s-]/g,''):''
+  const requestId=body.request_id
+  if (typeof amount!=='number'||!Number.isSafeInteger(amount)||amount<=0||amount>2147483647||!/^\+?[0-9]{6,15}$/.test(account)||body.method!=='mpesa'||typeof requestId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+    return NextResponse.json({error:'Weka kiasi, namba ya simu na njia halali'},{status:400})
   }
-
-  let body: { amount?: number; account_number?: string; method?: string }
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+  // The session-bound RPC validates the seller, locks the balance and
+  // inserts both ledger and withdrawal rows in one database transaction.
+  const { data, error }=await supabase.rpc('request_seller_withdrawal',{p_amount:amount,p_account_number:account,p_method:'mpesa',p_request_id:requestId})
+  if(error){
+    if(error.code==='42501')return NextResponse.json({error:'Duka halijaidhinishwa'},{status:403})
+    if(error.code==='22023')return NextResponse.json({error:error.message},{status:409})
+    console.error('[seller/wallet/withdraw] RPC failed',error.code)
+    return NextResponse.json({error:'Imeshindikana kuwasilisha ombi'},{status:500})
   }
-
-  const amount = Math.floor(Number(body.amount))
-  const accountNumber = (body.account_number ?? '').trim()
-  const method = body.method ?? 'mpesa'
-
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return NextResponse.json({ error: 'Weka kiasi kinachofaa' }, { status: 400 })
-  }
-  if (accountNumber.length < 6) {
-    return NextResponse.json({ error: 'Namba ya simu si sahihi' }, { status: 400 })
-  }
-
-  const { data: seller, error: sellerErr } = await supabase
-    .from('sellers')
-    .select('id, wallet_balance')
-    .eq('user_id', user.id)
-    .single()
-
-  if (sellerErr || !seller) {
-    return NextResponse.json({ error: 'Duka halijapatikana' }, { status: 404 })
-  }
-
-  if (amount > (seller.wallet_balance ?? 0)) {
-    return NextResponse.json(
-      { error: 'Kiasi kinazidi salio la pochi yako' },
-      { status: 400 }
-    )
-  }
-
-  // The admin client writes the ledger row, because the seller has no
-  // INSERT policy on the wallet table - only the server moves money.
-  const admin = createAdminClient()
-
-  const { error: ledgerErr } = await admin.from('seller_wallet_transactions').insert({
-    seller_id: seller.id,
-    type: 'withdrawal',
-    amount: -amount,
-    description: `Withdrawal to ${method} ${accountNumber}`,
-  })
-  if (ledgerErr) {
-    console.error('[seller/wallet/withdraw] ledger insert failed:', ledgerErr)
-    return NextResponse.json({ error: 'Imeshindikana kuandika muamala' }, { status: 500 })
-  }
-
-  const { error: withdrawalErr } = await admin.from('seller_withdrawals').insert({
-    seller_id: seller.id,
-    amount,
-    method,
-    account_number: accountNumber,
-  })
-  if (withdrawalErr) {
-    console.error('[seller/wallet/withdraw] withdrawal insert failed:', withdrawalErr)
-    return NextResponse.json({ error: 'Imeshindikana kuwasilisha ombi' }, { status: 500 })
-  }
-
-  return NextResponse.json({ success: true })
+  return NextResponse.json({success:true,withdrawalId:data})
 }

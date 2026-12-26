@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { Check, Package, PackageCheck, Truck, Home, XCircle } from 'lucide-react'
 import { cn, ORDER_STATUS_STEPS, getOrderStatusIndex } from '@/utils'
@@ -30,10 +30,10 @@ export default function OrderTracker({ currentStatus, tracking = [] }: OrderTrac
 
   if (currentStatus === 'cancelled' || currentStatus === 'refunded') {
     return (
-      <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 border border-red-100">
+      <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 border border-red-100 dark:bg-red-950/30 dark:border-red-900">
         <XCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
         <div>
-          <p className="font-semibold text-red-700 text-sm">{t('cancelled', lang)}</p>
+          <p className="font-semibold text-red-700 dark:text-red-300 text-sm">{t(currentStatus === 'refunded' ? 'refunded' : 'cancelled', lang)}</p>
           {tracking[tracking.length - 1]?.note && (
             <p className="text-xs text-red-500 mt-0.5">{tracking[tracking.length - 1].note}</p>
           )}
@@ -54,13 +54,13 @@ export default function OrderTracker({ currentStatus, tracking = [] }: OrderTrac
           const config = configFor(step)
 
           return (
-            <div key={step} className="flex items-center flex-1 last:flex-none">
+            <div key={step} aria-current={isCurrent?'step':undefined} className="flex items-center flex-1 last:flex-none">
               {/* Circle */}
               <div className={cn(
                 'relative flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all',
                 isCompleted
                   ? 'bg-brand-500 border-brand-500 text-white'
-                  : 'bg-white border-ink-200 text-ink-400',
+                  : 'bg-card border-border text-muted-foreground',
                 isCurrent && 'ring-2 ring-brand-200'
               )}>
                 {config.icon}
@@ -105,15 +105,15 @@ export default function OrderTracker({ currentStatus, tracking = [] }: OrderTrac
 
       {/* Tracking timeline */}
       {tracking.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-ink-100 space-y-3">
+        <div className="mt-4 pt-4 border-t border-border space-y-3">
           {[...tracking].reverse().map((event) => (
             <div key={event.id} className="flex gap-3">
               <div className="w-1.5 h-1.5 rounded-full bg-brand-400 mt-1.5 flex-shrink-0" />
               <div>
-                <p className="text-xs font-semibold text-ink-700">
+                <p className="text-xs font-semibold text-foreground">
                   {STATUS_CONFIG[event.status] ? t(STATUS_CONFIG[event.status].labelKey, lang) : event.status}
                 </p>
-                {event.note && <p className="text-xs text-ink-500">{event.note}</p>}
+                {event.note && <p className="text-xs text-muted-foreground">{event.note}</p>}
                 <p className="text-xs text-ink-400 mt-0.5">{formatDate(event.created_at, lang)}</p>
               </div>
             </div>

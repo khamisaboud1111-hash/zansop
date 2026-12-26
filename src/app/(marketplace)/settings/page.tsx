@@ -24,6 +24,8 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const [changingEmail, setChangingEmail] = useState(false)
+  const [passwordBusy,setPasswordBusy]=useState(false)
+  const [emailBusy,setEmailBusy]=useState(false)
 
   const [editField, setEditField] = useState<string | null>(null)
   const [fieldValue, setFieldValue] = useState('')
@@ -55,15 +57,16 @@ export default function SettingsPage() {
   async function uploadAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file || !profile) return
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024) {toast.error(lang==='sw'?'Chagua JPG, PNG au WebP (hadi MB 5)':'Choose JPG, PNG or WebP up to 5 MB');return}
     setUploading(true)
-    const ext = file.name.split('.').pop()
+    const ext = file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg'
     const path = `${profile.id}/avatar.${ext}`
     const { error: uploadError } = await supabase.storage
       .from('avatars')
       .upload(path, file, { upsert: true })
     if (uploadError) { toast.error(uploadError.message); setUploading(false); return }
     const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path)
-    const url = publicUrl
+    const url = publicUrl + '?v=' + Date.now()
     const { error: updateError } = await supabase
       .from('profiles')
       .update({ avatar_url: url, updated_at: new Date().toISOString() })
@@ -86,31 +89,43 @@ export default function SettingsPage() {
     if (!profile || !editField) return
     setSaving(true)
     const update: Record<string, string | null> = { updated_at: new Date().toISOString() }
-    if (editField === 'full_name') update.full_name = fieldValue
-    else if (editField === 'phone') update.phone = fieldValue || null
+    if (editField === 'full_name') {if(fieldValue.trim().length<2){toast.error(lang==='sw'?'Weka jina halali':'Enter a valid name');setSaving(false);return};update.full_name=fieldValue.trim()}
+    else if (editField === 'phone') {if(fieldValue&&!/^(?:\+?255|0)[67]\d{8}$/.test(fieldValue.trim())){toast.error(lang==='sw'?'Nambari halali ya Tanzania inahitajika':'Enter a valid Tanzanian phone number');setSaving(false);return};update.phone=fieldValue.trim()||null}
     else if (editField === 'delivery_zone') update.delivery_zone = (fieldValue || null) as DeliveryZone | null
     else if (editField === 'delivery_address') update.delivery_address = fieldValue || null
     const { error } = await supabase.from('profiles').update(update).eq('id', profile.id)
-    if (error) { toast.error(error.message) } else { toast.success(t('updatedLabel', lang)); router.refresh() }
+    if (error) { toast.error(error.message) } else { toast.success(t('updatedLabel', lang)); router.refresh();setEditField(null) }
     setSaving(false)
-    setEditField(null)
   }
 
   async function handleChangePassword() {
-    if (passwordForm.password.length < 6) { toast.error(t('passwordTooShort', lang)); return }
+    if (!passwordForm.current) { toast.error(lang==='sw'?'Weka nenosiri la sasa':'Enter your current password'); return }
+    if (passwordForm.password.length < 8) { toast.error(lang==='sw'?'Tumia angalau herufi 8':'Use at least 8 characters'); return }
     if (passwordForm.password !== passwordForm.confirm) { toast.error(t('passwordsDontMatch', lang)); return }
-    setChangingPassword(true)
-    const { error } = await supabase.auth.updateUser({ password: passwordForm.password })
-    if (error) { toast.error(error.message) } else { toast.success(t('passwordUpdated', lang)); setPasswordForm({ current: '', password: '', confirm: '' }) }
-    setChangingPassword(false)
+    setPasswordBusy(true)
+    try {
+      const {data:{user}}=await supabase.auth.getUser()
+      if(!user?.email)throw new Error(lang==='sw'?'Ingia tena ili kubadilisha nenosiri':'Sign in again to change your password')
+      const {error:verification}=await supabase.auth.signInWithPassword({email:user.email,password:passwordForm.current})
+      if(verification)throw new Error(lang==='sw'?'Nenosiri la sasa si sahihi':'Current password could not be verified')
+      const {error}=await supabase.auth.updateUser({password:passwordForm.password})
+      if(error)throw error
+      toast.success(t('passwordUpdated',lang))
+      setPasswordForm({current:'',password:'',confirm:''})
+      setChangingPassword(false)
+    }catch(error){toast.error(error instanceof Error?error.message:t('passwordTooShort',lang))}
+    finally {setPasswordBusy(false)}
   }
 
   async function handleChangeEmail() {
-    if (!emailValue.includes('@')) { toast.error(t('invalidEmail', lang)); return }
-    setChangingEmail(true)
-    const { error } = await supabase.auth.updateUser({ email: emailValue })
-    if (error) { toast.error(error.message) } else { toast.success(t('checkInbox', lang)) }
-    setChangingEmail(false)
+    if (!emailValue.trim().includes('@')) { toast.error(t('invalidEmail', lang)); return }
+    setEmailBusy(true)
+    try {
+      const { error } = await supabase.auth.updateUser({ email: emailValue.trim() })
+      if (error) throw error
+      toast.success(t('checkInbox', lang)); setChangingEmail(false);setEmailValue('')
+    } catch(error) {toast.error(error instanceof Error?error.message:t('invalidEmail',lang))}
+    finally {setEmailBusy(false)}
   }
 
   async function handleLogout() {
@@ -140,6 +155,7 @@ export default function SettingsPage() {
     buyer: { label: t('buyerRole', lang), color: 'bg-brand-500' },
     seller: { label: t('sellerRole', lang), color: 'bg-emerald-500' },
     rider: { label: t('riderRole', lang), color: 'bg-amber-500' },
+    admin:{label:'Admin',color:'bg-primary'},
   } as Record<string, { label: string; color: string }>)[profile.role] ?? { label: 'User', color: 'bg-ink-400' }
 
   return (
@@ -158,6 +174,7 @@ export default function SettingsPage() {
               )}
             </div>
             <button
+              aria-label={lang==='sw'?'Badili picha':'Change profile photo'}
               onClick={() => fileRef.current?.click()}
               disabled={uploading}
               className="absolute -bottom-1 -right-1 w-9 h-9 rounded-full bg-brand-500 hover:bg-brand-600 flex items-center justify-center shadow-lg transition-all hover:scale-105 active:scale-95 border-2 border-white dark:border-ink-900"
@@ -167,14 +184,15 @@ export default function SettingsPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
             </button>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={uploadAvatar} />
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadAvatar} />
           </div>
           {uploading && <p className="text-xs text-brand-500 mb-1">{t('uploadingLabel', lang)}</p>}
           <h1 className="font-display font-bold text-xl text-foreground">{profile.full_name}</h1>
           <div className="flex items-center gap-2 mt-1">
             <span className={`text-[10px] font-bold uppercase tracking-wider text-white px-2 py-0.5 rounded-full ${roleBadge.color}`}>
-              {profile.email}
+              {roleBadge.label}
             </span>
+            <span className="text-xs text-muted-foreground break-all">{profile.email}</span>
           </div>
         </div>
       </div>
@@ -267,10 +285,11 @@ export default function SettingsPage() {
             onToggle={() => setChangingPassword(!changingPassword)}
           >
             <div className="px-4 pb-4 space-y-3">
-              <input value={passwordForm.password} onChange={(e) => setPasswordForm(p => ({ ...p, password: e.target.value }))} type="password" placeholder={t('newPassword', lang)} className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
-              <input value={passwordForm.confirm} onChange={(e) => setPasswordForm(p => ({ ...p, confirm: e.target.value }))} type="password" placeholder={t('confirmPassword', lang)} className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
-              <button onClick={handleChangePassword} disabled={changingPassword} className="btn-primary w-full justify-center py-2.5 text-sm">
-                {changingPassword ? t('updatingLabel', lang) : t('updatePassword', lang)}
+              <label className="block text-sm font-medium">{lang==='sw'?'Nenosiri la sasa':'Current password'}<input value={passwordForm.current} onChange={e=>setPasswordForm(p=>({...p,current:e.target.value}))} type="password" autoComplete="current-password" className="input mt-1"/></label>
+              <input aria-label={t('newPassword',lang)} autoComplete="new-password" value={passwordForm.password} onChange={(e) => setPasswordForm(p => ({ ...p, password: e.target.value }))} type="password" placeholder={t('newPassword', lang)} className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
+              <input aria-label={t('confirmPassword',lang)} autoComplete="new-password" value={passwordForm.confirm} onChange={(e) => setPasswordForm(p => ({ ...p, confirm: e.target.value }))} type="password" placeholder={t('confirmPassword', lang)} className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
+              <button onClick={handleChangePassword} disabled={passwordBusy} className="btn-primary w-full justify-center py-2.5 text-sm">
+                {passwordBusy ? t('updatingLabel', lang) : t('updatePassword', lang)}
               </button>
             </div>
           </SectionRow>
@@ -287,8 +306,8 @@ export default function SettingsPage() {
             <div className="px-4 pb-4 space-y-3">
               <p className="text-xs text-muted-foreground">{t('currentLabel', lang)} {profile.email}</p>
               <input value={emailValue} onChange={(e) => setEmailValue(e.target.value)} type="email" placeholder="new@example.com" className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
-              <button onClick={handleChangeEmail} disabled={changingEmail} className="btn-secondary w-full justify-center py-2.5 text-sm">
-                {changingEmail ? t('sendingLabel', lang) : t('sendConfirmation', lang)}
+              <button onClick={handleChangeEmail} disabled={emailBusy} className="btn-secondary w-full justify-center py-2.5 text-sm">
+                {emailBusy ? t('sendingLabel', lang) : t('sendConfirmation', lang)}
               </button>
             </div>
           </SectionRow>
@@ -339,7 +358,7 @@ function AccountTypeCard({ profile, router }: { profile: any; router: any }) {
   const loadRoles = useCallback(async () => {
     const [sr, rr] = await Promise.all([
       supabase.from('sellers').select('status').eq('user_id', profile.id).maybeSingle(),
-      supabase.from('rider_profiles').select('is_verified,account_status').eq('id', profile.id).maybeSingle(),
+      supabase.from('rider_profiles').select('is_verified,account_status').eq('user_id', profile.id).maybeSingle(),
     ])
     setRoles({ seller: sr.data ?? null, rider: rr.data ?? null })
     setLoading(false)
@@ -357,7 +376,7 @@ function AccountTypeCard({ profile, router }: { profile: any; router: any }) {
     })
     const json = await res.json()
     if (!res.ok) { toast.error(json.message || json.error || t('switchFailed', lang)) }
-    else { toast.success(t('switchedLabel', lang)); router.refresh() }
+    else { toast.success(t('switchedLabel', lang)); window.location.assign(role==='seller'?'/seller/dashboard':role==='rider'?'/rider/dashboard':'/') }
     setSwitching(null)
   }
 
@@ -378,7 +397,7 @@ function AccountTypeCard({ profile, router }: { profile: any; router: any }) {
       status: roles.seller?.status === 'approved' ? 'approved' : roles.seller?.status === 'pending' ? 'pending' : roles.seller ? 'suspended' : null,
       statusLabel: roles.seller ? t(roles.seller.status, lang) : t('notSetUp', lang),
       active: profile.role === 'seller',
-      onClick: () => roles.seller ? switchRole('seller') : router.push('/seller/settings?onboarding=true'),
+      onClick: () => roles.seller?.status==='approved' ? switchRole('seller') : router.push('/seller/settings?onboarding=true'),
       disabled: roles.seller?.status === 'suspended',
     },
     {
@@ -394,6 +413,7 @@ function AccountTypeCard({ profile, router }: { profile: any; router: any }) {
   ]
 
   if (loading) return null
+  if(profile.role==='admin')return <a href='/admin/dashboard' className='block rounded-xl border border-border bg-card p-4 font-semibold text-primary'>Admin dashboard →</a>
 
   return (
     <div className="bg-white dark:bg-ink-900 rounded-2xl shadow-sm border border-ink-100 dark:border-ink-800 overflow-hidden divide-y divide-ink-100 dark:divide-ink-800">

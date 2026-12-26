@@ -19,7 +19,7 @@ export const POST = withValidation(updateLocationSchema, async (data) => {
 
   const point = `POINT(${data.lng} ${data.lat})`
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('rider_profiles')
     .update({
       current_location: point,
@@ -27,12 +27,14 @@ export const POST = withValidation(updateLocationSchema, async (data) => {
       updated_at: new Date().toISOString(),
     })
     .eq('id', auth.user.id)
+    .eq('is_verified',true).eq('is_online',true).eq('account_status','active').select('id').maybeSingle()
 
   if (error) {
     console.error('[rider/location] update error:', error)
     return NextResponse.json({ error: 'Imeshindikana kusasisha eneo (location update failed)' }, { status: 500 })
   }
 
+  if (!updated) return NextResponse.json({error:'Rider is not online'}, {status:403})
   return NextResponse.json({ success: true })
 })
 

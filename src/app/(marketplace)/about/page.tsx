@@ -8,17 +8,13 @@ export const dynamic = 'force-dynamic'
 
 async function getStats() {
   const supabase = createServerClient();
-  const [sellersRes, productsRes, ordersRes, ridersRes] = await Promise.all([
+  const [sellersRes, productsRes] = await Promise.all([
     supabase.from("sellers").select("id", { count: "exact", head: true }).eq("status", "approved"),
     supabase.from("products").select("id", { count: "exact", head: true }).eq("status", "active"),
-    supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "delivered"),
-    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "rider"),
   ]);
   return {
     sellers: sellersRes.count ?? 0,
     products: productsRes.count ?? 0,
-    orders: ordersRes.count ?? 0,
-    riders: ridersRes.count ?? 0,
   };
 }
 
@@ -43,7 +39,7 @@ export default async function AboutPage() {
               {t("about", lang)}
             </span>
 
-            <h1 className="font-display font-black text-3xl sm:text-4xl lg:text-5xl text-ink-900 dark:text-white leading-tight mb-4">
+            <h1 className="font-display font-semibold text-3xl sm:text-4xl lg:text-5xl text-ink-900 dark:text-white leading-tight mb-4">
               {t("aboutTitle", lang)}
             </h1>
 
@@ -62,13 +58,13 @@ export default async function AboutPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 max-w-2xl mx-auto gap-4 sm:gap-6">
             <div className="card p-6 text-center group animate-fade-up" style={{ animationDelay: '0.1s' }}>
               <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-500 to-teal-400 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-brand-500/25">
                 <Package className="w-6 h-6 text-white" />
               </div>
-              <div className="font-display font-black text-3xl text-brand-600 dark:text-brand-400 mb-1">
-                {stats.products.toLocaleString()}+
+              <div className="font-display font-semibold text-3xl text-brand-600 dark:text-brand-400 mb-1">
+                {stats.products.toLocaleString()}
               </div>
               <p className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wider">
                 {t("aboutStatProducts", lang)}
@@ -79,37 +75,14 @@ export default async function AboutPage() {
               <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-400 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-amber-500/25">
                 <Store className="w-6 h-6 text-white" />
               </div>
-              <div className="font-display font-black text-3xl text-amber-600 dark:text-amber-400 mb-1">
-                {stats.sellers.toLocaleString()}+
+              <div className="font-display font-semibold text-3xl text-amber-600 dark:text-amber-400 mb-1">
+                {stats.sellers.toLocaleString()}
               </div>
               <p className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wider">
                 {t("aboutStatSellers", lang)}
               </p>
             </div>
 
-            <div className="card p-6 text-center group animate-fade-up" style={{ animationDelay: '0.3s' }}>
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500 to-pink-400 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-purple-500/25">
-                <ShoppingBag className="w-6 h-6 text-white" />
-              </div>
-              <div className="font-display font-black text-3xl text-purple-600 dark:text-purple-400 mb-1">
-                {stats.orders.toLocaleString()}+
-              </div>
-              <p className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wider">
-                {t("aboutStatOrders", lang)}
-              </p>
-            </div>
-
-            <div className="card p-6 text-center group animate-fade-up" style={{ animationDelay: '0.4s' }}>
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-400 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-emerald-500/25">
-                <Users className="w-6 h-6 text-white" />
-              </div>
-              <div className="font-display font-black text-3xl text-emerald-600 dark:text-emerald-400 mb-1">
-                {stats.riders.toLocaleString()}+
-              </div>
-              <p className="text-xs text-ink-500 dark:text-ink-400 uppercase tracking-wider">
-                {t("aboutStatRiders", lang)}
-              </p>
-            </div>
           </div>
         </section>
 

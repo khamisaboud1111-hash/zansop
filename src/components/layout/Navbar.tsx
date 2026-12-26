@@ -14,8 +14,8 @@ import {t} from '@/i18n/translations'
 import {cn} from '@/utils'
 export interface Category{id:string|number;name?:string;name_sw?:string;name_en?:string;slug?:string;[key:string]:any}
 export default function Navbar({categories=[]}:{categories?:Category[]}){
- const lang=useLangStore(s=>s.lang);const sw=lang==='sw';const count=useCartStore(selectCartItemCount);const theme=useThemeStore(s=>s.theme);const toggleTheme=useThemeStore(s=>s.toggleTheme);const {profile,loading,isAdmin,isSeller}=useUser();const {unreadCount}=useNotifications();const pathname=usePathname();const router=useRouter();const[query,setQuery]=useState('');const [mobileOpen,setMobileOpen]=useState(false)
- useEffect(()=>{setMobileOpen(false);if(pathname==='/search')setQuery(new URLSearchParams(window.location.search).get('q')??'');else setQuery('')},[pathname]);
+ const lang=useLangStore(s=>s.lang);const sw=lang==='sw';const count=useCartStore(selectCartItemCount);const theme=useThemeStore(s=>s.theme);const toggleTheme=useThemeStore(s=>s.toggleTheme);const {profile,loading,isAdmin,isSeller}=useUser();const {unreadCount}=useNotifications();const pathname=usePathname();const searchParams=useSearchParams();const urlQuery=searchParams.get('q')??'';const router=useRouter();const[query,setQuery]=useState('');const [mobileOpen,setMobileOpen]=useState(false)
+ useEffect(()=>{setMobileOpen(false);if(pathname==='/search')setQuery(urlQuery);else setQuery('')},[pathname,urlQuery]);
  function search(e:React.FormEvent){e.preventDefault();router.push(query.trim()?`/search?q=${encodeURIComponent(query.trim())}`:'/search')}
  async function signOut(){await createClient().auth.signOut();router.push('/');router.refresh()}
  const iconClass='relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
