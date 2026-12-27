@@ -90,7 +90,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#e3e7e2] bg-white dark:border-border dark:bg-card">
       <div className="page-container flex min-h-14 flex-wrap items-center gap-1.5 pb-2 pt-1.5 sm:gap-3 sm:py-3 lg:gap-8">
-        <BrandLogo href="/" size="md" />
+        <BrandLogo href="/" size="md" animated={pathname === '/'} />
         <form
           role="search"
           onSubmit={search}

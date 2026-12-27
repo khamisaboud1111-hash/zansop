@@ -1,17 +1,21 @@
 'use client'
 import Link from 'next/link'
 import { cn } from '@/utils'
+import { AnimatedBrandLogo } from './AnimatedBrandLogo'
 interface BrandLogoProps {
   variant?: 'mark' | 'wordmark' | 'full'
   href?: string
   size?: 'sm' | 'md' | 'lg'
   className?: string
+  animated?: boolean
 }
-export function BrandLogo({ variant = 'wordmark', href, size = 'md', className }: BrandLogoProps) {
+export function BrandLogo({ variant = 'wordmark', href, size = 'md', className, animated = false }: BrandLogoProps) {
   const height = size === 'sm' ? 'h-7' : size === 'lg' ? 'h-11' : 'h-[30px] sm:h-[34px]'
   const content =
     variant === 'mark' ? (
       <img src="/dhow.svg" alt="Zanshop" className={cn('w-auto', height)} />
+    ) : animated ? (
+      <AnimatedBrandLogo className={height} />
     ) : (
       <>
         <img src="/zanshop-light.svg" alt="Zanshop" className={cn('w-auto dark:hidden', height)} />
