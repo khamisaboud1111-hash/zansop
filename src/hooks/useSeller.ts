@@ -19,7 +19,7 @@ export function useSeller() {
         .from('sellers')
         .select('*, profile:profiles(*)')
         .eq('user_id', user.id)
-        .single()
+        .maybeSingle()
 
       setSeller(data)
     } catch (err) {

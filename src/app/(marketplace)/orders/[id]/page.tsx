@@ -9,7 +9,6 @@ import { OrderStatusBadge } from '@/components/ui/Badge'
 import LText from '@/components/shared/LText'
 import { PageHeader } from '@/components/shared/PageHeader'
 import PayNowButton from '@/components/order/PayNowButton'
-import DeliveryRatingSection from '@/components/delivery/DeliveryRatingSection'
 import OrderReviewSection from '@/components/reviews/OrderReviewSection'
 import OrderLiveMapSection from '@/components/delivery/OrderLiveMapSection'
 
@@ -125,12 +124,6 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
             )}
           </div>
         </div>
-
-        {order.status === 'delivered' && (
-          <div className="mt-4">
-            <DeliveryRatingSection orderId={order.id} reviewerId={order.buyer_id} reviewerRole="buyer" />
-          </div>
-        )}
 
         {order.status === 'delivered' && (
           <OrderReviewSection

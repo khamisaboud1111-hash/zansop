@@ -26,7 +26,6 @@ interface DeliveryInfo {
 export default function DeliveryRatingSection({ orderId, reviewerId, reviewerRole }: DeliveryRatingSectionProps) {
   const supabase = useMemo(() => createClient(), [])
   const [delivery, setDelivery] = useState<DeliveryInfo | null>(null)
-  const [riderName, setRiderName] = useState('Dereva')
   const [existingRating, setExistingRating] = useState<{ rating: number; comment: string | null } | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -59,17 +58,13 @@ export default function DeliveryRatingSection({ orderId, reviewerId, reviewerRol
 
     setDelivery(deliveryRow)
 
-    const [{ data: riderAccount }, { data: review }] = await Promise.all([
-      supabase.from('profiles').select('full_name').eq('id', deliveryRow.rider_id).single(),
-      supabase
-        .from('rider_reviews')
-        .select('rating, comment')
-        .eq('delivery_id', deliveryRow.id)
-        .eq('reviewer_id', reviewerId)
-        .maybeSingle(),
-    ])
+    const { data: review } = await supabase
+      .from('rider_reviews')
+      .select('rating, comment')
+      .eq('delivery_id', deliveryRow.id)
+      .eq('reviewer_id', reviewerId)
+      .maybeSingle()
 
-    if (riderAccount?.full_name) setRiderName(riderAccount.full_name)
     if (review) setExistingRating(review)
 
     setLoading(false)
@@ -83,7 +78,6 @@ export default function DeliveryRatingSection({ orderId, reviewerId, reviewerRol
       riderId={delivery.rider_id}
       reviewerId={reviewerId}
       reviewerRole={reviewerRole}
-      riderName={riderName}
       existingRating={existingRating}
     />
   )

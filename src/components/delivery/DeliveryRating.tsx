@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { CheckCircle2, Bike } from 'lucide-react'
+import { useLangStore } from '@/store'
 import toast from 'react-hot-toast'
 import { StarRating } from '@/components/ui/StarRating'
 import { Button } from '@/components/ui/Button'
@@ -31,10 +32,11 @@ export default function DeliveryRating({
   riderId,
   reviewerId,
   reviewerRole,
-  riderName = 'Dereva',
+  riderName,
   existingRating,
   onSubmitted,
 }: DeliveryRatingProps) {
+  const sw = useLangStore(s => s.lang === 'sw')
   const supabase = useMemo(() => createClient(), [])
   const [rating, setRating] = useState(existingRating?.rating ?? 0)
   const [comment, setComment] = useState(existingRating?.comment ?? '')
@@ -43,7 +45,7 @@ export default function DeliveryRating({
 
   async function handleSubmit() {
     if (rating < 1) {
-      toast.error('Chagua nyota angalau moja')
+      toast.error(sw ? 'Chagua nyota angalau moja' : 'Choose at least one star')
       return
     }
     setSubmitting(true)
@@ -63,15 +65,15 @@ export default function DeliveryRating({
       // Unique constraint violation means they already reviewed this delivery.
       if (error.code === '23505') {
         setSubmitted(true)
-        toast.error('Umeshatoa tathmini kwa safari hii')
+        toast.error(sw ? 'Umeshatoa tathmini kwa safari hii' : 'You already reviewed this trip')
       } else {
-        toast.error('Imeshindikana kutuma tathmini')
+        toast.error(sw ? 'Imeshindikana kutuma tathmini' : 'Could not send your review')
       }
       return
     }
 
     setSubmitted(true)
-    toast.success('Asante kwa tathmini yako!')
+    toast.success(sw ? 'Asante kwa tathmini yako!' : 'Thank you for your review!')
     onSubmitted?.()
   }
 
@@ -80,7 +82,7 @@ export default function DeliveryRating({
       <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">
         <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
         <div>
-          <p className="text-sm font-semibold text-emerald-800">Asante kwa tathmini yako</p>
+          <p className="text-sm font-semibold text-emerald-800">{sw ? 'Asante kwa tathmini yako' : 'Thanks for your review'}</p>
           <div className="flex items-center gap-1.5 mt-1">
             <StarRating value={rating} readonly size="sm" />
             <span className="text-xs text-emerald-700">({rating}/5)</span>
@@ -98,8 +100,8 @@ export default function DeliveryRating({
           <Bike className="w-4.5 h-4.5 text-brand-500" />
         </div>
         <div>
-          <p className="font-semibold text-sm text-ink-900">Mpe tathmini {riderName}</p>
-          <p className="text-xs text-ink-500">Safari yako imekamilika — tuambie ilikuwaje</p>
+          <p className="font-semibold text-sm text-ink-900">{sw ? 'Tathmini' : 'Rate'} {riderName || (sw ? 'dereva' : 'your rider')}</p>
+          <p className="text-xs text-ink-500">{sw ? 'Tuambie safari yako ilikuwaje' : 'How did the trip go?'}</p>
         </div>
       </div>
 
@@ -110,14 +112,14 @@ export default function DeliveryRating({
       <textarea
         value={comment}
         onChange={(e) => setComment(e.target.value)}
-        placeholder="Maoni yako (hiari)..."
+        placeholder={sw ? 'Maoni yako (hiari)' : 'Your comments (optional)'}
         className="input w-full text-sm resize-none"
         rows={2}
         maxLength={500}
       />
 
       <Button onClick={handleSubmit} loading={submitting} fullWidth className="mt-3">
-        Tuma Tathmini
+        {sw ? 'Tuma tathmini' : 'Submit rating'}
       </Button>
     </div>
   )
