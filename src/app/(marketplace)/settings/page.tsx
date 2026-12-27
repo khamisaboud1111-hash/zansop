@@ -99,15 +99,15 @@ export default function SettingsPage() {
   }
 
   async function handleChangePassword() {
-    if (!passwordForm.current) { toast.error(lang==='sw'?'Weka nenosiri la sasa':'Enter your current password'); return }
-    if (passwordForm.password.length < 8) { toast.error(lang==='sw'?'Tumia angalau herufi 8':'Use at least 8 characters'); return }
+    if (!passwordForm.current) { toast.error(lang==='sw'?'Weka nywila la sasa':'Enter your current password'); return }
+    if (passwordForm.password.length < 8) { toast.error(lang==='sw'?'Tumia angalau vibambo 8':'Use at least 8 characters'); return }
     if (passwordForm.password !== passwordForm.confirm) { toast.error(t('passwordsDontMatch', lang)); return }
     setPasswordBusy(true)
     try {
       const {data:{user}}=await supabase.auth.getUser()
-      if(!user?.email)throw new Error(lang==='sw'?'Ingia tena ili kubadilisha nenosiri':'Sign in again to change your password')
+      if(!user?.email)throw new Error(lang==='sw'?'Ingia tena ili kubadilisha nywila':'Sign in again to change your password')
       const {error:verification}=await supabase.auth.signInWithPassword({email:user.email,password:passwordForm.current})
-      if(verification)throw new Error(lang==='sw'?'Nenosiri la sasa si sahihi':'Current password could not be verified')
+      if(verification)throw new Error(lang==='sw'?'Nywila la sasa si sahihi':'Current password could not be verified')
       const {error}=await supabase.auth.updateUser({password:passwordForm.password})
       if(error)throw error
       toast.success(t('passwordUpdated',lang))
@@ -285,7 +285,7 @@ export default function SettingsPage() {
             onToggle={() => setChangingPassword(!changingPassword)}
           >
             <div className="px-4 pb-4 space-y-3">
-              <label className="block text-sm font-medium">{lang==='sw'?'Nenosiri la sasa':'Current password'}<input value={passwordForm.current} onChange={e=>setPasswordForm(p=>({...p,current:e.target.value}))} type="password" autoComplete="current-password" className="input mt-1"/></label>
+              <label className="block text-sm font-medium">{lang==='sw'?'Nywila la sasa':'Current password'}<input value={passwordForm.current} onChange={e=>setPasswordForm(p=>({...p,current:e.target.value}))} type="password" autoComplete="current-password" className="input mt-1"/></label>
               <input aria-label={t('newPassword',lang)} autoComplete="new-password" value={passwordForm.password} onChange={(e) => setPasswordForm(p => ({ ...p, password: e.target.value }))} type="password" placeholder={t('newPassword', lang)} className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
               <input aria-label={t('confirmPassword',lang)} autoComplete="new-password" value={passwordForm.confirm} onChange={(e) => setPasswordForm(p => ({ ...p, confirm: e.target.value }))} type="password" placeholder={t('confirmPassword', lang)} className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
               <button onClick={handleChangePassword} disabled={passwordBusy} className="btn-primary w-full justify-center py-2.5 text-sm">

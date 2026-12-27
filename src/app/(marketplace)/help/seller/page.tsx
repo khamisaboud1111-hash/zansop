@@ -13,7 +13,7 @@ const helpSections = [
     description: "gettingStartedDesc",
     items: [
       { label: "createAccount", href: "/register" },
-      { label: "verifyEmail", href: "/verify-email" },
+      { label: "verifyEmail", href: "/settings" },
       { label: "completeProfile", href: "/settings" },
     ],
   },
@@ -33,7 +33,7 @@ const helpSections = [
     description: "verificationHelpDesc",
     items: [
       { label: "whyVerify", href: "/seller/verification" },
-      { label: "requiredDocuments", href: "/help/verification/documents" },
+      { label: "requiredDocuments", href: "/seller/verification" },
       { label: "verificationStatus", href: "/seller/verification" },
     ],
   },
@@ -44,7 +44,7 @@ const helpSections = [
     items: [
       { label: "emailUs", href: "/contact" },
       { label: "callUs", href: "tel:+255719488073" },
-      { label: "chatSupport", href: "/messages/support" },
+      { label: "chatSupport", href: "/contact" },
     ],
   },
 ];
@@ -64,9 +64,8 @@ export default function SellerHelpPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {helpSections.map((section, i) => (
-            <Link
+            <section
               key={section.title}
-              href={section.items[0]?.href}
               className="card p-6 group hover:shadow-card-hover transition-shadow"
             >
               <div className="w-12 h-12 rounded-2xl bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
@@ -81,13 +80,13 @@ export default function SellerHelpPage() {
               <ul className="space-y-2">
                 {section.items.map((item) => (
                   <li key={item.label}>
-                    <span className="text-xs text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+                    <Link href={item.href} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline">
                       <LText k={item.label} />
-                    </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
-            </Link>
+            </section>
           ))}
         </div>
 

@@ -61,6 +61,16 @@ describe('chat hook',()=>{
     expect(mock.rpc.mock.calls.filter(([name])=>name==='create_buyer_seller_room')).toHaveLength(1)
     expect(result.current.messages).toHaveLength(2)
   })
+  it('distinguishes a denied first conversation from a network failure without sending', async()=>{
+    mock.rpc.mockImplementation(async(name:string)=>name==='get_chat_rooms'
+      ? {data:[],error:null}
+      : {data:null,error:{code:'42501',message:'Access denied'}})
+    const {result}=renderHook(()=>useChat({currentUserId:'buyer',buyerId:'buyer',sellerId:'store'}))
+    await waitFor(()=>expect(result.current.loading).toBe(false))
+    await act(async()=>{expect(await result.current.sendMessage('Hello')).toBe(false)})
+    expect(result.current.sendProblem).toBe('not_allowed')
+    expect(mock.rpc.mock.calls.some(([name])=>name==='send_chat_message')).toBe(false)
+  })
   it('ignores late response from conversation A after switching to B',async()=>{
     let finishA!:(x:unknown)=>void
     mock.rpc.mockImplementation((name:string,params:{p_room_id:string})=>{

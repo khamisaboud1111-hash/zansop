@@ -152,7 +152,7 @@ export function SimplifiedOnboarding({ initialRole = 'buyer', redirect }: {initi
     </form>}
     {step===3 && <form onSubmit={submit} className="space-y-4">
       {problem&&<InlineAuthError>{problem}</InlineAuthError>}
-      <PasswordField id="signup-password" label={sw?'Nywila':'Password'} sw={sw} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} hint={sw?'Herufi 8 au zaidi.':'At least 8 characters.'} error={fieldError.password} required minLength={8} disabled={loading}/>
+      <PasswordField id="signup-password" label={sw?'Nywila':'Password'} sw={sw} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} hint={sw?'Vibambo 8 au zaidi.':'At least 8 characters.'} error={fieldError.password} required minLength={8} disabled={loading}/>
       <p className="text-xs leading-relaxed text-muted-foreground">{sw?'Kwa kufungua akaunti unakubali':'By creating an account you agree to the'} <Link href="/terms" target="_blank" className="font-medium underline">{sw?'Masharti':'Terms'}</Link> {sw?'na':'and'} <Link href="/privacy" target="_blank" className="font-medium underline">{sw?'Sera ya Faragha.':'Privacy Policy.'}</Link></p>
       <div className="flex gap-3 pt-1"><button type="button" onClick={()=>setStep(2)} disabled={loading} className={secondaryClass}><ArrowLeft className="size-4" aria-hidden/>{sw?'Rudi':'Back'}</button><AuthAction type="submit" loading={loading}>{loading?(sw?'Inafungua…':'Creating…'):(sw?'Fungua akaunti':'Create account')}</AuthAction></div>
     </form>}

@@ -129,6 +129,10 @@ const config: Config = {
   				ring: 'hsl(var(--sidebar-ring))'
   			}
   		},
+		fontSize: {
+			xs: ['0.8125rem', { lineHeight: '1.25rem' }],
+			sm: ['0.9375rem', { lineHeight: '1.375rem' }],
+		},
   		fontFamily: {
   			sans: [
 				'var(--font-body)',

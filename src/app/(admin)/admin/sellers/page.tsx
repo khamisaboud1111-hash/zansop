@@ -66,7 +66,7 @@ export default function AdminSellersPage() {
 
 
   return (
-    <AdminPage title="Wauuzaji" description="Kagua maombi ya duka, thibitisha au simamisha akaunti.">
+    <AdminPage title="Wauzaji" description="Kagua maombi ya duka, thibitisha au simamisha akaunti.">
       <AdminFilter value={filter} onChange={setFilter} options={[{value: 'pending', label: 'Wanasubiri'}, {value: 'approved', label: 'Wameidhinishwa'}, {value: 'suspended', label: 'Wamesimamishwa'}, {value: 'all', label: 'Wote'}]} />
       {loading ? <AdminListLoading /> : error ? <AdminLoadError message="Hakuna rekodi zilizothibitishwa. Jaribu tena." retry={load} /> : sellers.length === 0 ? (
         <EmptyState title="Hakuna wauuzaji" description={`Hakuna wauuzaji wenye hali "${filter}"`} />

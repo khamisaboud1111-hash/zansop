@@ -39,6 +39,12 @@ export interface ChatRoom {
   unread_count: number
 }
 
+export type ChatSendProblem = 'not_allowed' | 'invalid_message' | 'unavailable'
+function classifySendProblem(error: { code?: string } | null): ChatSendProblem {
+  if (error?.code === '42501') return 'not_allowed'
+  if (error?.code === '22023') return 'invalid_message'
+  return 'unavailable'
+}
 type Client = ReturnType<typeof createClient>
 type Options = {
   currentUserId?: string
@@ -132,6 +138,7 @@ export function useChat({currentUserId,roomId:requestedRoomId,buyerId,sellerId}:
   const [messages,setMessages]=useState<ChatMessage[]>([])
   const [loading,setLoading]=useState(!!currentUserId)
   const [sending,setSending]=useState(false)
+  const [sendProblem,setSendProblem]=useState<ChatSendProblem|null>(null)
   const [error,setError]=useState(false)
   const [stale,setStale]=useState(false)
   const [olderLoading,setOlderLoading]=useState(false)
@@ -146,7 +153,7 @@ export function useChat({currentUserId,roomId:requestedRoomId,buyerId,sellerId}:
   useEffect(()=>{
     const key=++stateKey.current
     activeRoom.current=null;sendingRef.current=false;retryMessage.current=null
-    setMessages([]);setRoomId(null);setLoading(configured);setSending(false);setError(false);setStale(false);setHasOlder(false);setOlderLoading(false)
+    setMessages([]);setRoomId(null);setLoading(configured);setSending(false);setSendProblem(null);setError(false);setStale(false);setHasOlder(false);setOlderLoading(false)
     if(!configured||!currentUserId)return
     async function init(){
       try{
@@ -212,7 +219,7 @@ export function useChat({currentUserId,roomId:requestedRoomId,buyerId,sellerId}:
   const sendMessage=useCallback(async(body:string)=>{
     const clean=body.trim()
     if(!configured||!clean||clean.length>2000||sendingRef.current||!currentUserId||error)return false
-    sendingRef.current=true;setSending(true)
+    sendingRef.current=true;setSending(true);setSendProblem(null)
     const key=stateKey.current
     try{
       let id=activeRoom.current
@@ -220,24 +227,26 @@ export function useChat({currentUserId,roomId:requestedRoomId,buyerId,sellerId}:
         if(!buyerId||!sellerId||requestedRoomId||buyerId!==currentUserId)return false
         // Don't create empty chat rooms merely because someone browsed a store.
         const {data,error}=await db.rpc('create_buyer_seller_room',{p_buyer_id:buyerId,p_seller_id:sellerId,p_product_id:null})
-        if(error||typeof data!=='string')return false
         if(stateKey.current!==key)return false
+        if(error||typeof data!=='string'){setSendProblem(classifySendProblem(error));return false}
         id=data;activeRoom.current=id;setRoomId(id)
       }
       const previous=retryMessage.current
       const clientId=previous?.roomId===id&&previous.body===clean?previous.clientId:crypto.randomUUID()
       retryMessage.current={roomId:id,body:clean,clientId}
       const {data,error}=await db.rpc('send_chat_message',{p_room_id:id,p_body:clean,p_client_id:clientId})
-      if(error||stateKey.current!==key)return false
+      if(stateKey.current!==key)return false
+      if(error){setSendProblem(classifySendProblem(error));return false}
       const sent=(Array.isArray(data)?data[0]:data) as ChatMessage|undefined
       if(!sent?.id){
+        setSendProblem('unavailable')
         await refresh()
         return false
       }
       setMessages(prev=>mergeChatMessages(prev,[{...sent,room_id:sent.room_id??id!,sender_id:sent.sender_id??currentUserId,read_at:sent.read_at??null}]))
       retryMessage.current=null
       return true
-    }catch{return false}
+    }catch{if(stateKey.current===key)setSendProblem('unavailable');return false}
     finally{
       if(stateKey.current===key){sendingRef.current=false;setSending(false)}
     }
@@ -274,5 +283,5 @@ export function useChat({currentUserId,roomId:requestedRoomId,buyerId,sellerId}:
     finally{if(stateKey.current===key)setOlderLoading(false)}
   },[db,messages,olderLoading])
 
-  return {roomId,messages,loading,sending,error,stale,hasOlder,olderLoading,sendMessage,markRead,loadOlder,retry:()=>setRestart(v=>v+1)}
+  return {roomId,messages,loading,sending,sendProblem,error,stale,hasOlder,olderLoading,sendMessage,markRead,loadOlder,retry:()=>setRestart(v=>v+1)}
 }

@@ -149,7 +149,7 @@ function createLangStore(initialLang: Language) {
     setLang: (lang) => {
       set({ lang })
       if (typeof document !== 'undefined') {
-        document.documentElement.lang = lang
+        document.documentElement.lang = lang === 'sw' ? 'sw-TZ' : lang
         document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
         document.cookie = `lang=${lang}; path=/; max-age=31536000; SameSite=Lax`
       }

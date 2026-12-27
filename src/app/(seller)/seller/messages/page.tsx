@@ -15,7 +15,7 @@ import {useChatViewport} from '@/components/chat/useChatViewport'
 function SellerConversation({room,userId,onRefresh,onBack}:{room:ChatRoom;userId:string;onRefresh:()=>void;onBack:()=>void}){
   const sw=useLangStore(s=>s.lang)==='sw'
   const chat=useChat({currentUserId:userId,roomId:room.id})
-  return <BuyerSellerChat messages={chat.messages} currentUserId={userId} otherPartyName={conversationName(room,'seller',sw)} otherPartyAvatar={conversationAvatar(room,'seller')} context={room.product_name||(sw?'Ujumbe wa mteja':'Customer conversation')} loading={chat.loading} sending={chat.sending} error={chat.error} stale={chat.stale} hasOlder={chat.hasOlder} olderLoading={chat.olderLoading} onLoadOlder={chat.loadOlder} onRetry={chat.retry} onBack={onBack} onSend={async body=>{const ok=await chat.sendMessage(body);if(ok)onRefresh();return ok}} onMarkRead={async()=>{const ok=await chat.markRead();if(ok)onRefresh();return ok}}/>
+  return <BuyerSellerChat messages={chat.messages} currentUserId={userId} otherPartyName={conversationName(room,'seller',sw)} otherPartyAvatar={conversationAvatar(room,'seller')} context={room.product_name||(sw?'Ujumbe wa mteja':'Customer conversation')} loading={chat.loading} sending={chat.sending} sendProblem={chat.sendProblem} error={chat.error} stale={chat.stale} hasOlder={chat.hasOlder} olderLoading={chat.olderLoading} onLoadOlder={chat.loadOlder} onRetry={chat.retry} onBack={onBack} onSend={async body=>{const ok=await chat.sendMessage(body);if(ok)onRefresh();return ok}} onMarkRead={async()=>{const ok=await chat.markRead();if(ok)onRefresh();return ok}}/>
 }
 
 export default function SellerMessagesPage(){

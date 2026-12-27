@@ -71,7 +71,7 @@ export function HomePageClient({
     <>
       <main className="page-container pb-10">
         <div className="flex items-center justify-between gap-3 pt-3 sm:pt-6">
-          <h1 className="font-display text-[26px] font-extrabold tracking-[-.045em] sm:text-4xl">
+          <h1 className="font-display text-[26px] font-extrabold tracking-[-.025em] sm:text-4xl">
             {sw ? 'Sokoni' : 'Discover'}
           </h1>
           <Sheet>
@@ -115,7 +115,7 @@ export function HomePageClient({
         </div>
         <div className="mb-2 mt-1 flex items-center gap-2 sm:mb-5 sm:mt-4">
           <nav
-            aria-label={sw ? 'Kategoria' : 'Categories'}
+            aria-label={sw ? 'Aina za bidhaa' : 'Categories'}
             className="scrollbar-hide flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1"
           >
             {all.map((c) => (

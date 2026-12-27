@@ -68,7 +68,7 @@ export default function AdminDashboardPage() {
       : <>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-7">
           {[
-            {label:'Wauuzaji wote', value:stats.totalSellers, icon:Store, href:'/admin/sellers'},
+            {label:'Wauzaji wote', value:stats.totalSellers, icon:Store, href:'/admin/sellers'},
             {label:'Bidhaa zote', value:stats.totalProducts, icon:Package, href:'/admin/products'},
             {label:'Maagizo yote', value:stats.totalOrders, icon:ShoppingBag, href:'/admin/orders'},
             {label:'Malipo yaliyothibitishwa', value:formatTZS(stats.paidGross), icon:Wallet, href:'/admin/orders'},
@@ -102,7 +102,7 @@ export default function AdminDashboardPage() {
           </section>
         </div>
         <section className="rounded-xl border border-border bg-card">
-          <div className="p-4 border-b border-border flex items-center justify-between"><h2 className="font-semibold">Wauuzaji wanaosubiri</h2><Link href="/admin/sellers" className="text-sm font-semibold text-brand-600 dark:text-brand-300">Wote →</Link></div>
+          <div className="p-4 border-b border-border flex items-center justify-between"><h2 className="font-semibold">Wauzaji wanaosubiri</h2><Link href="/admin/sellers" className="text-sm font-semibold text-brand-600 dark:text-brand-300">Wote →</Link></div>
           {stats.pendingSellerRows.length === 0 ? <p className="p-5 text-sm text-muted-foreground">Hakuna maombi mapya.</p> : <div className="divide-y divide-border">{stats.pendingSellerRows.map(s=><Link key={s.id} href="/admin/sellers" className="flex flex-wrap justify-between items-center gap-3 p-4 min-h-14 hover:bg-muted/50">
             <div><p className="text-sm font-medium">{s.store_name}</p><p className="text-xs text-muted-foreground">{formatDate(s.created_at)}</p></div><SellerStatusBadge status={s.status}/>
           </Link>)}</div>}

@@ -103,7 +103,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
   };
 
   return (
-    <html lang={ssrLang} dir={ssrDir} className={ssrThemeClass}>
+    <html lang={ssrLang === 'sw' ? 'sw-TZ' : ssrLang} dir={ssrDir} className={ssrThemeClass}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="mobile-web-app-capable" content="yes" />

@@ -175,7 +175,7 @@ export default function RiderDeliveriesPage() {
             {(['all', 'delivered', 'not_completed'] as const).map(s => (
               <button key={s} onClick={() => setStatusFilter(s)} aria-pressed={s === statusFilter}
                 className={`px-4 min-h-11 rounded-xl text-xs font-semibold transition-colors ${statusFilter === s ? 'bg-white text-black' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700'}`}>
-                {s === 'all' ? t('allDeliveries', lang) : s === 'delivered' ? t('completed', lang) : (lang==='sw'?'Haijakamilika':'Not completed')}
+                {s === 'all' ? t('allDeliveries', lang) : s === 'delivered' ? t('completed', lang) : (lang==='sw'?'Zisizokamilika':'Not completed')}
               </button>
             ))}
           </div>
