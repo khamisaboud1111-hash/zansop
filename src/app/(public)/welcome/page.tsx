@@ -11,44 +11,47 @@ export default function WelcomePage() {
   const sw = useLangStore(s => s.lang) === 'sw'
 
   return (
-    <section className="relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#fafaf7] text-foreground dark:bg-ink-950">
-      <header className="absolute inset-x-0 top-0 z-10 flex justify-end px-5 py-4 sm:px-8 sm:py-6">
+    <section className="welcome-shell relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#10384A] lg:grid lg:grid-cols-2">
+      <header className="welcome-language absolute inset-x-0 top-0 z-20 flex justify-end px-5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 sm:pt-6">
         <LanguageSwitcher variant="icon" />
       </header>
 
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 pb-8 pt-24 text-center sm:px-8">
-        <div className="welcome-brand flex min-h-[88px] w-full items-center justify-center">
-          <AnimatedBrandLogo className="h-auto max-h-[76px] max-w-full w-[min(302px,100%)]" />
-        </div>
-        <div className="welcome-actions mt-8 w-full">
-          <p className="text-xs font-semibold uppercase tracking-[.19em] text-[#075985] dark:text-sky-200">
-            Zanzibar, Tanzania
+      <div className="welcome-stage relative flex min-h-[250px] flex-1 items-center justify-center px-8 pb-8 pt-16 lg:min-h-[100svh] lg:py-20">
+        <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 w-full text-[#98D5E8] opacity-[.09]" viewBox="0 0 600 170" fill="none" preserveAspectRatio="none">
+          <path d="M-80 116C55 13 152 158 300 94S520 28 680 128M-80 140C63 37 151 182 300 118S520 52 680 152M-80 164C63 61 151 206 300 142S520 76 680 176" stroke="currentColor" strokeWidth="1.3" />
+        </svg>
+        <div className="welcome-brand relative z-10 flex w-full flex-col items-center gap-5 text-center">
+          <AnimatedBrandLogo layout="stacked" className="h-auto max-w-full w-[clamp(178px,55vw,236px)] lg:w-[clamp(236px,23vw,290px)]" />
+          <p className="welcome-brand-caption text-[10px] font-semibold uppercase tracking-[.26em] text-[#A9CEE0] sm:text-xs">
+            Zanzibar · Tanzania
           </p>
-          <h1 className="mt-3 font-display text-[clamp(1.8rem,5vw,2.35rem)] font-extrabold leading-[1.15] tracking-tight">
-            {sw ? 'Karibu Zanshop.' : 'Welcome to Zanshop.'}
+        </div>
+      </div>
+
+      <div className="welcome-actions relative z-10 w-full rounded-t-[32px] bg-[#FAFAF7] px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8 text-[#132A34] dark:bg-[#111F29] dark:text-[#F3FAFC] sm:px-10 sm:pt-10 lg:my-auto lg:mx-auto lg:w-[calc(100%_-_4rem)] lg:max-w-[452px] lg:rounded-[32px] lg:px-12 lg:py-12">
+        <div className="mx-auto max-w-[380px]">
+          <h1 className="font-display text-[clamp(1.9rem,5vw,2.55rem)] font-[750] leading-[1.08] tracking-[-.045em]">
+            {sw ? <>Soko lako.<br />Karibu nawe.</> : <>Your local market.<br />Closer to you.</>}
           </h1>
-          <p className="mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-muted-foreground">
-            {sw ? 'Gundua bidhaa za maduka ya karibu, agiza na uletewe ulipo.' : 'Discover local shops, order what you love and get it delivered.'}
+          <p className="mt-4 max-w-[31ch] text-base font-normal leading-[1.55] text-[#536774] dark:text-[#ABC2CF]">
+            {sw ? 'Nunua bidhaa za maduka ya karibu, agiza na uletewe ulipo.' : 'Discover local shops, order what you love and get it delivered.'}
           </p>
 
-          <div className="mt-9 grid gap-3">
-            <Link href={onboardingHref('signin')} className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#09493F] px-5 py-3.5 font-semibold text-white transition-colors hover:bg-[#073a33] dark:bg-[#59E2BE] dark:text-[#073a33] dark:hover:bg-[#83ead0]">
-              {sw ? 'Ingia' : 'Sign in'} <ArrowRight aria-hidden className="size-5 rtl:rotate-180" />
+          <div className="mt-8 grid gap-3">
+            <Link href={onboardingHref('signin')} className="group flex min-h-14 items-center justify-between rounded-2xl bg-[#09493F] px-5 py-3.5 font-semibold text-white transition-colors hover:bg-[#073a33] dark:bg-[#83E1C5] dark:text-[#092F29] dark:hover:bg-[#A3EBD7]">
+              <span>{sw ? 'Ingia' : 'Sign in'}</span>
+              <ArrowRight aria-hidden className="size-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
             </Link>
-            <Link href={onboardingHref('signup')} className="flex min-h-14 items-center justify-center rounded-xl border border-border bg-card px-5 py-3.5 font-semibold text-foreground transition-colors hover:bg-muted">
+            <Link href={onboardingHref('signup')} className="flex min-h-14 items-center justify-center rounded-2xl border border-[#AEBCC0] px-5 py-3.5 font-semibold text-[#173B45] transition-colors hover:bg-[#EBF1EF] dark:border-[#45606D] dark:text-[#E2F3F9] dark:hover:bg-[#203544]">
               {sw ? 'Fungua akaunti' : 'Create account'}
             </Link>
           </div>
-          {/* Use a document navigation: a prefetched link must not opt a visitor in. */}
-          <a href="/?browse=1" className="mt-3 inline-flex min-h-12 items-center justify-center px-4 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          {/* Document navigation prevents prefetch from opting a visitor in. */}
+          <a href="/?browse=1" className="mt-3 flex min-h-12 items-center justify-center text-sm font-medium text-[#536774] underline-offset-4 hover:underline dark:text-[#ABC2CF]">
             {sw ? 'Vinjari bila akaunti' : 'Browse without an account'}
           </a>
         </div>
       </div>
-
-      <footer className="welcome-actions mt-auto pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground">
-        {sw ? 'Soko lako, karibu nawe.' : 'Your local marketplace.'}
-      </footer>
     </section>
   )
 }

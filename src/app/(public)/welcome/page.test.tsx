@@ -9,7 +9,10 @@ vi.mock('@/components/layout/LanguageSwitcher', () => ({ default: () => null }))
 describe('welcome account access', () => {
   it('shows the brand and direct account choices in Kiswahili', () => {
     render(<WelcomePage />)
-    expect(screen.getByRole('img', { name: 'Zanshop' })).toBeVisible()
+    const logo = screen.getByRole('img', { name: 'Zanshop' })
+    expect(logo).toBeVisible()
+    expect(logo).toHaveAttribute('viewBox', '0 0 236 154')
+    expect(logo.querySelectorAll('.brand-wordmark path')).toHaveLength(7)
     expect(screen.getByRole('link', { name: 'Ingia' })).toHaveAttribute('href', '/onboarding?mode=signin')
     expect(screen.getByRole('link', { name: 'Fungua akaunti' })).toHaveAttribute('href', '/onboarding?mode=signup')
     expect(screen.getByRole('link', { name: 'Vinjari bila akaunti' })).toHaveAttribute('href', '/?browse=1')
