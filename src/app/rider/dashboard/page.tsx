@@ -53,6 +53,8 @@ interface ActiveDelivery {
   delivery_address: string
   customer_name?: string
   customer_phone?: string
+  payment?: {payment_method:string;payment_confirmed:boolean;total_amount:number}
+  paymentUnavailable?:boolean
   delivery_fee: number
   distance_meters?: number
 }
@@ -160,7 +162,14 @@ export default function RiderDashboardPage() {
         if(cancelled) return
         if(error) {setDeliveryLoadError(true);return}
         const row=Array.isArray(data)?data[0]:null
-        if(row?.delivery_id===activeDeliveryId && ['accepted','picked_up'].includes(row.status)) setActiveDelivery(row)
+        if(row?.delivery_id===activeDeliveryId && ['accepted','picked_up'].includes(row.status)){
+          const {data:job}=await supabase.from('deliveries')
+            .select('order:orders(payment_method,payment_confirmed,total_amount)')
+            .eq('id',row.delivery_id).eq('rider_id',profile!.id).in('status',['accepted','picked_up']).maybeSingle()
+          if(cancelled)return
+          const payment=Array.isArray(job?.order)?job.order[0]:job?.order
+          setActiveDelivery({...row,payment,paymentUnavailable:!payment})
+        }
         else setDeliveryLoadError(true)
       } catch { if(!cancelled) setDeliveryLoadError(true) }
     }

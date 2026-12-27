@@ -53,12 +53,18 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   const { data: current, error: currentErr } = await supabase
     .from('orders')
-    .select('status')
+    .select('status,payment_method,payment_confirmed')
     .eq('id', params.id)
     .single()
 
   if (currentErr || !current) {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 })
+  }
+
+  if(!isAdmin&&(!['confirmed','packed','cancelled'].includes(status)
+    ||(status==='cancelled'&&(!['pending','confirmed'].includes(current.status)||current.payment_confirmed))
+    ||(status!=='cancelled'&&current.payment_method!=='cod'&&!current.payment_confirmed))){
+    return NextResponse.json({error:'This action is unavailable at the current payment or delivery stage.'},{status:409})
   }
 
   // An order only moves forward. A seller used to be able to set any status
@@ -101,6 +107,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     .from('orders')
     .update({ status, updated_at: new Date().toISOString() })
     .eq('id', params.id)
+    .eq('status',current.status)
     .select()
     .single()
 

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import SellerOrdersPage from './page'
 
 const sellerId='seller-1'
-const order={id:'00000000-0000-4000-8000-000000000123',status:'pending',total_amount:8500,delivery_fee:500,delivery_name:'Recipient',delivery_address:'Stone Town',delivery_phone:'0701234567',created_at:'2026-12-25T13:00:00Z',buyer_id:'buyer',delivery_zone:'stone_town',items:[{id:'a',seller_id:sellerId,total_price:4000,quantity:2,product:{name:'Tea'}}]}
+const order={id:'00000000-0000-4000-8000-000000000123',status:'pending',payment_method:'cod',payment_confirmed:false,total_amount:8500,delivery_fee:500,delivery_name:'Recipient',delivery_address:'Stone Town',delivery_phone:'0701234567',created_at:'2026-12-25T13:00:00Z',buyer_id:'buyer',delivery_zone:'stone_town',items:[{id:'a',seller_id:sellerId,total_price:4000,quantity:2,product:{name:'Tea'}}]}
 const {query,mutate}=vi.hoisted(()=>({query:vi.fn(),mutate:vi.fn().mockResolvedValue({success:true})}))
 vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams()}))
 vi.mock('@/hooks/useSeller',()=>({useSeller:()=>({seller:{id:'seller-1',store_name:'Shop'},loading:false})}))
@@ -23,6 +23,13 @@ describe('seller orders workflow',()=>{
     expect(screen.getByRole('button',{name:'Confirm order'})).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button',{name:'Confirm order'}))
     await waitFor(()=>expect(mutate).toHaveBeenCalledWith({orderId:order.id,status:'confirmed',note:''}))
+  })
+  test('blocks preparation of an unpaid online order',async()=>{
+    query.mockReturnValue({data:{orders:[{...order,payment_method:'mpesa'}],pagination:{page:1,total:1,totalPages:1}},isLoading:false,isFetching:false,refetch:vi.fn()})
+    render(<SellerOrdersPage/>)
+    fireEvent.click(screen.getByRole('button',{name:/Recipient/}))
+    expect(await screen.findByText('Waiting for online payment')).toBeVisible()
+    expect(screen.queryByRole('button',{name:'Confirm order'})).not.toBeInTheDocument()
   })
   test('uses server pagination and status filters',()=>{
     render(<SellerOrdersPage/>)

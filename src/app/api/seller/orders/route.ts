@@ -152,6 +152,9 @@ export async function PATCH(request: NextRequest) {
     }
 
     const next: Record<string, string> = { pending: 'confirmed', confirmed: 'packed' }
+    if(status!=='cancelled' && current.payment_method!=='cod' && !current.payment_confirmed){
+      return NextResponse.json({error:'Wait for payment confirmation before preparing this order.'},{status:409})
+    }
     const canCancel = ['pending','confirmed'].includes(current.status) && !current.payment_confirmed
     if(status==='cancelled' && current.payment_confirmed) return NextResponse.json({error:'Payment has been confirmed. Contact support to arrange cancellation.'},{status:409})
     if (status === 'cancelled' ? !canCancel : next[current.status] !== status) {

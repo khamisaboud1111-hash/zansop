@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Star, BadgeCheck } from 'lucide-react'
 import ProductCard from '@/components/product/ProductCard'
 import { ProductReviewList } from '@/components/reviews/ReviewLists'
+import ShareButton from '@/components/shared/ShareButton'
 import LText from '@/components/shared/LText'
 import TrackView from './TrackView'
 import RecentlyViewedRow from './RecentlyViewedRow'
@@ -46,7 +47,7 @@ async function getRelated(categoryId: string, productId: string) {
   const supabase = createServerClient()
   const { data } = await supabase
     .from('products')
-    .select(`*, seller:sellers!inner(store_name, status, national_id_verified), images:product_images(*)`)
+    .select(`*, seller:sellers!inner(store_name, store_slug, status, national_id_verified), images:product_images(*)`)
     .eq('category_id', categoryId)
     .eq('status', 'active')
     .eq('seller.status','approved')
@@ -62,7 +63,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const productData = product as ProductPageData
 
   return {
-    title: `${productData.name} - Zanshop`,
+    title:productData.name,
+    alternates:{canonical:'/products/'+productData.slug},
+    openGraph:{title:productData.name,description:productData.description?.slice(0,160),url:'/products/'+productData.slug,images:(productData.images??[]).slice(0,1).map((i:ProductImage)=>i.url)},
     description: productData.description?.slice(0, 160),
   }
 }
@@ -94,12 +97,12 @@ export default async function ProductPage({ params }: Props) {
           <ProductImageGallery images={images} product={product} />
 
           {/* Product info */}
-          <div className="space-y-5 rounded-lg border border-[#dce2da] bg-card p-5 sm:p-7 dark:border-border">
+          <div className="space-y-4 rounded-3xl border border-[#dce2da] bg-card p-5 sm:p-7 dark:border-border">
             <div>
-              <Link href={`/sellers/${seller?.store_slug}`} className="text-sm text-brand-600 dark:text-brand-300 font-medium hover:underline flex items-center gap-1">
+              <div className="flex items-center justify-between"><Link href={`/sellers/${seller?.store_slug}`} className="text-sm text-brand-600 dark:text-brand-300 font-medium hover:underline flex items-center gap-1">
                 {seller?.store_name}
                 {isVerifiedSeller && <BadgeCheck className="w-3.5 h-3.5" />}
-              </Link>
+              </Link><ShareButton path={'/products/'+product.slug} title={product.name}/></div>
               <h1 className="font-display font-semibold text-3xl sm:text-4xl text-foreground mt-1 leading-tight">
                 {product.name}
               </h1>

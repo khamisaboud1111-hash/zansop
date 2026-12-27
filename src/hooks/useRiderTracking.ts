@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { useDeliveryBroadcastPublisher } from './useDeliveryBroadcast'
+
 
 export interface ActiveOffer {
   id: string
   pickup_address: string
-  delivery_address: string
+
   delivery_fee: number
   distance_meters: number | null
   timeout_expires_at: string | null
@@ -19,7 +19,7 @@ export interface ActiveOffer {
  * listens for incoming delivery offers via Supabase Realtime + a client-side
  * timeout poller (see Phase 9 notes on zero-budget dispatch), and tracks
  * whichever delivery is currently accepted/picked_up so its location can be
- * broadcast live to the buyer/admin tracking map (Phase 11).
+ * checked by the buyer through the authenticated tracking endpoint.
  */
 export function useRiderTracking(riderId: string | undefined) {
   const supabase = useMemo(() => createClient(), [])
@@ -30,22 +30,12 @@ export function useRiderTracking(riderId: string | undefined) {
   const watchIdRef = useRef<number | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const { publish } = useDeliveryBroadcastPublisher(activeDeliveryId)
-
-  const pingLocation = useCallback(
-    (lat: number, lng: number, heading?: number | null) => {
-      fetch('/api/rider/location', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lat, lng }),
-      }).catch(() => {})
-
-      if (activeDeliveryId) {
-        publish({ lat, lng, heading, ts: Date.now() })
-      }
-    },
-    [activeDeliveryId, publish]
-  )
+  // Location is shared through the authenticated order endpoint only.
+  const pingLocation = useCallback((pos:GeolocationPosition)=>{
+    const {latitude:lat,longitude:lng,accuracy}=pos.coords
+    if(!Number.isFinite(accuracy)||accuracy>250||Date.now()-pos.timestamp>15000)return
+    fetch('/api/rider/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat,lng})}).catch(()=>{})
+  },[])
 
   // Start/stop GPS watch when online status flips.
   useEffect(() => {
@@ -59,13 +49,13 @@ export function useRiderTracking(riderId: string | undefined) {
     if (!('geolocation' in navigator)) return
 
     watchIdRef.current = navigator.geolocation.watchPosition(
-      (pos) => pingLocation(pos.coords.latitude,pos.coords.longitude,pos.coords.heading),
+      pingLocation,
       (err) => console.warn('[useRiderTracking] geolocation error:', err.message),
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     )
 
     const heartbeat = setInterval(() => navigator.geolocation.getCurrentPosition(
-      pos => pingLocation(pos.coords.latitude,pos.coords.longitude,pos.coords.heading),
+      pingLocation,
       () => {}, {enableHighAccuracy:true,maximumAge:5000,timeout:10000}
     ), 30000)
     return () => { clearInterval(heartbeat); if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current) }
@@ -81,7 +71,7 @@ export function useRiderTracking(riderId: string | undefined) {
     ;(async () => {
       const { data } = await supabase
         .from('deliveries')
-        .select('id,status,pickup_address,delivery_address,delivery_fee,distance_meters,timeout_expires_at')
+        .select('id,status,pickup_address,delivery_fee,distance_meters,timeout_expires_at')
         .eq('rider_id', riderId)
         .in('status', ['pending_dispatch', 'accepted', 'picked_up'])
         .order('updated_at', { ascending: false })
@@ -138,7 +128,7 @@ export function useRiderTracking(riderId: string | undefined) {
       busy = true
       try {
         const { data, error } = await supabase.from('deliveries')
-          .select('id,status,pickup_address,delivery_address,delivery_fee,distance_meters,timeout_expires_at')
+          .select('id,status,pickup_address,delivery_fee,distance_meters,timeout_expires_at')
           .eq('rider_id', riderId).in('status', ['pending_dispatch','accepted','picked_up'])
           .order('updated_at', { ascending: false }).limit(1)
         if (cancelled || error) return

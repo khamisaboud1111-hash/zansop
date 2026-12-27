@@ -6,7 +6,8 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
 import { useSeller } from '@/hooks/useSeller'
-import { slugify } from '@/utils'
+import ShareButton from '@/components/shared/ShareButton'
+import {useLangStore} from '@/store'
 import { getDefaultDeliveryZones } from '@/lib/deliveryZones'
 import { PageLoader } from '@/components/ui'
 import { Camera, MapPin, Clock, Phone, Store, Globe, Save, CheckCircle, AlertCircle, ChevronRight } from 'lucide-react'
@@ -27,6 +28,8 @@ export default function SellerSettingsPage() {
   const { profile, loading: authLoading } = useUser()
   const { seller, loading: sellerLoading, refetch } = useSeller()
 
+  const sw=useLangStore(s=>s.lang)==='sw'
+  const [handle,setHandle]=useState('')
   const [saving, setSaving] = useState(false)
   const [editField, setEditField] = useState<string | null>(null)
   const [fieldValue, setFieldValue] = useState('')
@@ -98,10 +101,14 @@ export default function SellerSettingsPage() {
 
   async function saveField() {
     if (!editField || !seller) return
+    if (editField==='store_slug'&&!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(fieldValue.trim())){
+      toast.error(sw?'Tumia herufi ndogo, namba au vistari 3–30.':'Use 3–30 lowercase letters, numbers or hyphens.')
+      return
+    }
     if (editField === 'store_name' && fieldValue.trim().length < 2) { toast.error('Jina la duka lazima liwe na herufi 2 au zaidi'); return }
     setSaving(true)
     const {error} = await supabase.from('sellers').update({ [editField]: fieldValue.trim() || null, updated_at: new Date().toISOString() }).eq('id', seller.id).select('id').single()
-    if (error) { toast.error('Imeshindwa kuhifadhi mabadiliko'); setSaving(false); return }
+    if (error) { toast.error(error.code==='23505'?(sw?'Jina hili linatumika':'Username already taken'):'Imeshindwa kuhifadhi mabadiliko'); setSaving(false); return }
     await refetch()
     toast.success('Imesasishwa')
     setSaving(false)
@@ -143,7 +150,7 @@ export default function SellerSettingsPage() {
     if (!profile || fieldValue.trim().length < 2) return
     setSaving(true)
     try {
-      const response=await fetch('/api/sellers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store_name:fieldValue.trim(),whatsapp_number:profile.phone??''})})
+      const response=await fetch('/api/sellers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({store_name:fieldValue.trim(),handle,whatsapp_number:whatsapp.trim()})})
       const result=await response.json()
       if(!response.ok)throw new Error(result.error||'Imeshindwa kutengeneza duka')
     } catch(err:any){toast.error(err?.message||'Imeshindwa kutengeneza duka');setSaving(false);return}
@@ -164,7 +171,8 @@ export default function SellerSettingsPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-3xl mx-auto">
-      <h1 className="font-semibold tracking-tight text-2xl text-foreground mb-4">Mipangilio ya Duka</h1>
+      <h1 className="font-semibold tracking-tight text-2xl text-foreground mb-4">{sw?'Mipangilio ya Duka':'Store settings'}</h1>
+      {seller?.status==='approved'&&<div className="mb-4 flex items-center justify-between gap-2"><Link href={'/sellers/'+seller.store_slug} className="truncate font-semibold underline">@{seller.store_slug}</Link><ShareButton path={'/sellers/'+seller.store_slug} title={seller.store_name} label/></div>}
 
       {seller?.status === 'pending' && <p className="rounded-xl border border-border p-4 mb-4 text-sm">Duka linasubiri idhini. Unaweza kukamilisha wasifu na <Link className="underline font-semibold" href="/seller/verification">kupakia hati za uthibitisho.</Link></p>}
       {/* Store identity */}
@@ -225,7 +233,7 @@ export default function SellerSettingsPage() {
           {/* Store Details */}
           <SettingsSection
             icon={<Store className="w-5 h-5" />}
-            title="Maelezo ya Duka"
+            title={sw?'Maelezo ya Duka':'Store profile'}
             isOpen={activeSection === 'details'}
             onToggle={() => toggleSection('details')}
           >
@@ -233,7 +241,16 @@ export default function SellerSettingsPage() {
               editing={editField === 'store_name'} editValue={fieldValue}
               onEditValue={setFieldValue} onStartEdit={() => startEdit('store_name', seller.store_name)}
               onSave={saveField} onCancel={cancelEdit} saving={saving} />
-            <SettingsRow label="Maelezo" value={seller.description || '—'}
+            <SettingsRow label={sw?'Jina la mtumiaji':'Store username'} value={'@'+seller.store_slug}
+              editing={editField==='store_slug'} editValue={fieldValue}
+              onEditValue={setFieldValue} onStartEdit={()=>startEdit('store_slug',seller.store_slug)}
+              onSave={saveField} onCancel={cancelEdit} saving={saving}/>
+            <p className="px-4 pb-2 text-xs text-muted-foreground">{sw?'Ukibadilisha jina hili viungo vya zamani havitafunguka.':'Changing your username breaks links you already shared.'}</p>
+            <SettingsRow label={sw?'Eneo la duka':'Store area'} value={seller.location_area||'—'}
+              editing={editField==='location_area'} editValue={fieldValue}
+              onEditValue={setFieldValue} onStartEdit={()=>startEdit('location_area',seller.location_area??'')}
+              onSave={saveField} onCancel={cancelEdit} saving={saving}/>
+            <SettingsRow label="Maelezo"  value={seller.description || '—'}
               editing={editField === 'description'} editValue={fieldValue}
               onEditValue={setFieldValue} onStartEdit={() => startEdit('description', seller.description ?? '')}
               onSave={saveField} onCancel={cancelEdit} saving={saving} textarea />
@@ -356,12 +373,14 @@ export default function SellerSettingsPage() {
         /* Create store form */
         <div className="card rounded-2xl overflow-hidden">
           <div className="px-4 py-4 space-y-3">
-            <p className="text-sm font-semibold text-ink-900">Jina gani la duka lako?</p>
+            <p className="text-sm font-semibold text-ink-900">{sw?'Jina gani la duka lako?':'What is your store called?'}</p>
             <input value={fieldValue} onChange={(e) => setFieldValue(e.target.value)}
               className="input text-sm" placeholder="mf. Spice Island Store" autoFocus />
+            <label className="block text-sm">{sw?'Jina la mtumiaji (hiari)':'Store username (optional)'}<input className="input mt-1" autoCapitalize="none" placeholder="@bahari" value={handle} onChange={e=>setHandle(e.target.value)}/></label>
+            <label className="block text-sm">{sw?'WhatsApp ya biashara (hadharani)':'Public business WhatsApp'}<input className="input mt-1" type="tel" value={whatsapp} onChange={e=>setWhatsapp(e.target.value)}/></label>
             <button onClick={handleCreateStore} disabled={saving || fieldValue.trim().length < 2}
               className="btn-primary w-full justify-center py-2.5 text-sm">
-              {saving ? 'Inaunda...' : 'Unda Duka'}
+              {saving ? (sw?'Inaunda...':'Creating…') : (sw?'Unda Duka':'Create store')}
             </button>
           </div>
         </div>

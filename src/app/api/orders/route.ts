@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
+import {supportsDelivery,onlinePaymentReady,type DeliveryListing} from '@/lib/checkout/availability'
 import { checkoutOrderSchema } from '@/lib/checkout/schema'
 
 export async function GET(req: NextRequest) {
@@ -28,6 +29,19 @@ export async function POST(req: NextRequest) {
   const parsed = checkoutOrderSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid order details' }, { status: 400 })
   const body = parsed.data
+
+  if(body.payment_method!=='cod'&&(!onlinePaymentReady()||!user.email)){
+    return NextResponse.json({error:'Online payments are unavailable. Choose cash on delivery.'},{status:503})
+  }
+  // Check fulfilment again at submission. The RPC remains authoritative for
+  // stock, totals and idempotency, including retries after selling the last unit.
+  const listings=await supabase.from('products')
+    .select('id,delivery_available,seller:sellers(status,latitude,longitude,delivery_zones)')
+    .in('id',body.items.map(i=>i.product_id))
+  if(listings.error)return NextResponse.json({error:'Could not verify delivery availability.'},{status:503})
+  if(listings.data?.some(p=>!supportsDelivery(p as unknown as DeliveryListing,body.delivery_zone))){
+    return NextResponse.json({error:'Delivery unavailable. Please refresh your bag.',code:'NO_DELIVERY'},{status:409})
+  }
 
   // The entire order (price/seller re-read, stock locking, inserts, stock
   // decrements, tracking, commissions, notifications) runs atomically inside

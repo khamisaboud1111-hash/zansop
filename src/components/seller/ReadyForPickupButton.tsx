@@ -60,21 +60,22 @@ export default function ReadyForPickupButton({ orderId, sellerId, sellerLatitude
   }, [dispatch.deliveryId, supabase])
 
   useEffect(() => {
-    if (dispatch.status !== 'pending_dispatch' || !dispatch.deliveryId) return
-    let busy = false, cancelled = false
-    const timer = setInterval(async () => {
-      if (busy) return
+    if (!dispatch.deliveryId || !['pending_dispatch','accepted','no_rider'].includes(dispatch.status)) return
+    let cancelled = false, busy=false
+    const timer=setInterval(async()=>{
+      if (busy || document.hidden) return
       busy=true
       try {
-        const res=await fetch('/api/delivery/check-timeout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delivery_id:dispatch.deliveryId})})
-        if(res.ok){
-          const json=await res.json()
-          if(!cancelled&&json.expired&&!json.rider_found) setDispatch(d=>({...d,status:'no_rider'}))
-        }
-      } catch {} finally {busy=false}
-    },4000)
+        const {data,error}=await supabase.from('deliveries').select('id,status,rider_id,timeout_expires_at')
+          .eq('id',dispatch.deliveryId).eq('seller_id',sellerId).maybeSingle()
+        if(cancelled||error||!data)return
+        if(data.status==='pending_dispatch'&&data.timeout_expires_at&&Date.parse(data.timeout_expires_at)<=Date.now()){
+          setDispatch({deliveryId:data.id,status:'no_rider'})
+        }else setDispatch(normalizeStatus(data))
+      } finally {busy=false}
+    },10000)
     return ()=>{cancelled=true;clearInterval(timer)}
-  },[dispatch.deliveryId,dispatch.status])
+  },[dispatch.deliveryId,dispatch.status,sellerId,supabase])
 
   async function handleDispatch() {
     if (salesLocationMissing || dispatch.status === 'searching' || lookupError) return

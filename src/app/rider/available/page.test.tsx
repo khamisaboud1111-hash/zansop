@@ -33,7 +33,7 @@ describe('driver board',()=>{
  it('shows the delivery route and disables claim while the rider has an active job',async()=>{
    render(<RiderAvailablePage/>)
    await screen.findByText('Market entrance')
-   expect(screen.getByText('Customer house near mosque')).toBeInTheDocument()
+   expect(screen.queryByText('Customer house near mosque')).not.toBeInTheDocument()
    expect(screen.getByRole('button',{name:'Accept'})).toBeDisabled()
  })
  it('claims available delivery and returns to active trip dashboard',async()=>{

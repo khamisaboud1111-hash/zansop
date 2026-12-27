@@ -26,7 +26,7 @@ export function useWishlist(productId: string) {
         .select('id')
         .eq('user_id', user.id)
         .eq('product_id', productId)
-        .single()
+        .maybeSingle()
 
       if(error && error.code!=='PGRST116')throw error
       setIsWishlisted(!!data)

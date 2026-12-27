@@ -1,64 +1,101 @@
 'use client'
-
+import {useState} from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight, ArrowUpRight, ShoppingBag, PackageCheck, MapPin, Store, Truck, ChevronRight, Grid2X2, Sprout, Shirt, Utensils, Paintbrush, Zap, Armchair, Sparkles, Wheat } from 'lucide-react'
-import { useLangStore } from '@/store'
-import type { Product } from '@/types'
-import type { HomeStats } from '@/components/home/HeroSection'
-import type { Language } from '@/i18n/translations'
+import {useRouter} from 'next/navigation'
+import {ArrowRight, BadgeCheck, ChevronDown, ChevronLeft, ChevronRight, Heart, LayoutGrid, MapPin, Package, ShoppingBag, Store, Rows2, Check} from 'lucide-react'
+import {useCartStore,useLangStore} from '@/store'
+import {useWishlist} from '@/hooks/useWishlist'
+import {t} from '@/i18n/translations'
+import type {Product} from '@/types'
+import {formatTZS,cn} from '@/utils'
+import ShareButton from '@/components/shared/ShareButton'
+import {Sheet,SheetTrigger,SheetTitle,SheetDescription,SheetContent,SheetClose} from '@/components/ui/sheet'
 import ProductCard from '@/components/product/ProductCard'
 import Footer from '@/components/layout/Footer'
 
 interface Props {
-  stats: HomeStats
-  featuredSellers: any[]
-  recentProducts: Product[]
-  categories: any[]
-  testimonials: any[]
-  lang: Language
-}
-const categoryIcons: Record<string, typeof Grid2X2> = {
-  spices: Sprout, fashion: Shirt, food: Utensils, crafts: Paintbrush,
-  electronics: Zap, home: Armchair, beauty: Sparkles, agriculture: Wheat,
+ products:Product[]
+ categories:{slug:string;name_sw:string;name_en:string}[]
+ areas:string[]
+ area:string
+ category:string
+ page:number
+ hasNext:boolean
+ failed:boolean
 }
 
-export function HomePageClient({ stats, featuredSellers, recentProducts, categories }: Props) {
-  const lang = useLangStore(s => s.lang)
-  const sw = lang === 'sw'
-  const products = recentProducts.filter(p => p.stock_quantity > 0)
-  const visible = products.length ? products : recentProducts
-  return <>
-    <div className="page-container pb-5 pt-5 sm:pt-7">
-      <section className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-5 sm:pb-6">
-        <div>
-          <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><MapPin className="size-3.5" aria-hidden/> Zanzibar, Tanzania</div>
-          <h1 className="text-3xl font-semibold leading-tight tracking-[-.045em] text-foreground sm:text-4xl">{sw?'Soko lako, karibu nawe.':'Your local marketplace.'}</h1>
-          <p className="mt-1 max-w-lg text-sm text-muted-foreground">{sw?'Chagua bidhaa kutoka maduka ya Zanzibar.':'Shop products from stores across Zanzibar.'}</p>
-        </div>
-        <Link href="/sellers" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-primary"><Store className="size-4"/>{sw?'Maduka':'Find stores'}<ChevronRight className="size-4"/></Link>
-      </section>
-      <section className="mt-5" aria-label={sw?'Kategoria':'Categories'}>
-        <div className="flex items-center justify-between"><h2 className="text-base font-semibold">{sw?'Kategoria':'Categories'}</h2><Link href="/search" className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-primary">{sw?'Ona zote':'View all'} <ChevronRight className="size-4"/></Link></div>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-4 md:grid-cols-8">
-          {categories.slice(0,8).map(c => { const Icon = categoryIcons[c.slug] ?? Grid2X2; return <Link key={c.id} href={`/search?category=${encodeURIComponent(c.slug)}`} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-border bg-card p-2.5 text-center transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-primary sm:py-4">
-            <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary transition-transform motion-safe:group-active:scale-95 sm:size-12"><Icon className="size-5 sm:size-6" strokeWidth={1.75}/></span>
-            <span className="line-clamp-2 text-xs font-semibold leading-tight sm:text-sm">{sw?(c.name_sw ?? c.name_en):(c.name_en ?? c.name_sw)}</span>
-          </Link> })}
-        </div>
-      </section>
-      <section className="mt-7 sm:mt-9">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div><h2 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{sw?'Bidhaa sokoni':'Shop the marketplace'}</h2><p className="mt-1 text-sm text-muted-foreground">{stats.products_available>0?`${stats.products_available} ${sw?'bidhaa':'products'}`:(sw?'Bidhaa mpya':'New arrivals')}</p></div>
-          <Link href="/search?sort=newest" className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary">{sw?'Ona zote':'View all'}<ArrowRight className="size-4"/></Link>
-        </div>
-        {visible.length?<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:gap-4">{visible.map(p=><ProductCard key={p.id} product={p}/>)}</div>:<div className="rounded-xl border border-border bg-card p-10 text-center"><ShoppingBag className="mx-auto mb-3 size-8 text-muted-foreground"/><p className="font-semibold">{sw?'Hakuna bidhaa kwa sasa.':'No products available right now.'}</p><Link href="/search" className="mt-3 inline-block text-sm font-semibold text-primary">{sw?'Jaribu kutafuta':'Try searching'}</Link></div>}
-        {visible.length>0&&<Link href="/search" className="mx-auto mt-6 flex min-h-12 max-w-sm items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold hover:border-primary">{sw?'Vinjari bidhaa zote':'Browse all products'}<ArrowRight className="size-4"/></Link>}
-      </section>
-      {featuredSellers.length>0&&<section className="mt-9"><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-2xl font-semibold tracking-tight">{sw?'Maduka ya karibu':'Local stores'}</h2><Link href="/sellers" className="text-sm font-semibold text-primary">{sw?'Ona yote':'View all'} →</Link></div><div className="grid gap-3 sm:grid-cols-3">{featuredSellers.map(s=><Link key={s.id} href={`/sellers/${s.store_slug}`} className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 hover:border-primary"><div className="relative grid size-12 place-items-center overflow-hidden rounded-lg bg-muted">{s.logo_url?<Image src={s.logo_url} alt="" fill className="object-cover" sizes="48px"/>:<Store className="size-5"/>}</div><div className="min-w-0 flex-1"><p className="truncate font-semibold">{s.store_name}</p><p className="text-xs text-muted-foreground">{sw?'Tembelea duka':'Visit store'}</p></div><ArrowUpRight className="size-4 shrink-0"/></Link>)}</div></section>}
-      <section className="mt-9 grid divide-y divide-border rounded-xl border border-border bg-card px-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {([{href:'/help/shipping',Icon:Truck,title:sw?'Usafirishaji':'Delivery',description:sw?'Maeneo na gharama.':'Zones and costs.'},{href:'/orders',Icon:PackageCheck,title:sw?'Fuatilia maagizo':'Track orders',description:sw?'Ona hali ya agizo lako.':'See your order status.'},{href:'/contact',Icon:MapPin,title:sw?'Msaada':'Local help',description:sw?'Wasiliana nasi.':'Contact our team.'}]).map(({href,Icon,title,description})=><Link key={href} href={href} className="flex items-center gap-3 py-5 sm:px-4"><Icon className="size-5 shrink-0 text-primary"/><div className="flex-1"><p className="font-semibold">{title}</p><p className="text-sm text-muted-foreground">{description}</p></div><ChevronRight className="size-4 text-muted-foreground"/></Link>)}
-      </section>
-    </div><Footer/>
-  </>
+export function HomePageClient({products,categories,areas,area,category,page,hasNext,failed}:Props){
+ const sw=useLangStore(s=>s.lang)==='sw'
+ const [grid,setGrid]=useState(false)
+ const router=useRouter()
+ function href(a=area,c=category,n=1){
+ const q=new URLSearchParams()
+ if(a)q.set('area',a)
+ if(c)q.set('category',c)
+ if(n>1)q.set('page',String(n))
+ return q.size?'/?'+q:'/'
+ }
+ const all=[{slug:'',name_sw:'Zote',name_en:'All'},...categories]
+ return <><main className="page-container pb-10">
+ <div className="flex items-center justify-between gap-3 pt-3 sm:pt-6">
+ <h1 className="font-display text-[26px] font-extrabold tracking-[-.045em] sm:text-4xl">{sw?'Sokoni':'Discover'}</h1>
+ <Sheet><SheetTrigger className="flex min-h-11 min-w-0 items-center gap-1.5 text-sm font-bold text-[#0b6253] dark:text-brand-300"><MapPin className="size-4 shrink-0"/><span className="truncate">{area||'Zanzibar'}</span><ChevronDown className="size-4 shrink-0"/></SheetTrigger>
+ <SheetContent side="bottom" className="mx-auto max-h-[80dvh] max-w-lg overflow-auto rounded-t-3xl p-6 pb-10">
+ <SheetTitle>{sw?'Maduka ya eneo gani?':'Shop by area'}</SheetTitle>
+ <SheetDescription className="mb-4 mt-1">{sw?'Chagua eneo la duka. Utaweka anwani ya kupokea wakati wa kuagiza.':'Filter by store location. Choose your delivery address at checkout.'}</SheetDescription>
+ <SheetClose asChild><Link href="/map" className="flex min-h-14 items-center gap-2 border-b border-border font-semibold"><MapPin className="size-5"/>{sw?'Tazama maduka kwenye ramani':'Explore stores on the map'}</Link></SheetClose>
+ {['',...areas].map(a=><SheetClose asChild key={a}><Link href={href(a)} className="flex min-h-14 items-center justify-between border-b border-border font-semibold">{a||(sw?'Zanzibar yote':'All Zanzibar')}{a===area&&<Check className="size-5"/>}</Link></SheetClose>)}
+ </SheetContent></Sheet>
+ </div>
+ <div className="mb-2 mt-1 flex items-center gap-2 sm:mb-5 sm:mt-4">
+ <nav aria-label={sw?'Kategoria':'Categories'} className="scrollbar-hide flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
+ {all.map(c=><Link key={c.slug} href={href(area,c.slug)} aria-current={category===c.slug?'page':undefined} className={cn('inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition-colors',category===c.slug?'bg-[#09493f] text-white dark:bg-brand-300 dark:text-ink-900':'border border-border bg-card hover:border-primary')}>{sw?c.name_sw:c.name_en}</Link>)}
+ </nav>
+ <button type="button" aria-label={grid?(sw?'Onyesha machapisho':'Show feed'):(sw?'Onyesha gridi':'Show grid')} onClick={()=>setGrid(!grid)} className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-muted">{grid?<Rows2 className="size-5"/>:<LayoutGrid className="size-5"/>}</button>
+ </div>
+ {failed?<section role="alert" className="py-16 text-center"><p>{sw?'Bidhaa hazikupakia.':'Could not load products.'}</p><button className="btn-primary mt-3" onClick={()=>router.refresh()}>{sw?'Jaribu tena':'Retry'}</button></section>:!products.length?<section className="py-16 text-center"><Package className="mx-auto mb-4 size-9 text-muted-foreground"/><h2 className="text-xl">{sw?'Hakuna bidhaa zinazopatikana hapa kwa sasa.':'No items available here right now.'}</h2><Link className="btn-primary mt-5" href={area||category||page>1?'/':'/sellers'}>{area||category||page>1?(sw?'Futa vichujio':'Clear filters'):(sw?'Maduka':'Stores')}</Link></section>:
+ <div className={grid?'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4':'grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6'}>
+ {products.map((p,i)=>grid?<ProductCard key={p.id} product={p}/>:<Post key={p.id} product={p} first={i===0}/>)}
+ </div>}
+ <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold">
+ {page>1&&<Link className="btn-secondary" href={href(area,category,page-1)}><ChevronLeft className="size-4"/>{sw?'Nyuma':'Previous'}</Link>}
+ {hasNext&&<Link className="btn-primary" href={href(area,category,page+1)}>{sw?'Bidhaa zaidi':'More products'}<ArrowRight className="size-4"/></Link>}
+ <Link href="/sellers" className="flex min-h-11 items-center gap-2 px-3"><Store className="size-4"/>{sw?'Maduka':'Stores'}</Link>
+ <Link href="/register?type=seller" className="flex min-h-11 items-center gap-2">{sw?'Uza hapa':'Start selling'}<ArrowRight className="size-4"/></Link>
+ </div></main><Footer/></>
+}
+
+function Post({product:p,first}:{product:Product;first:boolean}){
+ const lang=useLangStore(s=>s.lang),sw=lang==='sw'
+ const router=useRouter()
+ const seller=p.seller!
+ const path='/products/'+p.slug
+ const {isWishlisted,toggleWishlist,loading}=useWishlist(p.id)
+ const add=useCartStore(s=>s.addItem)
+ const ready=useCartStore(s=>s.hasHydrated)
+ const quantity=useCartStore(s=>s.items.find(i=>i.product.id===p.id)?.quantity??0)
+ const [index,setIndex]=useState(0)
+ const [broken,setBroken]=useState(false)
+ const photos=[...(p.images??[])].sort((a,b)=>Number(b.is_primary)-Number(a.is_primary)||a.sort_order-b.sort_order)
+ const area=seller.location_area||p.location_area
+ function change(i:number){setBroken(false);setIndex((i+photos.length)%photos.length)}
+ return <article className="min-w-0 overflow-hidden rounded-[22px] border border-black/[.065] bg-card shadow-[0_4px_16px_-12px_rgba(10,59,43,.22)] dark:border-border">
+ <header className="flex items-center gap-1 py-2 pl-3 pr-1.5"><Link href={'/sellers/'+seller.store_slug} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5">
+ <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#d9f3e8] font-display text-lg font-extrabold text-[#09493f]">{seller.logo_url?<Image src={seller.logo_url} fill sizes="40px" alt="" className="object-cover"/>:seller.store_name[0]}</span>
+ <span className="min-w-0"><span className="flex items-center gap-1 text-[15px] font-bold leading-5"><span className="truncate">{seller.store_name}</span>{seller.national_id_verified&&<BadgeCheck className="size-4 shrink-0 text-teal-600"/>}</span><span className="block truncate text-xs text-muted-foreground">{area||'@'+seller.store_slug}</span></span></Link><ShareButton path={path} title={p.name}/></header>
+ <div className="relative aspect-[6/5] overflow-hidden bg-muted sm:aspect-square">
+ <Link href={path} aria-label={p.name} className="absolute inset-0 grid place-items-center">
+ {photos[index]?.url&&!broken?<Image src={photos[index].url} alt={p.name} fill priority={first} sizes="(max-width:639px) 94vw,(max-width:1023px) 48vw,400px" className="object-cover" onError={()=>setBroken(true)}/>:<Package className="size-12 text-muted-foreground"/>}
+ </Link>
+ {photos.length>1&&<><span className="absolute right-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-xs font-semibold tabular-nums text-white" aria-live="polite">{index+1} / {photos.length}</span>
+ {[-1,1].map(d=><button key={d} aria-label={d===1?(sw?'Picha inayofuata':'Next photo'):(sw?'Picha iliyopita':'Previous photo')} onClick={()=>change(index+d)} className={cn('absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white',d===1?'right-2':'left-2')}>{d===1?<ChevronRight/>:<ChevronLeft/>}</button>)}</>}
+ </div>
+ <div className="p-4"><div className="flex items-start justify-between gap-2">
+ <Link href={path} className="min-w-0"><h2 className="line-clamp-2 break-words text-lg font-bold leading-tight tracking-tight">{p.name}</h2><div className="mt-1 flex flex-wrap items-center gap-x-2"><span className="text-[19px] font-bold tabular-nums tracking-tight text-[#09493f] dark:text-brand-300">{formatTZS(p.price,lang)}</span>{Number(p.compare_at_price)>p.price&&<del className="text-sm text-muted-foreground">{formatTZS(p.compare_at_price!,lang)}</del>}</div></Link>
+ <button aria-label={t('wishlist',lang)+' · '+p.name} aria-pressed={isWishlisted} disabled={loading} onClick={()=>toggleWishlist()} className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-muted"><Heart className={cn('size-6',isWishlisted&&'fill-rose-600 text-rose-600')}/></button></div>
+ {p.description&&<p className="mt-1.5 line-clamp-1 sm:line-clamp-2 break-words text-sm leading-5 text-muted-foreground">{p.description}</p>}
+ <div className="mt-3 flex gap-2"><button disabled={!ready||quantity>=p.stock_quantity} aria-label={t('addToCart',lang)+' · '+p.name} onClick={()=>add(p)} className="flex min-h-12 min-w-14 items-center justify-center gap-2 rounded-full border border-border bg-muted px-4 font-bold motion-safe:active:scale-95"><ShoppingBag className="size-5"/>{quantity||'+'}</button>
+ <button disabled={!ready} onClick={()=>{if(!quantity)add(p);router.push('/checkout?seller='+encodeURIComponent(p.seller_id))}} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#09493f] px-2 text-[15px] font-bold text-white hover:bg-[#07362e] motion-safe:active:scale-[.98]">{quantity?(sw?'Kagua agizo':'Review order'):(sw?'Nunua sasa':'Buy now')}<ArrowRight className="size-4"/></button></div>
+ </div></article>
 }

@@ -1,4 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server'
+import {cookies} from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import Image from 'next/image'
 import { Package } from 'lucide-react'
@@ -11,7 +12,7 @@ import PayNowButton from '@/components/order/PayNowButton'
 import DeliveryRatingSection from '@/components/delivery/DeliveryRatingSection'
 import OrderReviewSection from '@/components/reviews/OrderReviewSection'
 import OrderLiveMapSection from '@/components/delivery/OrderLiveMapSection'
-import { WhatsAppTrackingButton } from '@/components/order/WhatsAppTrackingButton'
+
 
 export default async function OrderPage({ params }: { params: { id: string } }) {
   const supabase = createServerClient()
@@ -42,7 +43,9 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
   }
 
   const zone = DELIVERY_ZONES[order.delivery_zone as keyof typeof DELIVERY_ZONES]
-  const payment = PAYMENT_METHODS.find((p) => p.id === order.payment_method)
+  const sw=cookies().get('lang')?.value!=='en'
+  const payment=order.payment_method==='cod'?(sw?'Lipa ukipokea':'Cash on delivery'):
+    order.payment_reference?.startsWith('zanshop-')?(sw?'Malipo ya mtandaoni':'Online payment'):PAYMENT_METHODS.find(p=>p.id===order.payment_method)?.label
 
   return (
     <main className="pb-20 sm:pb-8 min-h-screen">
@@ -62,6 +65,9 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
           <OrderTracker currentStatus={order.status} tracking={order.tracking} />
         </div>
 
+        {!['delivered','cancelled','refunded'].includes(order.status)&&
+          <OrderLiveMapSection key={order.id} orderId={order.id} status={order.status} paid={order.payment_confirmed}/>
+        }
         {/* Items */}
         <div className="bg-card border border-border rounded-2xl p-4 mb-4">
           <h2 className="font-semibold text-sm text-foreground mb-4"><LText k="items" /> ({order.items?.length})</h2>
@@ -107,10 +113,10 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
           </div>
           <div className="bg-card border border-border rounded-2xl p-4">
             <h2 className="font-semibold text-xs text-muted-foreground uppercase tracking-wide mb-2"><LText k="payment" /></h2>
-            <p className="font-semibold text-sm text-foreground">{payment?.label ?? order.payment_method}</p>
-            {order.payment_reference && <p className="text-xs text-muted-foreground mt-1">Ref: {order.payment_reference}</p>}
+            <p className="font-semibold text-sm text-foreground">{payment ?? order.payment_method}</p>
+            {order.payment_reference && <p className="break-all text-xs text-muted-foreground mt-1">Ref: {order.payment_reference}</p>}
             <span className={`mt-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${order.payment_confirmed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
-              <LText k={order.payment_confirmed ? 'confirmed' : 'pending'} />
+              {!order.payment_confirmed&&order.payment_method==='cod'&&order.status==='delivered'?(sw?'Malipo hayajathibitishwa':'Payment unverified'):<LText k={order.payment_confirmed ? 'confirmed' : 'pending'} />}
             </span>
             {!order.payment_confirmed && order.payment_method !== 'cod' && !['cancelled','refunded','delivered'].includes(order.status) && (
               <div>
@@ -118,20 +124,6 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
               </div>
             )}
           </div>
-        </div>
-
-        {order.status === 'out_for_delivery' && (
-          <OrderLiveMapSection orderId={order.id} />
-        )}
-
-        {/* WhatsApp tracking - large touch target for outdoor use */}
-        <div className="mt-4">
-          <WhatsAppTrackingButton orderId={order.id} phone={order.delivery_phone} total={order.total_amount} variant="customer" />
-          <p className="text-xs text-center text-muted-foreground mt-2">
-            <LText k="whatsappTrackingHint" /> {/* fallback if key missing */}
-            {order.delivery_phone ? '' : ''}
-            Pata taarifa kwa WhatsApp — share tracking na familia
-          </p>
         </div>
 
         {order.status === 'delivered' && (

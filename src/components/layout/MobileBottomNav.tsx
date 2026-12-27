@@ -23,21 +23,21 @@ export default function MobileBottomNav() {
   if(pathname === '/checkout' || pathname.startsWith('/products/')) return null
   return (
     <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border safe-bottom">
-      <div className="flex items-center justify-around h-14">
+      <div className="flex items-center justify-around h-[60px]">
         {LINKS.map((link) => {
           const Icon = link.icon
           const active = link.href === '/' ? pathname === '/' : pathname.startsWith(link.href)
           return (
             <Link
-              key={link.href}
+              key={link.href} aria-current={active?'page':undefined}
               href={link.href}
               className={cn(
                 'flex flex-col items-center justify-center gap-0.5 min-w-0 flex-1 h-full transition-colors',
-                active ? 'text-brand-600 dark:text-brand-300' : 'text-ink-400 dark:text-ink-500 hover:text-ink-600 dark:hover:text-ink-300'
+                active ? 'text-brand-600 dark:text-brand-300' : 'text-ink-600 dark:text-ink-300 hover:text-ink-600 dark:hover:text-ink-300'
               )}
             >
-              <span className="relative"><Icon className={cn('w-5 h-5 transition-transform', active && 'scale-110')} />{link.href==='/cart'&&count>0&&<span className="absolute -right-2 -top-2 grid size-4 place-items-center rounded-full bg-[#17483c] text-[10px] font-bold text-white">{Math.min(count,99)}</span>}</span>
-              <span className="text-[10px] font-medium leading-tight text-center truncate max-w-full">{t(link.labelKey, lang)}</span>
+              <span className="relative"><Icon className={cn('w-[22px] h-[22px] motion-safe:transition-transform', active && 'scale-110')} />{link.href==='/cart'&&count>0&&<span className="absolute -right-2 -top-2 grid size-4 place-items-center rounded-full bg-[#17483c] text-[10px] font-bold text-white">{Math.min(count,99)}</span>}</span>
+              <span className="text-[11px] font-semibold leading-tight text-center truncate max-w-full">{t(link.labelKey, lang)}</span>
             </Link>
           )
         })}

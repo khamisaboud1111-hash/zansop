@@ -131,15 +131,15 @@ const config: Config = {
   		},
   		fontFamily: {
   			sans: [
-  				'var(--font-inter)',
-  				'Inter',
+				'var(--font-body)',
+				'DM Sans',
   				'system-ui',
   				'sans-serif'
   			],
   			display: [
   				'var(--font-display)',
-  				'Poppins',
-  				'var(--font-inter)',
+				'Manrope',
+				'var(--font-body)',
   				'sans-serif'
   			]
   		},

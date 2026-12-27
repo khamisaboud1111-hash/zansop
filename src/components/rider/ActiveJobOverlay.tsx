@@ -47,12 +47,12 @@ export default function ActiveJobOverlay({ offer, onAccept, onDecline }: Props) 
             <Dialog.Title className="text-xl font-bold">{sw ? 'Safari mpya' : 'New delivery'}</Dialog.Title>
             {secondsLeft !== null && <span className={`inline-flex gap-1 items-center font-mono text-sm font-semibold ${secondsLeft <= 10 ? 'text-red-300' : 'text-neutral-300'}`} aria-label={sw ? 'Sekunde zilizobaki' : 'Seconds remaining'}><Clock className="w-4 h-4"/>{secondsLeft}s</span>}
           </div>
-          <Dialog.Description className="text-sm text-neutral-400 mt-1">{sw ? 'Angalia njia kabla ya kukubali.' : 'Review the route before accepting.'}</Dialog.Description>
+          <Dialog.Description className="text-sm text-neutral-400 mt-1">{sw ? 'Angalia eneo la kuchukua na malipo kabla ya kukubali.' : 'Check the pickup and fee before accepting.'}</Dialog.Description>
           {secondsLeft !== null && <div role="progressbar" aria-label={sw ? 'Muda uliobaki' : 'Time remaining'} aria-valuemin={0} aria-valuemax={30} aria-valuenow={Math.min(secondsLeft,30)} className="mt-4 h-1 rounded-full bg-neutral-800 overflow-hidden"><div style={{ width: `${Math.min(100, secondsLeft / 30 * 100)}%` }} className={`h-full motion-safe:transition-[width] motion-safe:duration-1000 ${secondsLeft <= 10 ? 'bg-red-400' : 'bg-brand-400'}`}/></div>}
           <strong className="text-3xl font-display font-bold block mt-4">{formatTZS(offer.delivery_fee)}</strong><p className="text-xs text-neutral-400">{sw ? 'Malipo ya safari' : 'Delivery fee'}</p>
           <ol className="my-5 space-y-4">
             <li className="flex gap-3"><MapPin className="w-5 h-5 shrink-0 text-brand-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{sw ? 'Mahali pa kuchukua' : 'Pickup'}</p><p className="text-base font-medium break-words">{offer.pickup_address}</p></div></li>
-            <li className="flex gap-3"><Navigation className="w-5 h-5 shrink-0 text-neutral-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{sw ? 'Mahali pa kufikisha' : 'Delivery'}</p><p className="text-base font-medium break-words">{offer.delivery_address}</p></div></li>
+            <li className="flex gap-3"><Navigation className="w-5 h-5 shrink-0 text-neutral-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{sw ? 'Mahali pa kufikisha' : 'Delivery'}</p><p className="text-base font-medium break-words">{sw?'Anwani itaonekana ukikubali':'Address available after acceptance'}</p></div></li>
           </ol>
           {expired && <p role="status" className="text-sm text-amber-300 mb-3">{sw ? 'Muda umeisha.' : 'Offer expired.'}</p>}
           {error && <p role="alert" className="text-sm text-red-300 mb-3">{sw ? 'Imeshindikana. Angalia mtandao na ujaribu tena.' : 'Could not confirm. Check your connection and try again.'}</p>}

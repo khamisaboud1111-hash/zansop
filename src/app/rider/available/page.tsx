@@ -15,7 +15,7 @@ import toast from 'react-hot-toast'
 interface Delivery {
   id: string
   pickup_address: string
-  delivery_address: string
+
   delivery_fee: number
   delivery_type: 'express' | 'standard'
 }
@@ -44,7 +44,7 @@ export default function RiderAvailablePage() {
       if (expiryError) throw expiryError
       const [rider, jobs, active] = await Promise.all([
         supabase.from('rider_profiles').select('is_verified,is_online,account_status').eq('id', profile.id).single(),
-        supabase.from('deliveries').select('id,pickup_address,delivery_address,delivery_fee,delivery_type').eq('status', 'pending_dispatch').is('rider_id', null).order('created_at', { ascending: false }).limit(50),
+        supabase.from('deliveries').select('id,pickup_address,delivery_fee,delivery_type').eq('status', 'pending_dispatch').is('rider_id', null).order('created_at', { ascending: false }).limit(50),
         supabase.from('deliveries').select('id').eq('rider_id', profile.id).in('status', ['pending_dispatch', 'accepted', 'picked_up']).limit(1),
       ])
       if (rider.error || jobs.error || active.error) throw new Error('Unable to read job board')
@@ -57,7 +57,7 @@ export default function RiderAvailablePage() {
   useEffect(() => { void load() }, [load])
   const filtered = useMemo(() => deliveries.filter(d =>
     (filter === 'all' || filter === d.delivery_type) &&
-    (!search.trim() || [d.pickup_address, d.delivery_address].some(s => s?.toLowerCase().includes(search.trim().toLowerCase())))
+    (!search.trim() || [d.pickup_address].some(s => s?.toLowerCase().includes(search.trim().toLowerCase())))
   ), [deliveries, search, filter])
 
   async function accept(id: string) {
@@ -86,9 +86,9 @@ export default function RiderAvailablePage() {
 
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
         {!canAccept && !error && <div role="status" className="flex items-center flex-wrap justify-between gap-3 p-4 rounded-xl bg-neutral-900 border border-neutral-700"><p className="text-sm text-neutral-200 max-w-md">{words('Check your dashboard to go online, verify your account or finish your current delivery before accepting another job.', 'Angalia dashibodi yako ili uende mtandaoni, uthibitishe akaunti au umalize safari ya sasa.')}</p><Link href="/rider/dashboard" className="inline-flex gap-2 items-center text-brand-300 font-semibold min-h-11">{t('navDashboard', lang)} <ArrowRight className="w-4 h-4"/></Link></div>}
-        <label className="relative block"><span className="sr-only">{t('searchPickupDelivery', lang)}</span>
+        <label className="relative block"><span className="sr-only">{words('Search pickup locations','Tafuta mahali pa kuchukua')}</span>
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-400" />
-          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('searchPickupDelivery', lang)} className="w-full min-h-12 rounded-xl bg-neutral-900 border border-neutral-700 pl-12 pr-4 text-white placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"/>
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={words('Search pickup locations','Tafuta mahali pa kuchukua')} className="w-full min-h-12 rounded-xl bg-neutral-900 border border-neutral-700 pl-12 pr-4 text-white placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"/>
         </label>
         <div role="group" aria-label={words('Delivery type', 'Aina ya safari')} className="grid grid-cols-3 gap-1 bg-neutral-900 p-1 rounded-xl">
           {(['all','express','standard'] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn('min-h-11 rounded-lg text-sm font-semibold motion-safe:transition-colors', filter === f ? 'bg-white text-black' : 'text-neutral-300 hover:bg-neutral-800')}>{f === 'all' ? t('all',lang) : f === 'express' ? 'Express' : 'Standard'}</button>)}
@@ -98,7 +98,7 @@ export default function RiderAvailablePage() {
             <div className="flex items-baseline justify-between gap-3"><span className="text-xs font-semibold text-neutral-400 uppercase">{d.delivery_type === 'express' ? 'Express' : 'Standard'}</span><strong className="text-2xl font-display font-bold text-white">{formatTZS(d.delivery_fee)}</strong></div>
             <ol className="space-y-3">
               <li className="flex gap-3 items-start"><MapPin className="h-5 w-5 shrink-0 text-brand-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{t('pickup',lang)}</p><p className="text-base font-medium break-words text-white">{d.pickup_address}</p></div></li>
-              <li className="flex gap-3 items-start"><Navigation className="h-5 w-5 shrink-0 text-neutral-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{t('delivery',lang)}</p><p className="text-base font-medium break-words text-white">{d.delivery_address}</p></div></li>
+              <li className="flex gap-3 items-start"><Navigation className="h-5 w-5 shrink-0 text-neutral-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{t('delivery',lang)}</p><p className="text-base font-medium break-words text-white">{words('Address available after acceptance','Anwani itaonekana ukikubali')}</p></div></li>
             </ol>
             <button onClick={() => accept(d.id)} disabled={!canAccept || Boolean(claiming)} className="min-h-12 w-full flex justify-center items-center gap-2 font-bold bg-white text-black rounded-xl disabled:bg-neutral-800 disabled:text-neutral-400">{claiming === d.id ? words('Accepting…','Inakubali…') : t('accept',lang)} <ArrowRight className="h-4 w-4"/></button>
           </li>)}

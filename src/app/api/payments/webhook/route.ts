@@ -4,7 +4,7 @@ import {createAdminClient} from '@/lib/supabase/admin'
 export async function POST(req:NextRequest){
  if(!isValidWebhookSignature(req.headers.get('verif-hash')))return NextResponse.json({error:'Invalid signature'},{status:401})
  const payload=await req.json().catch(()=>null);const rawId=payload?.data?.id
- if(typeof rawId!=='number'&&typeof rawId!=='string')return NextResponse.json({error:'Invalid transaction'},{status:400})
+ if((typeof rawId!=='number'&&typeof rawId!=='string')||!/^\d{1,20}$/.test(String(rawId)))return NextResponse.json({error:'Invalid transaction'},{status:400})
  const verified=await verifyTransaction(rawId)
  if(!verified.verified)return NextResponse.json({error:'Payment verification failed'},{status:502})
  if(verified.status!=='successful'&&verified.status!=='completed')return NextResponse.json({success:true,confirmed:false})

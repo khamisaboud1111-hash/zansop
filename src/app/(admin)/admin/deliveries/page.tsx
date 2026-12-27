@@ -82,7 +82,12 @@ export default function AdminDeliveriesPage() {
   // If the selected trip is no longer active, keep the monitor truthful.
   useEffect(() => {
     if (!selectedDelivery || loading || error) return
-    if (!riders.some(r=>r.active_delivery_id === selectedDelivery.id)) setSelectedDelivery(null)
+    const match=riders.find(r=>r.active_delivery_id===selectedDelivery.id)
+    if(!match) setSelectedDelivery(null)
+    else if(match.lat!==selectedDelivery.rider?.lat||match.lng!==selectedDelivery.rider?.lng){
+      const point=checkedPoint(match.lat,match.lng)
+      if(point)setSelectedDelivery({...selectedDelivery,rider:point})
+    }
   }, [riders,loading,error,selectedDelivery])
 
   const onlineCount = new Set(riders.map(r=>r.rider_id)).size
@@ -116,7 +121,7 @@ export default function AdminDeliveriesPage() {
             <section className="self-start rounded-xl border border-border bg-card p-3">
               <h2 className="px-1 pb-3 text-sm font-semibold">Ramani ya safari</h2>
               {detailError ? <div role="alert" className="p-5 text-sm text-red-700 dark:text-red-300">{detailError}</div> :
-                selectedDelivery ? <LiveDeliveryMap key={selectedDelivery.id} deliveryId={selectedDelivery.id} pickupLocation={selectedDelivery.pickup} deliveryLocation={selectedDelivery.dropoff} initialRiderLocation={selectedDelivery.rider} /> :
+                selectedDelivery ? <LiveDeliveryMap key={selectedDelivery.id} deliveryId={selectedDelivery.id} pickupLocation={selectedDelivery.pickup} deliveryLocation={selectedDelivery.dropoff} initialRiderLocation={error?null:selectedDelivery.rider} /> :
                   <div className="flex min-h-56 flex-col items-center justify-center rounded-xl bg-muted/50 text-center p-5 text-sm text-muted-foreground"><MapPin className="size-8 mb-3" aria-hidden/>Chagua dereva mwenye safari ili kuona ramani.</div>}
             </section>
           </div>}

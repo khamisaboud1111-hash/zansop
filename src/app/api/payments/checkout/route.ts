@@ -26,9 +26,9 @@ export async function POST(req:NextRequest){
   return NextResponse.json({error:'Payment is already being prepared or is unavailable. Check your order before retrying.'},{status:409})
  }
  const hosted=await createCheckoutLink({orderId:order.id,txRef,amount:order.total_amount,customerEmail:user.email,customerPhone:order.delivery_phone,customerName:order.delivery_name,redirectUrl:getSiteUrl(`/orders/${order.id}`)})
- if(!hosted.success||!hosted.paymentLink){await admin.from('hosted_payment_attempts').update({state:'failed'}).eq('id',attempt.id);return NextResponse.json({error:'Could not open payment provider. Your order is saved; try Pay now from the order.'},{status:502})}
+ if(!hosted.success||!hosted.paymentLink){await admin.from('hosted_payment_attempts').update({state:'failed'}).eq('id',attempt.id).eq('state','creating');return NextResponse.json({error:'Could not open payment provider. Your order is saved; try Pay now from the order.'},{status:502})}
  let link:URL;try{link=new URL(hosted.paymentLink);if(link.protocol!=='https:'||link.hostname!=='checkout.flutterwave.com')throw new Error('Invalid link')}catch{return NextResponse.json({error:'Invalid payment gateway response'},{status:502})}
- const {error:saveError}=await admin.from('hosted_payment_attempts').update({payment_link:link.href,state:'ready'}).eq('id',attempt.id)
+ const {error:saveError}=await admin.from('hosted_payment_attempts').update({payment_link:link.href,state:'ready'}).eq('id',attempt.id).eq('state','creating').select('id').single()
  if(saveError)return NextResponse.json({error:'Unable to record payment. Contact support before retrying.'},{status:500})
  return NextResponse.json({payment_link:link.href})
 }

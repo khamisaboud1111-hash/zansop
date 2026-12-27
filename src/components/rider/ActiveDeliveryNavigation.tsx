@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import * as Dialog from '@radix-ui/react-dialog'
 import { ArrowUpRight, Check, ChevronDown, ChevronUp, Compass, MapPin, Package, Phone, RefreshCw, Navigation } from 'lucide-react'
+import {formatTZS} from '@/utils'
 import { coordinate, getDestination, mapsLink, type GpsState, type RouteState, type DeliveryLeg } from './navigation'
 
 const FullMap = dynamic(
@@ -22,6 +23,9 @@ interface Props {
     delivery_address: string
     customer_name?: string
     customer_phone?: string
+    payment?:{payment_method:string;payment_confirmed:boolean;total_amount:number}
+    paymentUnavailable?:boolean
+    delivery_fee?:number
   }
   sw: boolean
   sharingLocation: boolean
@@ -93,6 +97,9 @@ export default function ActiveDeliveryNavigation({
   const routeOrigin=accurate?gps.point:null
   const txt=(en:string,swahili:string)=>sw?swahili:en
 
+  const payment=delivery.payment
+  const cashDue=payment?.payment_method==='cod'&&!payment.payment_confirmed
+  const unknown=delivery.paymentUnavailable||!!(payment&&!cashDue&&!payment.payment_confirmed)
   const gpsText=gps.status==='ready'
     ? (accurate?txt('GPS ready','GPS tayari'):txt('Weak GPS','GPS dhaifu'))+` ±${Math.round(gps.accuracy)} m`
     : gps.status==='denied'?txt('Location denied','Ruhusa ya eneo imekataliwa')
@@ -174,9 +181,13 @@ export default function ActiveDeliveryNavigation({
                 </div>}
               </div>
               <div className="shrink-0 border-t border-neutral-800 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-                {confirmDelivery && <p role="alert" className="text-sm text-neutral-200 mb-2">{txt('Confirm the goods have been handed to the customer.','Thibitisha kuwa bidhaa zimekabidhiwa kwa mteja.')}</p>}
+                {unknown?<p className="mb-2 text-sm text-amber-200">{txt('Payment status unavailable. Refresh or contact support before handover.','Hali ya malipo haipatikani. Pakia upya au wasiliana na msaada kabla ya kukabidhi.')}</p>:payment&&<div className="mb-2 text-sm">
+                  <p className="font-bold text-emerald-200">{cashDue?txt('Cash due on delivery','Fedha za kupokea ukikabidhi')+' · '+formatTZS(payment.total_amount):txt('Already paid · No cash due','Imelipwa · Usipokee fedha')}</p>
+                  {delivery.delivery_fee!=null&&<p className="text-xs text-neutral-300">{txt('Your delivery fee','Malipo yako ya safari')} · {formatTZS(delivery.delivery_fee)}</p>}
+                </div>}
+                {confirmDelivery && <p role="alert" className="text-sm text-neutral-200 mb-2">{cashDue?txt('Check cash and hand over the goods. This confirms delivery only.','Hakikisha umepokea fedha na kukabidhi bidhaa. Hapa unathibitisha uwasilishaji tu.'):txt('Confirm the goods have been handed to the customer.','Thibitisha kuwa bidhaa zimekabidhiwa kwa mteja.')}</p>}
                 {!online && <p className="text-xs text-amber-300 mb-2">{txt('Reconnect to update the delivery.','Unganisha intaneti ili kusasisha safari.')}</p>}
-                <button type="button" disabled={updating||!online} onClick={onPrimaryAction} className="w-full min-h-12 px-4 rounded-xl bg-white text-neutral-950 font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-emerald-400">
+                <button type="button" disabled={updating||!online||(!isPickup&&unknown)} onClick={onPrimaryAction} className="w-full min-h-12 px-4 rounded-xl bg-white text-neutral-950 font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-emerald-400">
                   {updating?txt('Updating…','Inasasisha…'):isPickup?<><Package className="w-5 h-5"/>{txt('Confirm pickup','Thibitisha kuchukua')}</>:<><Check className="w-5 h-5"/>{confirmDelivery?txt('Confirm handover','Thibitisha kukabidhi'):txt('Mark delivered','Weka kuwa imefikishwa')}</>}
                 </button>
                 {confirmDelivery && <button type="button" onClick={onCancelConfirmation} disabled={updating} className="min-h-10 w-full text-neutral-300 text-sm mt-1">{txt('Cancel','Ghairi')}</button>}

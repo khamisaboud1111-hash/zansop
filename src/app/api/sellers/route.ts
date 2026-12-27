@@ -24,6 +24,8 @@ export async function POST(req:NextRequest) {
   try {body=await req.json()}catch{return NextResponse.json({error:'Invalid request'},{status:400})}
   if(!body||typeof body!=='object')return NextResponse.json({error:'Invalid request'},{status:400})
   const name=typeof body.store_name==='string'?body.store_name.trim():''
+  const handle=typeof body.handle==='string'?body.handle.trim().toLowerCase().replace(/^@/,''):''
+  if(handle&&!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(handle))return NextResponse.json({error:'Use 3–30 letters, numbers or hyphens for your username.'},{status:400})
   const phone=typeof body.whatsapp_number==='string'?body.whatsapp_number.trim():''
   if(name.length<2||name.length>120||phone.length>40)return NextResponse.json({error:'Invalid store name or contact'},{status:400})
   const {data:existing,error:existingError}=await supabase.from('sellers').select('id').eq('user_id',user.id).maybeSingle()
@@ -37,9 +39,9 @@ export async function POST(req:NextRequest) {
     const {error}=await supabase.from('profiles').update({role:'seller'}).eq('id',user.id).select('id').single()
     if(error)return NextResponse.json({error:'Could not activate seller account'},{status:409})
   }
-  const slug=slugify(name)+'-'+Date.now().toString(36)
+  const slug=handle||((slugify(name)||'duka')+'-'+Date.now().toString(36))
   const description=typeof body.description==='string'?body.description.trim().slice(0,1000):null
   const {data,error}=await supabase.from('sellers').insert({user_id:user.id,store_name:name,store_slug:slug,status:'pending',whatsapp_number:phone,description}).select('id,store_name,store_slug,status').single()
-  if(error)return NextResponse.json({error:error.code==='23505'?'Store already exists':'Could not create store'},{status:error.code==='23505'?409:400})
+  if(error)return NextResponse.json({error:error.code==='23505'?'This store name or username is already taken.':'Could not create store'},{status:error.code==='23505'?409:400})
   return NextResponse.json({data,error:null},{status:201})
 }

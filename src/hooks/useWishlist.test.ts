@@ -21,7 +21,7 @@ function createMockSupabase() {
     from: vi.fn().mockReturnThis(),
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
-    single: vi.fn(),
+    maybeSingle: vi.fn(),
     delete: vi.fn().mockReturnThis(),
     insert: vi.fn().mockReturnThis(),
   }
@@ -44,7 +44,7 @@ describe('useWishlist', () => {
 
   it('should set wishlisted to true when user has the product in wishlist', async () => {
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user1' } } })
-    mockSupabase.single.mockResolvedValue({ data: { id: 'wishlist1' }, error: null })
+    mockSupabase.maybeSingle.mockResolvedValue({ data: { id: 'wishlist1' }, error: null })
 
     const { result } = renderHook(() => useWishlist('product1'))
 
@@ -57,7 +57,7 @@ describe('useWishlist', () => {
 
   it('should set wishlisted to false when user does not have the product in wishlist', async () => {
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user1' } } })
-    mockSupabase.single.mockRejectedValue({ code: 'PGRST116' })
+    mockSupabase.maybeSingle.mockRejectedValue({ code: 'PGRST116' })
 
     const { result } = renderHook(() => useWishlist('product1'))
 
@@ -70,7 +70,7 @@ describe('useWishlist', () => {
 
   it('should handle error when checking wishlist status', async () => {
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user1' } } })
-    mockSupabase.single.mockRejectedValue(new Error('Database error'))
+    mockSupabase.maybeSingle.mockRejectedValue(new Error('Database error'))
 
     const { result } = renderHook(() => useWishlist('product1'))
 
@@ -82,7 +82,7 @@ describe('useWishlist', () => {
   })
   it('does not claim saved when the insert returns an error result', async () => {
     mockSupabase.auth.getUser.mockResolvedValue({data:{user:{id:'user1'}}})
-    mockSupabase.single.mockResolvedValue({data:null,error:{code:'PGRST116'}})
+    mockSupabase.maybeSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}})
     mockSupabase.insert.mockResolvedValue({data:null,error:{code:'42501'}})
     const {result}=renderHook(()=>useWishlist('product1'))
     await waitFor(()=>expect(result.current.loading).toBe(false))

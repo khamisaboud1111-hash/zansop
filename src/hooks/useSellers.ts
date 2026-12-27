@@ -30,7 +30,7 @@ export function useSellers(filters:SellerFilters={}) {
       const fields=categoryId?PUBLIC_FIELDS+',products!inner(id)':PUBLIC_FIELDS
       let q=db.from('sellers').select(fields,{count:'exact'}).eq('status','approved')
       if(categoryId)q=q.eq('products.category_id',categoryId).eq('products.status','active')
-      if(search?.trim())q=q.ilike('store_name',`%${search.trim()}%`)
+      if(search?.trim())q=search.trim().startsWith('@')?q.eq('store_slug',search.trim().slice(1).toLowerCase()):q.ilike('store_name',`%${search.trim()}%`)
       const column=sort==='sales'?'total_sales':sort==='newest'?'created_at':'average_rating'
       const result=await q.order(column,{ascending:false}).order('id').range((page-1)*pageSize,page*pageSize-1)
       if(result.error)throw result.error

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 import PullToRefreshIndicator from '@/components/layout/PullToRefreshIndicator'
-import { Inter, Poppins } from 'next/font/google'
+import localFont from 'next/font/local'
 import { Toaster } from 'react-hot-toast'
 import { cookies } from 'next/headers'
 import { getSiteOrigin } from '@/lib/site'
@@ -13,13 +13,8 @@ import { ClientInitializer } from '@/components/shared/ClientInitializer'
 import PWAinitializer from '@/components/layout/PWAinitializer'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' })
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['500', '600', '700', '800', '900'],
-  variable: '--font-display',
-  display: 'swap',
-})
+const bodyFont = localFont({src:'./fonts/dm-sans.woff2', weight:'100 900', variable:'--font-body', display:'swap'})
+const displayFont = localFont({src:'./fonts/manrope.woff2', weight:'200 800', variable:'--font-display', display:'swap'})
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -35,7 +30,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(getSiteOrigin()),
   applicationName: 'Zanshop',
   manifest: '/manifest.json',
-  icons: { icon: '/favicon.ico', apple: '/icon-192.png' },
+  icons: { icon: '/dhow.svg', apple: '/dhow-192.png' },
   authors: [{ name: 'Zanshop Team' }],
   creator: 'Zanshop',
   publisher: 'Zanshop',
@@ -61,9 +56,9 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
+        url: '/dhow-512.png',
+        width: 512,
+        height: 512,
         alt: 'Zanshop Marketplace',
       },
     ],
@@ -72,7 +67,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Zanshop - Zanzibar Marketplace',
     description: 'Soko la kuaminika Zanzibar na Tanzania.',
-    images: ['/og-image.png'],
+    images: ['/dhow-512.png'],
   },
   appleWebApp: {
     capable: true,
@@ -120,7 +115,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className={`${inter.variable} ${poppins.variable} min-h-screen font-sans bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary`}>
+      <body className={`${bodyFont.variable} ${displayFont.variable} min-h-screen font-sans bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary`}>
         {/* The boundary sits ABOVE every provider on purpose: any error thrown
             by the providers themselves must still be caught and displayed. */}
         <GlobalErrorBoundary>
