@@ -112,6 +112,7 @@ export function ClientInitializer() {
     const themeCookie = readCookie('theme')
     const lang: Language = (langCookie === 'ar' || langCookie === 'en' || langCookie === 'fr') ? langCookie : 'sw'
     const theme: Theme = themeCookie === 'dark' ? 'dark' : 'light'
+    document.documentElement.setAttribute('data-hydrated', 'true')
     applyDir(lang)
     applyTheme(theme)
     useLangStore.getState().setLang(lang)

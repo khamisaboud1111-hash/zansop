@@ -66,9 +66,9 @@ export function RiderNavigationMap({ riderLocation, routeOrigin, destination, on
     let observer: ResizeObserver | null = null
     try {
       map = L.map(host.current, {zoomControl: false}).setView([center.lat,center.lng], 15)
-      const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
       })
       tiles.on('tileerror', () => setTileError(true))
       tiles.on('tileload', () => setTileError(false))

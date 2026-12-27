@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { Maximize, Minimize, MapPin, Satellite, Layers, Home, Loader2 } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
+import type * as Leaflet from 'leaflet'
 
 export interface SellerPin {
   id: string
@@ -37,24 +38,31 @@ type LayerKey = 'streets' | 'satellite'
 const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; fill?: boolean }>(
   function LeafletMarketplaceMap({ pins, fill = false }, ref) {
     const mapRef = useRef<HTMLDivElement | null>(null)
-    const leafletMapRef = useRef<any>(null)
-    const streetsLayerRef = useRef<any>(null)
-    const satelliteLayerRef = useRef<any>(null)
+    const leafletMapRef = useRef<Leaflet.Map | null>(null)
+    const leafletRef = useRef<typeof Leaflet | null>(null)
+    const streetsLayerRef = useRef<Leaflet.TileLayer | null>(null)
+    const satelliteLayerRef = useRef<Leaflet.TileLayer | null>(null)
     const containerRef = useRef<HTMLDivElement | null>(null)
-    const userMarkerRef = useRef<any>(null)
+    const userMarkerRef = useRef<Leaflet.Marker | null>(null)
     const [layer, setLayer] = useState<LayerKey>('streets')
     const [tilesReady, setTilesReady] = useState(false)
     const [isFullscreen, setIsFullscreen] = useState(false)
+    const [expanded, setExpanded] = useState(false)
     const [notice, setNotice] = useState<string | null>(null)
 
-useEffect(() => {
-      let map: any
-      let streetsLayer: any
-      let satelliteLayer: any
+    useEffect(() => {
+      let map: Leaflet.Map | undefined
+      let observer: ResizeObserver | undefined
+      let cancelled = false
+      let tileTimer: ReturnType<typeof setTimeout> | undefined
+      let hasLoadedTile = false
+      let satelliteLayer: Leaflet.TileLayer
 
       async function init() {
         const L = (await import('leaflet')).default
-        if (!mapRef.current || leafletMapRef.current) return
+        if (cancelled || !mapRef.current || leafletMapRef.current) return
+        leafletRef.current = L
+        setTilesReady(false)
 
         map = L.map(mapRef.current, {
           scrollWheelZoom: true,
@@ -72,38 +80,13 @@ useEffect(() => {
         })
         leafletMapRef.current = map
 
-        // Primary: OpenStreetMap (completely free, no API key, no rate limits)
-        const primaryLayer = L.tileLayer(
-          'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-          {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-            maxZoom: 19,
-            subdomains: 'abc',
-            crossOrigin: true, // Enable cross-origin for better caching
-          }
-        ).addTo(map)
+        // The official street tiles use browser HTTP caching and visible attribution.
+        const primaryLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+          maxZoom: 19,
+        })
 
-        // Backup 1: OpenStreetMap Humanitarian (high contrast, completely free)
-        const backupLayer1 = L.tileLayer(
-          'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
-          {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://www.openstreetmap.fr/">OpenStreetMap France</a>',
-            maxZoom: 20,
-            subdomains: 'abc',
-          }
-        )
-
-        // Backup 2: OpenTopoMap (topographic, free)
-        const backupLayer2 = L.tileLayer(
-          'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-          {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://opentopomap.org/">OpenTopoMap</a>',
-            maxZoom: 17,
-            subdomains: 'abc',
-          }
-        )
-
-        // Satellite: Esri World Imagery (free for non-commercial)
+        // Preserve the existing optional imagery layer.
         satelliteLayer = L.tileLayer(
           'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
           {
@@ -113,36 +96,30 @@ useEffect(() => {
           }
         )
 
-        streetsLayer = primaryLayer.addTo(map)
         streetsLayerRef.current = primaryLayer
         satelliteLayerRef.current = satelliteLayer
-
-        // Robust fallback chain: primary -> backup1 -> backup2
-        const layers = [primaryLayer, backupLayer1, backupLayer2]
-        let currentLayerIndex = 0
-
-        const handleTileError = (err: any, layerIndex: number) => {
-          if (layerIndex < layers.length - 1) {
-            console.warn(`Tile layer ${layerIndex} failed, falling back to ${layerIndex + 1}`)
-            map.removeLayer(layers[layerIndex])
-            const nextLayer = layers[layerIndex + 1].addTo(map)
-            streetsLayerRef.current = nextLayer
-          } else {
-            console.error('All tile layers failed')
-            setNotice('Imeshindikana kupakia ramani. Jaribu tena baadaye.')
-          }
+        const watchTiles = (tileLayer: Leaflet.TileLayer) => {
+          let loaded = 0
+          let failed = 0
+          tileLayer.on('loading', () => { loaded = 0; failed = 0 })
+          tileLayer.on('tileload', () => { loaded++; hasLoadedTile = true; if (!cancelled) setTilesReady(true) })
+          tileLayer.on('tileerror', () => { failed++ })
+          tileLayer.on('load', () => {
+            if (cancelled || !map?.hasLayer(tileLayer)) return
+            setTilesReady(true)
+            if (!loaded && failed) setNotice('Ramani haijapakia.')
+            else setNotice(previous => previous?.startsWith('Ramani haijapakia') ? null : previous)
+          })
         }
-
-        primaryLayer.on('tileerror', (err: any) => handleTileError(err, 0))
-        backupLayer1.on('tileerror', (err: any) => handleTileError(err, 1))
-        backupLayer2.on('tileerror', (err: any) => handleTileError(err, 2))
-
-        // Hide loading indicator once tiles load
-        primaryLayer.on('load', () => setTilesReady(true))
-        backupLayer1.on('load', () => setTilesReady(true))
-        backupLayer2.on('load', () => setTilesReady(true))
-        satelliteLayer.on('load', () => setTilesReady(true))
-        setTimeout(() => setTilesReady(true), 8000)
+        watchTiles(primaryLayer)
+        watchTiles(satelliteLayer)
+        primaryLayer.addTo(map)
+        tileTimer = setTimeout(() => {
+          if (!cancelled && !hasLoadedTile) {
+            setTilesReady(true)
+            setNotice('Ramani haijapakia.')
+          }
+        }, 8000)
 
         // Initial view
         if (mapRef.current.clientHeight > 0) {
@@ -156,30 +133,39 @@ useEffect(() => {
 
         // Seller pins
         pins.forEach((pin) => {
-          const initial = (pin.store_name.trim()[0] || 'S').toUpperCase()
+          const initial = escapeHtml((pin.store_name.trim()[0] || 'S').toUpperCase())
           const icon = L.divIcon({
             className: '',
             html: `<div style="width:26px;height:26px;border-radius:50%;background:#14b8a6;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800;transform:translateY(-7px)">${initial}</div>`,
             iconSize: [26, 34],
             iconAnchor: [13, 34],
           })
-          const marker = L.marker([pin.latitude, pin.longitude], { icon }).addTo(map)
+          const marker = L.marker([pin.latitude, pin.longitude], { icon }).addTo(map!)
           marker.bindPopup(
             `<div style="min-width:160px">
               <div style="font-weight:700;font-size:13px;margin-bottom:2px">${escapeHtml(pin.store_name)}</div>
               <div style="font-size:12px;color:#777;margin-bottom:6px">⭐ ${pin.average_rating?.toFixed(1) ?? '0.0'}${pin.location_label ? ' 📍 ' + escapeHtml(pin.location_label) : ''}</div>
-              <a href="/sellers/${pin.store_slug}" style="font-size:12px;font-weight:600;color:#1da8ab">Tembelea Duka →</a>
+              <a href="/sellers/${encodeURIComponent(pin.store_slug)}" style="font-size:12px;font-weight:600;color:#1da8ab">Tembelea Duka →</a>
             </div>`
           )
         })
 
-        setTimeout(() => map.invalidateSize(), 120)
-        setTimeout(() => map.invalidateSize(), 500)
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(() => map?.invalidateSize({pan:false}))
+          observer.observe(mapRef.current)
+        }
       }
 
-      init()
+      void init().catch(() => {
+        if (!cancelled) { setTilesReady(true); setNotice('Ramani haijapakia.') }
+      })
 
       return () => {
+        cancelled = true
+        observer?.disconnect()
+        if (tileTimer) clearTimeout(tileTimer)
+        leafletRef.current = null
+        userMarkerRef.current = null
         if (leafletMapRef.current) {
           leafletMapRef.current.remove()
           leafletMapRef.current = null
@@ -192,7 +178,7 @@ useEffect(() => {
         const map = leafletMapRef.current
         if (!map) return
         map.invalidateSize()
-        setTimeout(() => map.fitBounds(UNGUJA_BOUNDS), 80)
+        map.fitBounds(UNGUJA_BOUNDS)
       },
       flyToZanzibar() {
         leafletMapRef.current?.flyToBounds(UNGUJA_BOUNDS)
@@ -203,6 +189,7 @@ useEffect(() => {
     useEffect(() => {
       const map = leafletMapRef.current
       if (!map) return
+      setNotice(null)
       if (layer === 'satellite') {
         streetsLayerRef.current?.remove()
         satelliteLayerRef.current?.addTo(map)
@@ -216,22 +203,24 @@ useEffect(() => {
       leafletMapRef.current?.flyToBounds(UNGUJA_BOUNDS)
     }
 
+    useEffect(() => {
+      const changed = () => {
+        setIsFullscreen(document.fullscreenElement === containerRef.current)
+        leafletMapRef.current?.invalidateSize({pan:false})
+      }
+      document.addEventListener('fullscreenchange', changed)
+      return () => document.removeEventListener('fullscreenchange', changed)
+    }, [])
+
     async function toggleFullscreen() {
-      if (typeof document === 'undefined') return
       const el = containerRef.current
       if (!el) return
-      try {
-        if (!document.fullscreenElement) {
-          await el.requestFullscreen()
-          setIsFullscreen(true)
-        } else {
-          await document.exitFullscreen()
-          setIsFullscreen(false)
-        }
-        setTimeout(() => leafletMapRef.current?.invalidateSize(), 120)
-      } catch {
-        // Fullscreen can be denied by the browser — fail silently.
+      if (expanded) { setExpanded(false); return }
+      if (document.fullscreenElement === el) { await document.exitFullscreen(); return }
+      if (document.fullscreenEnabled && el.requestFullscreen) {
+        try { await el.requestFullscreen(); return } catch { /* use the in-page fallback */ }
       }
+      setExpanded(true)
     }
 
     function locateMe() {
@@ -240,7 +229,12 @@ useEffect(() => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords
-          const L = (window as any).L
+          const L = leafletRef.current
+          if (!L || leafletMapRef.current !== map) return
+          if (!L.latLngBounds(ARCHIPELAGO_BOUNDS).contains([latitude, longitude])) {
+            setNotice('Eneo lako liko nje ya ramani ya Zanzibar.')
+            return
+          }
           map.setView([latitude, longitude], 16)
           if (userMarkerRef.current) map.removeLayer(userMarkerRef.current)
           const icon = L.divIcon({
@@ -265,7 +259,7 @@ useEffect(() => {
       <button
         type="button"
         onClick={() => setLayer(key)}
-        className={`flex items-center gap-1 px-2.5 py-2 text-xs font-semibold transition-colors ${
+        className={`flex items-center gap-1 min-h-11 px-3 text-xs font-semibold transition-colors ${
           active ? 'bg-teal-500 text-white' : 'text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700'
         }`}
         aria-pressed={active}
@@ -276,14 +270,14 @@ useEffect(() => {
 
     return (
       <div className={fill ? 'relative h-full' : 'relative'}>
-        <div ref={containerRef} className={fill ? 'relative h-full' : 'relative'}>
+        <div ref={containerRef} className={expanded ? 'fixed inset-0 z-[1000] h-[100dvh] w-screen bg-background' : fill ? 'relative h-full' : 'relative'}>
           <div
             ref={mapRef}
             style={{
               background: 'linear-gradient(180deg, #b8dff0 0%, #d8eef7 100%)',
             }}
             className={
-              fill
+              (fill || expanded || isFullscreen)
                 ? 'w-full h-full overflow-hidden z-0'
                 : 'w-full h-[380px] sm:h-[460px] lg:h-[520px] rounded-2xl overflow-hidden border border-ink-100 dark:border-ink-800 z-0'
             }
@@ -301,7 +295,8 @@ useEffect(() => {
                 type="button"
                 onClick={resetView}
                 title="Onyesha Zanzibar yote"
-                className="p-2 text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
+                aria-label="Onyesha Zanzibar yote"
+                className="grid size-11 place-items-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
               >
                 <Home className="w-4 h-4" />
               </button>
@@ -309,17 +304,19 @@ useEffect(() => {
                 type="button"
                 onClick={locateMe}
                 title="Onyesha eneo langu"
-                className="p-2 text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
+                aria-label="Onyesha eneo langu"
+                className="grid size-11 place-items-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
               >
                 <MapPin className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                title={isFullscreen ? 'Ondoka kamili' : 'Skrini kamili'}
-                className="p-2 text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
+                title={isFullscreen || expanded ? 'Ondoka kwenye skrini kamili' : 'Skrini kamili'}
+                aria-label={isFullscreen || expanded ? 'Ondoka kwenye skrini kamili' : 'Skrini kamili'}
+                className="grid size-11 place-items-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
               >
-                {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+                {isFullscreen || expanded ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
               </button>
             </div>
           </div>
@@ -338,7 +335,7 @@ useEffect(() => {
           {notice && (
             <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[600] max-w-[90%]">
               <p className="text-xs text-white bg-teal-600 dark:bg-teal-700 rounded-full px-4 py-1.5 shadow-card text-center">
-                {notice}
+                {notice}{notice.startsWith('Ramani haijapakia') && <button type="button" className="ms-2 min-h-9 underline font-bold" onClick={() => { setNotice(null); (layer === 'streets' ? streetsLayerRef.current : satelliteLayerRef.current)?.redraw() }}>Jaribu tena</button>}
               </p>
             </div>
           )}

@@ -28,7 +28,7 @@ export default function LiveDeliveryMap({deliveryId,pickupLocation,deliveryLocat
  import('leaflet').then(({default:L})=>{
  if(!ref.current||ended)return
  const m=instance=L.map(ref.current,{scrollWheelZoom:false}).setView([lat,lng],14)
- L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(m)
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',maxZoom:19}).addTo(m)
  const pin=(pos:[number,number],label:string,color:string)=>L.circleMarker(pos,{color:'white',weight:3,radius:8,fillColor:color,fillOpacity:1}).addTo(m).bindTooltip(label)
  pin([lat,lng],sw?'Duka':'Store','#d85b16')
  if(y!=null&&x!=null){pin([y,x],sw?'Anwani':'Destination','#09493f');m.fitBounds([[lat,lng],[y,x]],{padding:[38,38],maxZoom:16})}

@@ -51,6 +51,7 @@ export default function GetStartedSteps() {
       <div className="page-container relative">
         <div className="text-center max-w-xl mx-auto mb-10">
           <motion.span
+            data-reveal
             initial={{ opacity: 0, scale: 0.9 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
@@ -60,6 +61,7 @@ export default function GetStartedSteps() {
             <Sparkles className="w-3.5 h-3.5" /> {t('startToday', lang)}
           </motion.span>
           <motion.h2
+            data-reveal
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
@@ -69,6 +71,7 @@ export default function GetStartedSteps() {
             {t('fourEasySteps', lang)}
           </motion.h2>
           <motion.p
+            data-reveal
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
@@ -85,6 +88,7 @@ export default function GetStartedSteps() {
             return (
               <motion.div
                 key={s.step}
+                data-reveal
                 initial={{ opacity: 0, y: 28 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-60px' }}

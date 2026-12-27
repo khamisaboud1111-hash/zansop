@@ -315,39 +315,15 @@
   }
 }
 
-/*
- * Fail-safe for reveal-on-scroll animations.
- *
- * framer-motion writes inline `opacity: 0` into the server HTML while waiting
- * for `whileInView` to fire after hydration. If hydration throws for any reason
- * those elements never animate in and the page renders as an empty black
- * screen. Nothing must depend on JavaScript to become visible, so before
- * hydration completes we force every hidden element into its resting state.
- */
-html:not([data-hydrated]) [style*="opacity:0"],
-html:not([data-hydrated]) [style*="opacity: 0"] {
+/* Only explicit reveal-on-scroll elements get the pre-hydration fallback.
+   Never target arbitrary inline opacity: Leaflet relies on its own inline
+   transforms to position every map tile while fading it into view. */
+html:not([data-hydrated]) [data-reveal] {
   opacity: 1 !important;
   transform: none !important;
 }
-
-/*
- * Hard guarantee: nothing on this site may depend on JavaScript to be visible.
- *
- * If the stylesheet fails to load, JS errors out, or an IntersectionObserver
- * never fires, reveal-on-scroll sections must still show their content rather
- * than leaving a black page. `no-js` is applied when JS is absent; the
- * ClientInitializer sweep handles the runtime cases.
- */
 @media (scripting: none) {
-  [style*="opacity"] {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-}
-
-html:not([data-hydrated]) [style*="opacity"] {
-  opacity: 1 !important;
-  transform: none !important;
+  [data-reveal] { opacity: 1 !important; transform: none !important; }
 }
 
 /* Interactions should retain clear focus and work without animation. */

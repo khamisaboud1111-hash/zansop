@@ -26,6 +26,7 @@ export default function TestimonialsSection({ testimonials }: { testimonials: Te
       <div className="page-container">
         <div className="text-center max-w-xl mx-auto mb-8">
           <motion.span
+            data-reveal
             initial={{ opacity: 0, scale: 0.9 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
@@ -35,6 +36,7 @@ export default function TestimonialsSection({ testimonials }: { testimonials: Te
             <Star className="w-3.5 h-3.5" /> {t('whatPeopleSay', lang)}
           </motion.span>
           <motion.h2
+            data-reveal
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
@@ -49,6 +51,7 @@ export default function TestimonialsSection({ testimonials }: { testimonials: Te
           {testimonials.map((testimonial, i) => (
             <motion.div
               key={testimonial.id}
+              data-reveal
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}

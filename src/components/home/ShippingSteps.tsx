@@ -54,6 +54,7 @@ export default function ShippingSteps() {
     <div>
       <div className="text-center max-w-xl mx-auto mb-8">
         <motion.span
+          data-reveal
           initial={{ opacity: 0, scale: 0.9 }}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
@@ -63,6 +64,7 @@ export default function ShippingSteps() {
           <Bike className="w-3.5 h-3.5" /> {t('shipping', lang)}
         </motion.span>
         <motion.h2
+          data-reveal
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -72,6 +74,7 @@ export default function ShippingSteps() {
           {t('howShippingWorks', lang)}
         </motion.h2>
         <motion.p
+          data-reveal
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -92,6 +95,7 @@ export default function ShippingSteps() {
             return (
               <motion.div
                 key={step.tagKey}
+                data-reveal
                 initial={{ opacity: 0, x: i % 2 === 0 ? -28 : 28 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, margin: '-60px' }}
