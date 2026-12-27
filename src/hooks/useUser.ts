@@ -1,64 +1,96 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Profile } from '@/types'
 
-export function useUser() {
-  const supabase = useMemo(() => createClient(), [])
-  const [profile,setProfile] = useState<Profile|null>(null)
-  const [loading,setLoading] = useState(true)
-  const [error,setError] = useState<Error|null>(null)
+type Client = ReturnType<typeof createClient>
+type AuthSnapshot = { profile: Profile | null; userId: string | null; loading: boolean; error: Error | null }
+const INITIAL: AuthSnapshot = { profile: null, userId: null, loading: true, error: null }
 
-  useEffect(() => {
-    let cancelled = false
-    let generation = 0
-    let deferred: ReturnType<typeof setTimeout>|undefined
-    const active = (request: number) => !cancelled && request === generation
-    async function load() {
-      const request = ++generation
-      try {
-        const {data:{user},error:authError} = await supabase.auth.getUser()
-        if(!active(request))return
-        if(!user) {
-          setProfile(null)
-          setError(authError?.name === 'AuthSessionMissingError' ? null : authError ?? null)
+/** One verified auth/profile lookup and one auth subscription per browser client,
+ * regardless of how many layouts, cards or hooks need the current session.
+ * The server snapshot is always anonymous; never share a user's data across clients. */
+function createSessionStore(supabase: Client) {
+  let value = INITIAL
+  let generation = 0
+  let subscription: { unsubscribe(): void } | undefined
+  let deferred: ReturnType<typeof setTimeout> | undefined
+  const listeners = new Set<() => void>()
+  const publish = (next: AuthSnapshot) => {
+    value = next
+    listeners.forEach(listener => listener())
+  }
+
+  async function load() {
+    const current = ++generation
+    const active = () => listeners.size > 0 && current === generation
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (!active()) return
+      if (!user) {
+        publish({ profile: null, userId: null, loading: false, error: authError?.name === 'AuthSessionMissingError' ? null : authError ?? null })
+        return
+      }
+      if (authError) throw authError
+      if (value.userId !== user.id) publish({ profile: null, userId: user.id, loading: true, error: null })
+      const { data, error: profileError } = await supabase.from('profiles').select('*').eq('id', user.id).single()
+      if (!active()) return
+      if (profileError) throw profileError
+      publish({ profile: data as Profile, userId: user.id, loading: false, error: null })
+    } catch (err) {
+      if (active()) publish({ profile: null, userId: null, loading: false, error: err instanceof Error ? err : new Error('Failed to load user') })
+    }
+  }
+
+  function subscribe(listener: () => void) {
+    listeners.add(listener)
+    if (listeners.size === 1) {
+      const { data } = supabase.auth.onAuthStateChange((event: string, session?: { user?: { id?: string } } | null) => {
+        // getUser() below is authoritative. The initial session callback would
+        // otherwise duplicate the request and delay all consumers.
+        if (event === 'INITIAL_SESSION' || !listeners.size) return
+        if (deferred) clearTimeout(deferred)
+        if (event === 'SIGNED_OUT') {
+          generation++
+          publish({ profile: null, userId: null, loading: false, error: null })
           return
         }
-        if(authError)throw authError
-        const {data,error:profileError} = await supabase.from('profiles').select('*').eq('id',user.id).single()
-        if(!active(request))return
-        if(profileError)throw profileError
-        setProfile(data)
-        setError(null)
-      }catch(err){
-        if(active(request)){
-          // Don't retain another user's privileges after a failed session refresh.
-          setProfile(null)
-          setError(err instanceof Error ? err : new Error('Failed to load user'))
+        const incoming = session?.user?.id
+        if (incoming && incoming !== value.userId) {
+          generation++
+          publish(INITIAL)
         }
-      }finally{if(active(request))setLoading(false)}
+        // Supabase calls this while holding its auth lock; never await auth here.
+        deferred = setTimeout(() => void load(), 0)
+      })
+      subscription = data.subscription
+      void load()
     }
-    void load()
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((event: string)=>{
-      if(cancelled)return
-      if(deferred)clearTimeout(deferred)
-      if(event==='SIGNED_OUT'){
+    return () => {
+      listeners.delete(listener)
+      if (!listeners.size) {
         generation++
-        setProfile(null)
-        setError(null)
-        setLoading(false)
-      }else{
-        // Supabase invokes the callback under its auth lock. Defer API calls so
-        // the callback returns before getUser() acquires that lock again.
-        deferred = setTimeout(()=>void load(),0)
+        if (deferred) clearTimeout(deferred)
+        subscription?.unsubscribe()
+        subscription = undefined
+        value = INITIAL
       }
-    })
-    return ()=>{
-      cancelled=true
-      if(deferred)clearTimeout(deferred)
-      subscription.unsubscribe()
     }
-  },[supabase])
-  return {profile,loading,error,isAdmin:profile?.role==='admin',isSeller:profile?.role==='seller'||profile?.role==='admin'}
+  }
+
+  return { subscribe, getSnapshot: () => value }
+}
+const stores = new WeakMap<Client, ReturnType<typeof createSessionStore>>()
+const getServerSnapshot = () => INITIAL
+
+export function useUser() {
+  const store = useMemo(() => {
+    const client = createClient()
+    let shared = stores.get(client)
+    if (!shared) { shared = createSessionStore(client); stores.set(client, shared) }
+    return shared
+  }, [])
+  const { profile, userId, loading, error } = useSyncExternalStore(store.subscribe, store.getSnapshot, getServerSnapshot)
+  return { profile, userId, loading, error, isAdmin: profile?.role === 'admin', isSeller: profile?.role === 'seller' || profile?.role === 'admin' }
 }

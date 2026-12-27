@@ -7,7 +7,7 @@ const SELLER_ROUTES = ['/seller']
 const RIDER_ROUTES = ['/rider']
 const PROTECTED_ROUTES = ['/orders', '/wishlist', '/notifications', '/checkout', '/messages', '/settings']
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password']
-const PUBLIC_PREFIXES = ['/cart', '/category', '/about', '/contact', '/help', '/privacy', '/terms', '/products', '/sellers', '/search', '/categories', '/policies', '/onboarding', '/welcome', '/_next', '/api', '/favicon.ico', '/login', '/register', '/forgot-password', '/update-password']
+const PUBLIC_PREFIXES = ['/map', '/cart', '/category', '/about', '/contact', '/help', '/privacy', '/terms', '/products', '/sellers', '/search', '/categories', '/policies', '/onboarding', '/welcome', '/_next', '/api', '/favicon.ico', '/login', '/register', '/forgot-password', '/update-password']
 
 // Rate limiting is intentionally NOT enforced here on the Edge Runtime.
 // An in-memory Map would be per-instance and ineffective across serverless
@@ -65,42 +65,71 @@ export async function middleware(req: NextRequest) {
     return res
   }
 
+  // Public startup and guest browsing don't need a network auth check when
+  // no Supabase session cookie exists. A cookie is a hint, never authorization.
+  // Protected routes still verify with getUser() and the database.
+  const hasSessionCookie = req.cookies.getAll().some(({ name, value }) =>
+    /^sb-.+-auth-token(?:\.\d+)?$/.test(name) && Boolean(value),
+  )
+  if (pathname === '/') {
+    const url = req.nextUrl.clone()
+    const explicitBrowse = url.searchParams.get('browse') === '1'
+    const hasFeedFilter = ['area', 'category', 'page'].some(key => url.searchParams.has(key))
+    const guest = req.cookies.get('zanshop_guest')?.value === '1'
+    if (explicitBrowse) {
+      // Render the catalogue in this request instead of redirecting through an
+      // extra document navigation. This sets only the non-auth guest preference.
+      res.cookies.set('zanshop_guest', '1', { path:'/', httpOnly:true, sameSite:'lax', secure:req.nextUrl.protocol==='https:' })
+      res.headers.set('Cache-Control','private, no-store')
+      return res
+    }
+    if (!hasSessionCookie) {
+      if (guest || hasFeedFilter) return res
+      url.pathname = '/welcome'
+      url.search = ''
+      const next = NextResponse.redirect(url)
+      next.headers.set('Cache-Control', 'private, no-store')
+      return next
+    }
+  }
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return req.cookies.get(name)?.value
-        },
-        set(name: string, value: string, options: Record<string, unknown>) {
-          res.cookies.set(name, value, options)
-        },
-        remove(name: string, options: Record<string, unknown>) {
-          res.cookies.set(name, '', { ...options, maxAge: 0 })
+        getAll: () => req.cookies.getAll(),
+        setAll(cookiesToSet, headers) {
+          // Keep the request forwarded to Server Components and the browser
+          // response synchronized. Otherwise a rotated refresh token can be
+          // consumed twice, producing refresh_token_not_found.
+          const previous = res.cookies.getAll()
+          cookiesToSet.forEach(({name,value,options}) => {
+            if (options.maxAge===0) req.cookies.delete(name)
+            else req.cookies.set(name,value)
+          })
+          res = NextResponse.next({request:req})
+          previous.forEach(cookie=>res.cookies.set(cookie))
+          cookiesToSet.forEach(({name,value,options})=>res.cookies.set(name,value,options))
+          Object.entries(headers??{}).forEach(([key,value])=>res.headers.set(key,value))
         },
       },
     }
   )
 
-const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user } } = await supabase.auth.getUser()
+  function redirectWithSession(url: URL) {
+    const next=NextResponse.redirect(url)
+    res.cookies.getAll().forEach(cookie=>next.cookies.set(cookie))
+    next.headers.set('Cache-Control','private, no-store')
+    return next
+  }
 
   // First launch opens the branded welcome, while signed-in users and
   // explicit guest shoppers keep the marketplace and its filters accessible.
   if (pathname === '/') {
     const url = req.nextUrl.clone()
-    const explicitBrowse = url.searchParams.get('browse') === '1'
     const hasFeedFilter = ['area', 'category', 'page'].some(key => url.searchParams.has(key))
-    if (explicitBrowse) {
-      url.searchParams.delete('browse')
-      const next = NextResponse.redirect(url)
-      res.cookies.getAll().forEach(cookie => next.cookies.set(cookie))
-      next.cookies.set('zanshop_guest', '1', {
-        path: '/', httpOnly: true, sameSite: 'lax', secure: req.nextUrl.protocol === 'https:',
-      })
-      next.headers.set('Cache-Control', 'private, no-store')
-      return next
-    }
     if (!user && req.cookies.get('zanshop_guest')?.value !== '1' && !hasFeedFilter) {
       url.pathname = '/welcome'
       url.search = ''
@@ -119,9 +148,10 @@ const { data: { user } } = await supabase.auth.getUser()
     ADMIN_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`))
 
   if (!user && needsAuth) {
-    const redirectUrl = new URL('/login', req.url)
+    const redirectUrl = new URL('/onboarding', req.url)
+    redirectUrl.searchParams.set('mode','signin')
     redirectUrl.searchParams.set('redirect', pathname + req.nextUrl.search)
-    return NextResponse.redirect(redirectUrl)
+    return redirectWithSession(redirectUrl)
   }
 
   // Admin check - use role from database
@@ -133,7 +163,7 @@ const { data: { user } } = await supabase.auth.getUser()
       .single()
 
     if (profile?.role !== 'admin') {
-      return NextResponse.redirect(new URL('/', req.url))
+      return redirectWithSession(new URL('/', req.url))
     }
   }
 

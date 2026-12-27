@@ -24,18 +24,16 @@ export default function WelcomePage() {
         </svg>
         <div className="welcome-brand relative z-10 flex w-full flex-col items-center gap-5 text-center">
           <AnimatedBrandLogo layout="stacked" className="h-auto max-w-full w-[clamp(178px,55vw,236px)] lg:w-[clamp(236px,23vw,290px)]" />
-          <p className="welcome-brand-caption text-[10px] font-semibold uppercase tracking-[.26em] text-[#A9CEE0] sm:text-xs">
-            {authT(lang,'splashLocation')}
-          </p>
+
         </div>
       </div>
 
       <div className="welcome-actions relative z-10 w-full rounded-t-[32px] bg-[#FAFAF7] px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8 text-[#132A34] dark:bg-[#111F29] dark:text-[#F3FAFC] sm:px-10 sm:pt-10 lg:my-auto lg:mx-auto lg:w-[calc(100%_-_4rem)] lg:max-w-[452px] lg:rounded-[32px] lg:px-12 lg:py-12">
         <div className="mx-auto max-w-[380px]">
-          <h1 className="font-display text-[clamp(1.9rem,5vw,2.55rem)] font-[750] leading-[1.08] tracking-[-.045em]">
+          <h1 className="font-sans text-[clamp(1.95rem,5vw,2.6rem)] font-[650] leading-[1.12] tracking-[-.025em]">
             {authT(lang,'marketTitle')}<br />{authT(lang,'closerTitle')}
           </h1>
-          <p className="mt-4 max-w-[31ch] text-base font-normal leading-[1.55] text-[#536774] dark:text-[#ABC2CF]">
+          <p className="mt-4 max-w-[31ch] font-sans text-base font-medium leading-[1.6] text-[#536774] dark:text-[#ABC2CF]">
             {authT(lang,'welcomeIntro')}
           </p>
 

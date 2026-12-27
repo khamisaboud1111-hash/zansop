@@ -22,10 +22,12 @@ if (typeof window !== 'undefined') {
 
   window.__djLastErr = undefined
 
+  let watchdog: ReturnType<typeof setTimeout> | undefined
   const record = (name: string, message: string, stack?: string) => {
     const first = (stack || '').split('\n')[0]
     const info = (name ? name + ': ' : '') + message + (first ? ' › ' + first : '')
     window.__djLastErr = 'ERR: ' + info.slice(0, 220)
+    if (!watchdog) watchdog = setTimeout(checkRecovery, 400)
     try { document.title = window.__djLastErr } catch { /* noop */ }
     try {
       sessionStorage.setItem(
@@ -59,7 +61,8 @@ if (typeof window !== 'undefined') {
 
   // Self-healing watchdog: while an error happened AND the page is visibly
   // empty, keep a banner alive even if React wipes/rebuilds the document.
-  setInterval(() => {
+  function checkRecovery() {
+    watchdog = undefined
     try {
       const saved = window.__djLastErr
       const el = document.getElementById('dj-fatal')
@@ -82,7 +85,7 @@ if (typeof window !== 'undefined') {
         try { document.title = baseTitle } catch { /* noop */ }
       }
     } catch { /* noop */ }
-  }, 400)
+  }
 }
 
 function readCookie(name: string): string | undefined {

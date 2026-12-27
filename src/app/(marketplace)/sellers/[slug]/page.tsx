@@ -1,4 +1,5 @@
-import { createServerClient } from '@/lib/supabase/server'
+import { cache } from 'react'
+import { createPublicCatalogueClient, PUBLIC_PRODUCT_CARD_FIELDS, PUBLIC_PRODUCT_IMAGE_FIELDS } from '@/lib/supabase/public-catalogue'
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import { BadgeCheck, Star, Package, MessageCircle, MapPin, TrendingUp } from 'lucide-react'
@@ -12,8 +13,8 @@ import type { Metadata } from 'next'
 
 interface Props { params: { slug: string } }
 
-async function getSeller(slug: string) {
-  const supabase = createServerClient()
+const getSeller = cache(async (slug: string) => {
+  const supabase = createPublicCatalogueClient()
   const { data } = await supabase
     .from('sellers')
     .select('id,store_name,store_slug,description,logo_url,banner_url,whatsapp_number,status,average_rating,review_count,total_sales,is_featured,national_id_verified,business_license_verified,location_area,created_at')
@@ -21,13 +22,13 @@ async function getSeller(slug: string) {
     .eq('status', 'approved')
     .single()
   return data
-}
+})
 
 async function getSellerProducts(sellerId: string) {
-  const supabase = createServerClient()
+  const supabase = createPublicCatalogueClient()
   const { data } = await supabase
     .from('products')
-    .select(`*, seller:sellers(store_name, store_slug, status, national_id_verified), category:categories(name_sw), images:product_images(*)`)
+    .select(`${PUBLIC_PRODUCT_CARD_FIELDS}, seller:sellers(store_name, store_slug, status, national_id_verified), images:product_images(${PUBLIC_PRODUCT_IMAGE_FIELDS})`)
     .eq('seller_id', sellerId)
     .eq('status', 'active').gt('stock_quantity',0)
     .order('created_at', { ascending: false })

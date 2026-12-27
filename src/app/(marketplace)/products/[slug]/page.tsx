@@ -1,6 +1,7 @@
+import { cache, Suspense } from 'react'
+import { createPublicCatalogueClient, PUBLIC_PRODUCT_CARD_FIELDS, PUBLIC_PRODUCT_IMAGE_FIELDS } from '@/lib/supabase/public-catalogue'
 import { cookies } from 'next/headers'
 import { categoryLabel } from '@/i18n/category-label'
-import { createServerClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -28,11 +29,11 @@ interface Props {
   params: { slug: string }
 }
 
-async function getProduct(slug: string) {
-  const supabase = createServerClient()
+const getProduct = cache(async (slug: string) => {
+  const supabase = createPublicCatalogueClient()
   const { data, error } = await supabase
     .from('products')
-    .select(`*, seller:sellers!inner(id, store_name, store_slug, status, logo_url, national_id_verified, average_rating, review_count, total_sales, whatsapp_number), category:categories(*), images:product_images(*)`, { count: 'exact' })
+    .select(`${PUBLIC_PRODUCT_CARD_FIELDS}, seller:sellers!inner(id, store_name, store_slug, status, logo_url, national_id_verified, average_rating, review_count, total_sales, whatsapp_number), category:categories(slug,name_sw,name_en), images:product_images(${PUBLIC_PRODUCT_IMAGE_FIELDS})`)
     .eq('slug', slug)
     .eq('status', 'active')
     .eq('seller.status','approved')
@@ -43,13 +44,13 @@ async function getProduct(slug: string) {
   }
   
   return data as unknown as ProductPageData | null
-}
+})
 
 async function getRelated(categoryId: string, productId: string) {
-  const supabase = createServerClient()
+  const supabase = createPublicCatalogueClient()
   const { data } = await supabase
     .from('products')
-    .select(`*, seller:sellers!inner(store_name, store_slug, status, national_id_verified), images:product_images(*)`)
+    .select(`${PUBLIC_PRODUCT_CARD_FIELDS}, seller:sellers!inner(store_name, store_slug, status, national_id_verified), images:product_images(${PUBLIC_PRODUCT_IMAGE_FIELDS})`)
     .eq('category_id', categoryId)
     .eq('status', 'active')
     .eq('seller.status','approved')
@@ -78,7 +79,6 @@ export default async function ProductPage({ params }: Props) {
 
   const preferred = cookies().get('lang')?.value
   const lang = preferred === 'en' || preferred === 'fr' || preferred === 'ar' ? preferred : 'sw'
-  const related = product.category_id ? await getRelated(product.category_id, product.id) : []
   const images = product.images ?? []
   const primaryImage = images.find((i: ProductImage) => i.is_primary) ?? images[0]
   const seller = product.seller
@@ -205,18 +205,21 @@ export default async function ProductPage({ params }: Props) {
           <ProductReviewList productId={product.id} />
         </section>
 
-        {/* Related products */}
-        {related.length > 0 && (
-          <section className="mt-10">
-            <h2 className="font-display font-bold text-xl text-foreground mb-4"><LText k="relatedProducts" /></h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-              {related.map((p: Product) => <ProductCard key={p.id} product={p} />)}
-            </div>
-          </section>
-        )}
+        {/* Recommendations are not required to display the product or buy action. */}
+        {product.category_id&&<Suspense fallback={null}><RelatedProducts categoryId={product.category_id} productId={product.id}/></Suspense>}
 
         <RecentlyViewedRow excludeProductId={product.id} />
       </div>
     </main>
   )
+}
+
+
+async function RelatedProducts({ categoryId, productId }: { categoryId: string; productId: string }) {
+  const related=await getRelated(categoryId,productId)
+  if(!related.length)return null
+  return <section className="mt-10"><h2 className="font-display font-bold text-xl text-foreground mb-4"><LText k="relatedProducts" /></h2>
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      {related.map(p => <ProductCard key={p.id} product={p as unknown as Product}/>)}
+    </div></section>
 }

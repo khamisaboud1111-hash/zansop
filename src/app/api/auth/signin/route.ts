@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import { sessionCookiePrefix, isSessionCookie } from '@/lib/auth/session-cookies'
 import { accountDestination, isAccountRole, safeReturnPath } from '@/lib/auth/navigation'
 
 export const dynamic = 'force-dynamic'
@@ -29,8 +30,12 @@ export async function POST(request: NextRequest) {
   const redirect = typeof input.redirect === 'string' ? safeReturnPath(input.redirect) : undefined
   const pendingCookies = new Map<string, {name:string;value:string;options:CookieOptions}>()
   const cookieValues = new Map(request.cookies.getAll().map(({name,value})=>[name,value]))
+  const oldSessionCookies: string[] = []
   const responseHeaders = new Headers({ 'Cache-Control':'private, no-store', Expires:'0', Pragma:'no-cache' })
   const attachSession = (response: NextResponse, includeSession = response.ok) => {
+    if (includeSession) for(const name of oldSessionCookies) {
+      if(!pendingCookies.has(name)) response.cookies.set(name,'',{path:'/',maxAge:0,sameSite:'lax',secure:request.nextUrl.protocol==='https:'})
+    }
     for (const {name,value,options} of pendingCookies.values()) if (includeSession || options.maxAge === 0) response.cookies.set(name,value,options)
     responseHeaders.forEach((value,key)=>response.headers.set(key,value))
     return response
@@ -39,6 +44,12 @@ export async function POST(request: NextRequest) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
     if (!url || !key) return failure('service_unavailable', 503)
+    const prefix = sessionCookiePrefix(url)
+    // Password login is a fresh provider authentication, not a renewal of the
+    // prior account. Ignore old chunks to prevent refreshing a revoked token.
+    for(const name of cookieValues.keys()) {
+      if(isSessionCookie(name,prefix)){oldSessionCookies.push(name);cookieValues.delete(name)}
+    }
     const supabase = createServerClient(url,key,{
       cookies:{
         getAll:()=>Array.from(cookieValues,([name,value])=>({name,value})),

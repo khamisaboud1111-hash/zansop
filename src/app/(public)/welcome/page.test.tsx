@@ -11,6 +11,7 @@ describe('welcome account access', () => {
     render(<WelcomePage />)
     const logo = screen.getByRole('img', { name: 'Zanshop' })
     expect(logo).toBeVisible()
+    expect(screen.queryByText(/Zanzibar · Tanzania/i)).not.toBeInTheDocument()
     expect(logo).toHaveAttribute('viewBox', '0 0 236 154')
     expect(logo.querySelectorAll('.brand-wordmark path')).toHaveLength(7)
     expect(screen.getByRole('link', { name: 'Ingia' })).toHaveAttribute('href', '/onboarding?mode=signin')

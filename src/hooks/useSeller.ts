@@ -1,36 +1,32 @@
 'use client'
 
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useUser } from '@/hooks/useUser'
 import { createClient } from '@/lib/supabase/client'
 import type { Seller } from '@/types'
 
 export function useSeller() {
   const supabase = useMemo(() => createClient(), [])
-  const [seller, setSeller] = useState<Seller | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  const fetch = useCallback(async () => {
-    setLoading(true)
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { setLoading(false); return }
-
-      const { data } = await supabase
-        .from('sellers')
-        .select('*, profile:profiles(*)')
-        .eq('user_id', user.id)
-        .maybeSingle()
-
-      setSeller(data)
-    } catch (err) {
-      console.error('useSeller fetch error:', err)
-    } finally {
-      setLoading(false)
-    }
-  }, [supabase])
-
-  useEffect(() => { fetch() }, [fetch])
-  return { seller, loading, refetch: fetch }
+  const { userId, loading: authLoading } = useUser()
+  const query = useQuery({
+    queryKey: ['seller-profile', userId],
+    enabled: Boolean(userId),
+    staleTime: 15_000,
+    refetchOnMount: true,
+    retry: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('sellers').select('*, profile:profiles(*)')
+        .eq('user_id', userId!).maybeSingle()
+      if (error) throw error
+      return (data ?? null) as Seller | null
+    },
+  })
+  return {
+    seller: userId ? query.data ?? null : null,
+    loading: authLoading || Boolean(userId && query.isPending),
+    refetch: query.refetch,
+  }
 }
 
 export function useSellerAnalytics(sellerId: string | null) {

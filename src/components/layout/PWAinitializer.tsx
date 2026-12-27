@@ -17,6 +17,7 @@ export default function PWAInitializer() {
 
     (async () => {
       try {
+        if(sessionStorage.getItem("zanshop-old-worker-cleaned")==="1") return;
         const registrations = await navigator.serviceWorker.getRegistrations();
         await Promise.all(registrations.map((registration) => registration.unregister()));
 
@@ -28,6 +29,7 @@ export default function PWAInitializer() {
               .map((name) => caches.delete(name))
           );
         }
+        sessionStorage.setItem("zanshop-old-worker-cleaned","1");
       } catch {
         // Cleanup is best-effort; never block render on it.
       }

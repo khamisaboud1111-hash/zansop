@@ -103,7 +103,7 @@ export function HomePageClient({
               {['', ...areas].map((a) => (
                 <SheetClose asChild key={a}>
                   <Link
-                    href={href(a)}
+                    prefetch={false} href={href(a)}
                     className="flex min-h-14 items-center justify-between border-b border-border font-semibold"
                   >
                     {a || (marketplaceCopy(lang,"All Zanzibar","Zanzibar yote"))}
@@ -122,7 +122,7 @@ export function HomePageClient({
             {all.map((c) => (
               <Link
                 key={c.slug}
-                href={href(area, c.slug)}
+                prefetch={false} href={href(area, c.slug)}
                 aria-current={category === c.slug ? 'page' : undefined}
                 className={cn(
                   'inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition-colors',
@@ -228,7 +228,7 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
     <article className="min-w-0 overflow-hidden rounded-[22px] border border-black/[.065] bg-card shadow-[0_4px_16px_-12px_rgba(10,59,43,.22)] dark:border-border">
       <header className="flex items-center gap-1 py-2 pl-3 pr-1.5">
         <Link
-          href={'/sellers/' + seller.store_slug}
+          prefetch={false} href={'/sellers/' + seller.store_slug}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5"
         >
           <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#d9f3e8] font-display text-lg font-extrabold text-[#09493f]">
@@ -251,7 +251,7 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
         <ShareButton path={path} title={p.name} />
       </header>
       <div className="relative aspect-[6/5] overflow-hidden bg-muted sm:aspect-square">
-        <Link href={path} aria-label={p.name} className="absolute inset-0 grid place-items-center">
+        <Link prefetch={first ? null : false} href={path} aria-label={p.name} className="absolute inset-0 grid place-items-center">
           {photos[index]?.url && !broken ? (
             <Image
               src={photos[index].url}
@@ -296,7 +296,7 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
       </div>
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
-          <Link href={path} className="min-w-0">
+          <Link prefetch={first ? null : false} href={path} className="min-w-0">
             <h2 className="line-clamp-2 break-words text-lg font-bold leading-tight tracking-tight">
               {p.name}
             </h2>

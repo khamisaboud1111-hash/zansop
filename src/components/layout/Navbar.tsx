@@ -22,7 +22,8 @@ import { BrandLogo } from '@/components/ui/BrandLogo'
 import { useCartStore, useLangStore, useThemeStore, selectCartItemCount } from '@/store'
 import { useUser } from '@/hooks/useUser'
 import { useNotifications } from '@/hooks/useNotifications'
-import { createClient } from '@/lib/supabase/client'
+import { endSession } from '@/lib/auth/endSession'
+import toast from 'react-hot-toast'
 import LanguageSwitcher from './LanguageSwitcher'
 import {
   DropdownMenu,
@@ -49,7 +50,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
   const theme = useThemeStore((s) => s.theme)
   const toggleTheme = useThemeStore((s) => s.toggleTheme)
   const { profile, loading, isAdmin, isSeller } = useUser()
-  const { unreadCount } = useNotifications()
+  const { unreadCount } = useNotifications(true)
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const urlQuery = searchParams.get('q') ?? ''
@@ -70,9 +71,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
     )
   }
   async function signOut() {
-    await createClient().auth.signOut()
-    router.push('/')
-    router.refresh()
+    try { await endSession() } catch { toast.error(t('tryAgain',lang)) }
   }
   const iconClass =
     'relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
@@ -133,7 +132,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
             {theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}
           </button>
           <Link
-            href="/wishlist"
+            prefetch={false} href="/wishlist"
             aria-label={t('wishlist', lang)}
             className={cn(iconClass, 'hidden md:inline-flex')}
           >
@@ -141,7 +140,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
           </Link>
           {profile && (
             <Link
-              href="/notifications"
+              prefetch={false} href="/notifications"
               className={cn(iconClass, 'hidden sm:inline-flex')}
               aria-label={t('notifications', lang)}
             >
@@ -154,7 +153,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
             </Link>
           )}
           <Link
-            href="/messages"
+            prefetch={false} href="/messages"
             aria-label={t('messages', lang)}
             className={cn(iconClass, 'hidden md:inline-flex')}
           >
@@ -189,13 +188,13 @@ export default function Navbar(_props: { categories?: Category[] }) {
                 <DropdownMenuLabel>{profile.full_name || t('account', lang)}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link href="/settings">{t('account', lang)}</Link>
+                  <Link prefetch={false} href="/settings">{t('account', lang)}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/orders">{t('orders', lang)}</Link>
+                  <Link prefetch={false} href="/orders">{t('orders', lang)}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/messages">{t('messages', lang)}</Link>
+                  <Link prefetch={false} href="/messages">{t('messages', lang)}</Link>
                 </DropdownMenuItem>
                 {isSeller && (
                   <DropdownMenuItem asChild>
@@ -213,10 +212,10 @@ export default function Navbar(_props: { categories?: Category[] }) {
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem asChild>
-                  <Link href="/wishlist">{t('wishlist', lang)}</Link>
+                  <Link prefetch={false} href="/wishlist">{t('wishlist', lang)}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/notifications">{t('notifications', lang)}</Link>
+                  <Link prefetch={false} href="/notifications">{t('notifications', lang)}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={signOut}>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { Globe2, ChevronDown, Check } from 'lucide-react'
+import { ChevronDown, Check } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { cn } from '@/utils'
 import { useLangStore } from '@/store'
@@ -13,6 +13,23 @@ export const LANGUAGE_OPTIONS: { code: Language; label: string; tag: string }[] 
   { code: 'ar', label: 'العربية', tag: 'ar' },
   { code: 'fr', label: 'Français', tag: 'fr' },
 ]
+
+// Country flags are visual cues for the four offered locales; the accessible
+// name remains the language rather than a country.
+function LanguageFlag({code}:{code:Language}) {
+  if (code==='ar') return <span aria-hidden="true" data-language-flag={code} className="grid h-[15px] w-[22px] shrink-0 place-items-center overflow-hidden rounded-[3px] bg-[#006C35] text-[16px] leading-none">🇸🇦</span>
+  return <svg aria-hidden="true" data-language-flag={code} viewBox="0 0 60 40" className="h-[15px] w-[22px] shrink-0 overflow-hidden rounded-[3px] ring-1 ring-black/10 dark:ring-white/20">
+    {code==='sw'?<>
+      <path fill="#1EB53A" d="M0 0H60V40H0Z"/><path fill="#00A3DD" d="M60 0V40H0Z"/>
+      <path stroke="#FCD116" strokeWidth="19" d="M-4 43L64 -3"/><path stroke="#000" strokeWidth="13" d="M-4 43L64 -3"/>
+    </>:code==='fr'?<>
+      <path fill="#0055A4" d="M0 0H20V40H0Z"/><path fill="#fff" d="M20 0H40V40H20Z"/><path fill="#EF4135" d="M40 0H60V40H40Z"/>
+    </>:<>
+      <path fill="#012169" d="M0 0H60V40H0Z"/><path stroke="#fff" strokeWidth="9" d="M0 0L60 40M60 0L0 40"/><path stroke="#C8102E" strokeWidth="4" d="M0 0L60 40M60 0L0 40"/>
+      <path stroke="#fff" strokeWidth="13" d="M30 0V40M0 20H60"/><path stroke="#C8102E" strokeWidth="8" d="M30 0V40M0 20H60"/>
+    </>}
+  </svg>
+}
 
 /**
  * Persist the same locale to the site-wide store and cookie, then invalidate
@@ -59,7 +76,7 @@ export default function LanguageSwitcher({
             variant === 'pill' && inverse && 'border-white/20'
           )}
         >
-          <Globe2 className="size-[19px] shrink-0" aria-hidden strokeWidth={1.8} />
+          <LanguageFlag code={current.code} />
           <span className={cn('shrink-0 text-[11px] font-bold uppercase tracking-wide leading-none', variant === 'pill' && 'flex-1 text-sm font-semibold normal-case tracking-normal text-start')} lang={current.tag}>
             {variant === 'icon' ? current.code : current.label}
           </span>
@@ -93,7 +110,7 @@ export default function LanguageSwitcher({
                   textValue={option.label}
                   className="flex min-h-11 cursor-pointer select-none items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-muted data-[state=checked]:bg-brand-50 data-[state=checked]:text-brand-700 dark:data-[state=checked]:bg-brand-900/30 dark:data-[state=checked]:text-brand-200"
                 >
-                  <span dir="ltr" aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/70 text-[11px] font-bold uppercase tracking-wider text-current">{option.code}</span>
+                  <LanguageFlag code={option.code} />
                   <span className="min-w-0 flex-1 font-medium" lang={option.tag} dir={option.code === 'ar' ? 'rtl' : 'ltr'}>{option.label}</span>
                   <span className="grid size-5 shrink-0 place-items-center">
                     <DropdownMenu.ItemIndicator><Check aria-hidden className="size-4" strokeWidth={2.5}/></DropdownMenu.ItemIndicator>

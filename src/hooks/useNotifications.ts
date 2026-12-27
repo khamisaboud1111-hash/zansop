@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import {useUser} from '@/hooks/useUser'
 import type { Notification } from '@/types'
 
-export function useNotifications(){
+export function useNotifications(onlyCount=false){
  const db=useMemo(()=>createClient(),[])
  const {profile,loading:authLoading}=useUser();const userId=profile?.id
  const [notifications,setNotifications]=useState<Notification[]>([])
@@ -20,13 +20,13 @@ export function useNotifications(){
   const g=generation.current;const r=++request.current
   if(!finished.current)setLoading(true)
   try{
-    const [rows,count]=await Promise.all([db.from('notifications').select('*').eq('user_id',userId).order('created_at',{ascending:false}).limit(50),db.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',userId).eq('is_read',false)])
+    const [rows,count]=await Promise.all([onlyCount?Promise.resolve({data:[],error:null}):db.from('notifications').select('*').eq('user_id',userId).order('created_at',{ascending:false}).limit(50),db.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',userId).eq('is_read',false)])
     if(rows.error||count.error)throw rows.error||count.error
     if(generation.current!==g||request.current!==r)return
     setNotifications(rows.data??[]);setUnreadCount(count.count??0);setError(null);finished.current=true
   }catch(err){if(generation.current===g&&request.current===r)setError(err instanceof Error?err:new Error('Unable to load notifications'))}
   finally{if(generation.current===g&&request.current===r)setLoading(false)}
- },[db,userId])
+ },[db,userId,onlyCount])
  useEffect(()=>{
   generation.current++;finished.current=false;working.current=false
   setNotifications([]);setUnreadCount(0);setError(null);setMutationError(false);setBusy(false);setLoading(!!userId)
@@ -36,7 +36,7 @@ export function useNotifications(){
   function refresh(){if(timer)clearTimeout(timer);timer=setTimeout(()=>void refetch(),120)}
   const channel=db.channel('notifications-'+userId+'-'+Math.random().toString(36).slice(2))
     .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+userId},refresh).subscribe()
-  const interval=setInterval(()=>{if(document.visibilityState==='visible')void refetch()},20000)
+  const interval=setInterval(()=>{if(document.visibilityState==='visible')void refetch()},onlyCount?45000:20000)
   window.addEventListener('zanshop:notifications-change',refresh)
   return()=>{generation.current++;if(timer)clearTimeout(timer);clearInterval(interval);window.removeEventListener('zanshop:notifications-change',refresh);void db.removeChannel(channel)}
  },[db,userId,refetch])

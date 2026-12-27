@@ -40,7 +40,7 @@ export default function ProductCard({
   return (
     <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#dfe5dc] bg-card dark:border-border transition-shadow hover:border-primary/50 focus-within:ring-2 focus-within:ring-brand-500/30">
       <Link
-        href={`/products/${product.slug}`}
+        prefetch={false} href={`/products/${product.slug}`}
         className="relative block aspect-square overflow-hidden bg-white dark:bg-ink-900"
         aria-label={product.name}
       >
@@ -90,7 +90,7 @@ export default function ProductCard({
       <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           {product.seller?.store_slug ? (
-            <Link className="truncate hover:underline" href={'/sellers/' + product.seller.store_slug}>
+            <Link className="truncate hover:underline" prefetch={false} href={'/sellers/' + product.seller.store_slug}>
               {product.seller.store_name}
             </Link>
           ) : (
@@ -99,7 +99,7 @@ export default function ProductCard({
           {product.seller?.national_id_verified && <BadgeCheck className="size-4 shrink-0 text-teal-700" />}
         </div>
         <Link
-          href={`/products/${product.slug}`}
+          prefetch={false} href={`/products/${product.slug}`}
           className="min-h-[2.5rem] font-semibold leading-snug text-foreground hover:text-primary line-clamp-2"
         >
           {product.name}

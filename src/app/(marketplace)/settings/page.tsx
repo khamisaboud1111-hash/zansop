@@ -4,6 +4,7 @@ import { marketplaceCopy } from '@/i18n/marketplace-copy'
 
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { endSession } from '@/lib/auth/endSession'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
 import { PageLoader } from '@/components/ui'
@@ -131,9 +132,7 @@ export default function SettingsPage() {
   }
 
   async function handleLogout() {
-    await supabase.auth.signOut()
-    router.push('/')
-    router.refresh()
+    try { await endSession() } catch { toast.error(t('tryAgain',lang)) }
   }
 
   async function handleDeleteAccount() {

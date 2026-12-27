@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { User, Phone, Mail, Star, Package, MapPin, Shield, LogOut, ChevronRight } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useRouter } from 'next/navigation'
+import { endSession } from '@/lib/auth/endSession'
 import { createClient } from '@/lib/supabase/client'
 import { PageLoader } from '@/components/ui'
 import { formatTZS } from '@/utils'
@@ -91,9 +92,7 @@ export default function RiderProfilePage() {
 
   async function handleSignOut() {
     try {
-      const {error}=await supabase.auth.signOut()
-      if(error) throw error
-      router.push('/')
+      await endSession()
     } catch {
       toast.error(riderCopy(lang,'Could not sign out. Try again.'))
     }
