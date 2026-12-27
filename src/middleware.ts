@@ -85,6 +85,32 @@ export async function middleware(req: NextRequest) {
 
 const { data: { user } } = await supabase.auth.getUser()
 
+  // First launch opens the branded welcome, while signed-in users and
+  // explicit guest shoppers keep the marketplace and its filters accessible.
+  if (pathname === '/') {
+    const url = req.nextUrl.clone()
+    const explicitBrowse = url.searchParams.get('browse') === '1'
+    const hasFeedFilter = ['area', 'category', 'page'].some(key => url.searchParams.has(key))
+    if (explicitBrowse) {
+      url.searchParams.delete('browse')
+      const next = NextResponse.redirect(url)
+      res.cookies.getAll().forEach(cookie => next.cookies.set(cookie))
+      next.cookies.set('zanshop_guest', '1', {
+        path: '/', httpOnly: true, sameSite: 'lax', secure: req.nextUrl.protocol === 'https:',
+      })
+      next.headers.set('Cache-Control', 'private, no-store')
+      return next
+    }
+    if (!user && req.cookies.get('zanshop_guest')?.value !== '1' && !hasFeedFilter) {
+      url.pathname = '/welcome'
+      url.search = ''
+      const next = NextResponse.redirect(url)
+      res.cookies.getAll().forEach(cookie => next.cookies.set(cookie))
+      next.headers.set('Cache-Control', 'private, no-store')
+      return next
+    }
+  }
+
   // Protect routes that require authentication
   const needsAuth = 
     PROTECTED_ROUTES.some(r => pathname === r || pathname.startsWith(`${r}/`)) ||

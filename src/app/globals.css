@@ -375,3 +375,23 @@ html:not([data-hydrated]) [data-reveal] {
   .brand-arrival .brand-hull { animation: brand-hull-arrive 740ms cubic-bezier(.2,.8,.2,1) both; }
   .brand-arrival .brand-wordmark { animation: brand-wordmark-arrive 800ms cubic-bezier(.2,.8,.2,1) 200ms both; }
 }
+
+/* Startup reveals its access choices as the one-pass wordmark settles.
+   No timers or overlay: keyboard users and reduced-motion users can act immediately. */
+@keyframes welcome-brand-arrive {
+  from { transform: translateY(12vh) scale(1.04); }
+  to { transform: translateY(0) scale(1); }
+}
+@keyframes welcome-actions-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-brand { animation: welcome-brand-arrive 480ms cubic-bezier(.2,.75,.2,1) 720ms both; }
+  .welcome-actions { animation: welcome-actions-arrive 340ms ease-out 900ms both; }
+  .welcome-actions:focus-within {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

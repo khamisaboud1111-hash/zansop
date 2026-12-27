@@ -1,11 +1,54 @@
 'use client'
-import Image from 'next/image'
+
 import Link from 'next/link'
-import { ArrowRight, MapPin } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useLangStore } from '@/store'
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher'
-import { BrandLogo } from '@/components/ui/BrandLogo'
-export default function WelcomePage(){
- const sw=useLangStore(s=>s.lang)==='sw'
- return <div className="min-h-screen bg-[#f6f8f6] dark:bg-ink-950"><header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5"><BrandLogo href="/" size="lg" animated /><LanguageSwitcher variant="icon"/></header><section className="relative mx-4 flex min-h-[75vh] max-w-6xl items-end overflow-hidden rounded-[2rem] bg-teal-900 p-7 text-white sm:mx-auto sm:p-12"><Image src="/dddd.webp" alt="" fill priority className="object-cover" sizes="100vw"/><div className="absolute inset-0 bg-gradient-to-t from-teal-950 via-teal-950/70 to-teal-950/10"/><div className="relative max-w-lg"><span className="flex items-center gap-2 text-sm font-semibold"><MapPin className="size-4"/>Zanzibar, Tanzania</span><h1 className="mt-4 font-display text-4xl font-bold tracking-tight sm:text-6xl">{sw?'Kila unachohitaji, karibu nawe.':'Everything you need, closer to home.'}</h1><p className="mt-4 text-white/90">{sw?'Nunua kutoka kwa maduka ya karibu. Vinjari, linganisha bei na agiza kwa urahisi.':'Shop local stores, compare products and order with confidence.'}</p><div className="mt-7 flex flex-wrap gap-3"><Link href="/search" className="flex items-center gap-2 rounded-xl bg-white px-6 py-4 font-semibold text-teal-900">{sw?'Vinjari bidhaa':'Browse products'}<ArrowRight className="size-4"/></Link><Link href="/onboarding?mode=signin" className="rounded-xl border border-white/50 px-6 py-4 font-semibold">{sw?'Ingia':'Sign in'}</Link><Link href="/onboarding?mode=signup" className="rounded-xl border border-white/50 px-6 py-4 font-semibold">{sw?'Jisajili':'Create account'}</Link></div></div></section></div>
+import { AnimatedBrandLogo } from '@/components/ui/AnimatedBrandLogo'
+import { onboardingHref } from '@/lib/auth/navigation'
+
+export default function WelcomePage() {
+  const sw = useLangStore(s => s.lang) === 'sw'
+
+  return (
+    <section className="relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#fafaf7] text-foreground dark:bg-ink-950">
+      <header className="absolute inset-x-0 top-0 z-10 flex justify-end px-5 py-4 sm:px-8 sm:py-6">
+        <LanguageSwitcher variant="icon" />
+      </header>
+
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 pb-8 pt-24 text-center sm:px-8">
+        <div className="welcome-brand flex min-h-[88px] w-full items-center justify-center">
+          <AnimatedBrandLogo className="h-auto max-h-[76px] max-w-full w-[min(302px,100%)]" />
+        </div>
+        <div className="welcome-actions mt-8 w-full">
+          <p className="text-xs font-semibold uppercase tracking-[.19em] text-[#075985] dark:text-sky-200">
+            Zanzibar, Tanzania
+          </p>
+          <h1 className="mt-3 font-display text-[clamp(1.8rem,5vw,2.35rem)] font-extrabold leading-[1.15] tracking-tight">
+            {sw ? 'Karibu Zanshop.' : 'Welcome to Zanshop.'}
+          </h1>
+          <p className="mx-auto mt-3 max-w-xs text-[15px] leading-relaxed text-muted-foreground">
+            {sw ? 'Gundua bidhaa za maduka ya karibu, agiza na uletewe ulipo.' : 'Discover local shops, order what you love and get it delivered.'}
+          </p>
+
+          <div className="mt-9 grid gap-3">
+            <Link href={onboardingHref('signin')} className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#09493F] px-5 py-3.5 font-semibold text-white transition-colors hover:bg-[#073a33] dark:bg-[#59E2BE] dark:text-[#073a33] dark:hover:bg-[#83ead0]">
+              {sw ? 'Ingia' : 'Sign in'} <ArrowRight aria-hidden className="size-5 rtl:rotate-180" />
+            </Link>
+            <Link href={onboardingHref('signup')} className="flex min-h-14 items-center justify-center rounded-xl border border-border bg-card px-5 py-3.5 font-semibold text-foreground transition-colors hover:bg-muted">
+              {sw ? 'Fungua akaunti' : 'Create account'}
+            </Link>
+          </div>
+          {/* Use a document navigation: a prefetched link must not opt a visitor in. */}
+          <a href="/?browse=1" className="mt-3 inline-flex min-h-12 items-center justify-center px-4 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            {sw ? 'Vinjari bila akaunti' : 'Browse without an account'}
+          </a>
+        </div>
+      </div>
+
+      <footer className="welcome-actions mt-auto pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground">
+        {sw ? 'Soko lako, karibu nawe.' : 'Your local marketplace.'}
+      </footer>
+    </section>
+  )
 }
