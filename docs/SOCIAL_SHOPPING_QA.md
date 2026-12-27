@@ -12,7 +12,7 @@ The screenshots show local fixtures. All people, contact details, products, posi
 
 ## Reproduction and outcomes
 
-- Run `npm test`, `npx tsc --noEmit` and `npm run build` with an isolated Supabase-compatible environment. Passed 31 smoke checks, 183 Vitest tests across 39 files, type checking and the Next.js production build. Next skips lint during the build.
+- Run `npm test`, `npx tsc --noEmit` and `npm run build` with an isolated Supabase-compatible environment. Passed 31 smoke checks, 184 Vitest tests across 40 files, type checking and the Next.js production build. Next skips lint during the build.
 - Chromium used separate sessions for a buyer, unrelated buyer, approved seller, eligible rider, administrator and a new seller. Local PostgreSQL 17 with PostGIS, PostgREST and schema definitions including policies, triggers and transaction functions exercised the actual app endpoints. Local auth and storage adapters and approximate role grants limit parity with hosted Supabase. External network requests were blocked in the browser and the localhost harness allowed its own test endpoints.
 - Signed in through the UI. Checked rejection of bad credentials. Registered a seller, entered a handle and business phone, then reached verification. With an approved seller, completed the four product steps, uploaded a synthetic PNG and published Kikapu Bahari for TZS 27,000, stock 5. Checked the active row and primary image. Storage accepted the bytes locally. The buyer used the same fixture at a local URL because the image optimizer restricts loopback storage. Production storage policy and email delivery remain unverified.
 - Checked the English feed, Swahili at 320px, 390px mobile and 1440px desktop, area selection, exact @bahari lookup, a missing handle, product search, storefront and product. Tested both Buy now and the bag. Checked totals against a TZS 3,000 delivery fee.
@@ -31,4 +31,4 @@ The original dhow, sails and sun are editable SVG paths. Light and dark lockups 
 
 Delivery status, cash receipt, rider fees and merchant settlement are separate. The existing backend ledger rules were retained. Confirm responsibility for cash collection, proof, reconciliation, merchant settlement and disputes before treating a completed cash trip as paid. No automatic cash verification was introduced.
 
-The application minimizes offer data and checks ownership on the buyer tracking endpoint. Database-level enforcement of which rider may see an address before acceptance requires a separate reviewed permissions change. This branch makes no production schema changes.
+The rider app polls limited offer fields every ten seconds while online, refreshes on return to the tab and checks ownership on the buyer tracking endpoint. Database-level enforcement of which rider may see an address before acceptance requires a separate reviewed permissions change. This branch makes no production schema changes.

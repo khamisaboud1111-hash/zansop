@@ -16,10 +16,7 @@ export interface ActiveOffer {
 
 /**
  * Manages a rider's online/offline state, periodic GPS pings while online,
- * listens for incoming delivery offers via Supabase Realtime + a client-side
- * timeout poller (see Phase 9 notes on zero-budget dispatch), and tracks
- * whichever delivery is currently accepted/picked_up so its location can be
- * checked by the buyer through the authenticated tracking endpoint.
+ * reads a limited offer projection and tracks the current active delivery.
  */
 export function useRiderTracking(riderId: string | undefined) {
   const supabase = useMemo(() => createClient(), [])
@@ -62,9 +59,7 @@ export function useRiderTracking(riderId: string | undefined) {
   }, [isOnline, riderId, pingLocation])
 
   // Load the delivery the rider is already working on.
-  // The realtime listener below only fires on a row change, so without this
-  // the active job is missing on every page load and after a refresh: the
-  // rider sees no trip and cannot pick up or deliver it.
+  // This also restores an accepted trip if the rider went offline.
   useEffect(() => {
     if (!riderId) return
     let cancelled = false
@@ -85,40 +80,9 @@ export function useRiderTracking(riderId: string | undefined) {
     return () => { cancelled = true }
   }, [riderId, supabase])
 
-  // Realtime: listen for deliveries assigned to this rider.
-  useEffect(() => {
-    if (!riderId) return
-
-    const channel = supabase
-      .channel(`rider-offers-${riderId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'deliveries', filter: `rider_id=eq.${riderId}` },
-        (payload: { new: unknown }) => {
-          const row = payload.new as ActiveOffer
-          if (row.status === 'pending_dispatch' && row.id && (payload.new as {rider_id?: string}).rider_id === riderId) {
-            setOffer(row)
-          } else {
-            setOffer((current) => (current?.id === row.id ? null : current))
-          }
-
-          if (row.status === 'accepted' || row.status === 'picked_up') {
-            setActiveDeliveryId(row.id)
-            setActiveDeliveryStatus(row.status)
-          } else if (row.status === 'delivered' || row.status === 'cancelled' || row.status === 'declined') {
-            setActiveDeliveryId((current) => (current === row.id ? null : current))
-            setActiveDeliveryStatus(null)
-          }
-        }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [riderId, supabase])
-
-  // Recover missed realtime updates and release expired offers to the board.
+  // Realtime row changes include the private drop-off address and pin even
+  // before acceptance. Poll only public offer fields instead. An accepted
+  // rider gets customer details separately via get_active_delivery_for_rider.
   useEffect(() => {
     if (!riderId || !isOnline) return
     let cancelled = false
@@ -146,8 +110,14 @@ export function useRiderTracking(riderId: string | undefined) {
       } catch { /* next poll retries */ } finally { busy = false }
     }
     void poll()
+    const onVisible = () => { if (!document.hidden) void poll() }
+    document.addEventListener('visibilitychange', onVisible)
     pollRef.current = setInterval(poll, 10000)
-    return () => { cancelled = true; if (pollRef.current) clearInterval(pollRef.current) }
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+      if (pollRef.current) clearInterval(pollRef.current)
+    }
   }, [riderId, isOnline, supabase])
 
   async function toggleOnline(next: boolean) {
