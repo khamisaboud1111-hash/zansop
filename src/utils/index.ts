@@ -3,6 +3,7 @@ import { twMerge } from 'tailwind-merge'
 import type { DeliveryZone, OrderStatus } from '@/types'
 import type { Language } from '@/i18n/translations'
 import { getDefaultDeliveryZones } from '@/lib/deliveryZones'
+import { normalizePhone } from '@/lib/auth/navigation'
 
 // Re-export DELIVERY_ZONES for backward compatibility (as an object keyed by zone)
 export const DELIVERY_ZONES = Object.fromEntries(
@@ -85,10 +86,14 @@ export function toPaymentProvider(methodId: string): 'mpesa' | 'airtel_money' | 
   }
 }
 
-export function whatsappUrl(phone: string, message: string): string {
-  const cleaned = phone.replace(/\D/g, '')
-  const encoded = encodeURIComponent(message)
-  return `https://wa.me/${cleaned}?text=${encoded}`
+export function whatsappUrl(phone: string | null | undefined, message: string): string | null {
+  if (typeof phone !== 'string' || !phone.trim()) return null
+  const normalized = normalizePhone(phone)
+  if (!normalized) return null
+  const international = normalized.slice(1)
+  if (!/^[1-9]\d{8,14}$/.test(international)) return null
+  if (international.startsWith('255') && !/^255[2-9]\d{8}$/.test(international)) return null
+  return `https://wa.me/${international}?text=${encodeURIComponent(message)}`
 }
 
 // Swahili-first WhatsApp message templates

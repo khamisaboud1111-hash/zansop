@@ -101,9 +101,9 @@ export default function AdminSellersPage() {
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
-                    <a href={waUrl} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${seller.store_name}`} className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors">
+                    {waUrl && <a href={waUrl} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${seller.store_name}`} className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors">
                       <MessageCircle className="w-4 h-4" />
-                    </a>
+                    </a>}
                     {seller.status === 'pending' && (
                       <>
                         <button disabled={processing} onClick={() => setConfirmAction({ seller, action: 'approved' })} className="btn-primary text-xs py-2 px-3 gap-1">

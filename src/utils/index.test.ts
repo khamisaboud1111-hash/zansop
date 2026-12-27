@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatTZS, slugify, DELIVERY_ZONES } from './index'
+import { formatTZS, slugify, DELIVERY_ZONES, whatsappUrl } from './index'
 
 describe('utility functions', () => {
   describe('formatTZS', () => {
@@ -34,6 +34,20 @@ describe('utility functions', () => {
 
     it('handles empty strings', () => {
       expect(slugify('')).toBe('')
+    })
+  })
+
+  describe('whatsappUrl', () => {
+    it('normalizes Tanzania local numbers and retains correctly formatted international numbers', () => {
+      for (const number of ['0712 345 678', '+255 712 345 678', '255712345678', '712345678']) {
+        expect(whatsappUrl(number, 'Habari!')).toBe('https://wa.me/255712345678?text=Habari!')
+      }
+      expect(whatsappUrl('+254 712 345 678', 'Hello there')).toBe('https://wa.me/254712345678?text=Hello%20there')
+    })
+    it('does not link missing or malformed contacts', () => {
+      for (const number of [null, undefined, '', 'abc', '0712', '2550712345678', '0000000000']) {
+        expect(whatsappUrl(number, 'Hello')).toBeNull()
+      }
     })
   })
 

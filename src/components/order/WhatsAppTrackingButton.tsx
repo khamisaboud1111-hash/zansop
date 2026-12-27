@@ -26,6 +26,7 @@ export function WhatsAppTrackingButton({ orderId, phone, sellerPhone, total, var
       : whatsappTemplates.orderConfirmation(orderId, total ?? 0, lang)
 
   const href = whatsappUrl(targetPhone, message)
+  if (!href) return null
 
   return (
     <a

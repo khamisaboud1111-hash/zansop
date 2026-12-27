@@ -75,7 +75,7 @@ export default async function SellerStorePage({ params }: Props) {
             {seller.description&&<p className="mt-3 max-w-2xl break-words text-[15px] leading-relaxed">{seller.description}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               <Link href={'/messages/'+seller.id} className="btn-primary min-h-11 rounded-full px-5"><MessageCircle className="mr-2 size-4"/><LText k="chatHere"/></Link>
-              {seller.whatsapp_number?.trim()&&<a href={waUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-11 rounded-full px-5">WhatsApp</a>}
+              {waUrl&&<a href={waUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-11 rounded-full px-5">WhatsApp</a>}
             </div>
           </div>
         </section>
