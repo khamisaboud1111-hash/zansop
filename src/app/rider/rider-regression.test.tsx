@@ -7,7 +7,7 @@ import RiderWallet from './wallet/page'
 import RiderDashboard from './dashboard/page'
 
 const mocks=vi.hoisted(()=>({
-  from:vi.fn(),rpc:vi.fn(),push:vi.fn(),replace:vi.fn(),profile:{id:'fixture_rider',role:'rider',full_name:'Fixture rider',email:'rider@example.test'},
+  from:vi.fn(),statusIn:vi.fn(),rpc:vi.fn(),push:vi.fn(),replace:vi.fn(),profile:{id:'fixture_rider',role:'rider',full_name:'Fixture rider',email:'rider@example.test'},
   success:vi.fn(),error:vi.fn(),update:vi.fn(),setIsOnline:vi.fn(),toggleOnline:vi.fn(),signOut:vi.fn(),
   tracking:{activeDeliveryId:null as string|null,activeDeliveryStatus:null as string|null},
 }))
@@ -28,6 +28,7 @@ function query(result:unknown,updateResult:unknown=result) {
   let p=Promise.resolve(result)
   const builder:Record<string,unknown>={then:(a:(v:unknown)=>unknown,b:(v:unknown)=>unknown)=>p.then(a,b)}
   for(const name of ['select','eq','is','in','order','limit','single','maybeSingle']) builder[name]=()=>builder
+  builder.in=(column:string,values:unknown)=>{mocks.statusIn(column,values);return builder}
   builder.update=(values:unknown)=>{mocks.update(values); p=Promise.resolve(updateResult);return builder}
   return builder
 }
@@ -70,17 +71,26 @@ describe('driver role regression',()=>{
     expect(api.mock.calls[0][0]).toBe('/api/rider/apply')
   })
 
-  it('history renders completed and canceled results and labels unpaid trip',async()=>{
+  it('history queries only real delivery enum values and filters completed/non-completed results',async()=>{
     mocks.from.mockImplementation(()=>query({data:[
       {id:'a',status:'delivered',pickup_address:'Shop A',delivery_address:'House A',delivery_fee:5000,distance_meters:null,created_at:'2026-01-01T12:00:00Z'},
       {id:'b',status:'cancelled',pickup_address:'Shop B',delivery_address:'House B',delivery_fee:9000,distance_meters:1000,created_at:'2026-01-01T12:00:00Z'},
+      {id:'c',status:'timed_out',pickup_address:'Shop C',delivery_address:'House C',delivery_fee:7000,distance_meters:null,created_at:'2026-01-01T12:00:00Z'},
+      {id:'d',status:'declined',pickup_address:'Shop D',delivery_address:'House D',delivery_fee:3000,distance_meters:null,created_at:'2026-01-01T12:00:00Z'},
     ],error:null}))
     render(<RiderDeliveries/>)
     await screen.findByText('Shop A')
     expect(screen.getByText('Shop B')).toBeVisible()
-    expect(screen.getByText('No earnings')).toBeVisible()
+    expect(mocks.statusIn).toHaveBeenCalledWith('status',['delivered','cancelled','declined','timed_out'])
+    expect(screen.getAllByText('No earnings')).toHaveLength(3)
+    expect(screen.getByText('Timed out')).toBeVisible()
+    expect(screen.getByText('Declined')).toBeVisible()
     click('Completed')
     expect(screen.queryByText('Shop B')).not.toBeInTheDocument()
+    click('Not completed')
+    expect(screen.queryByText('Shop A')).not.toBeInTheDocument()
+    expect(screen.getByText('Shop C')).toBeVisible()
+    expect(screen.getByText('Shop D')).toBeVisible()
   })
 
   it('profile writes name to the correct table and only confirms an affected record',async()=>{

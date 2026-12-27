@@ -12,7 +12,7 @@ import { t, type Language } from '@/i18n/translations'
 interface DeliveryRecord {
   id: string
   order_id: string
-  status: string
+  status: HistoryStatus
   pickup_address: string
   delivery_address: string
   delivery_fee: number
@@ -27,7 +27,9 @@ interface DeliveryRecord {
   rider_rating?: number | null
 }
 
-type FilterStatus = 'all' | 'delivered' | 'cancelled'
+const HISTORY_STATUSES = ['delivered', 'cancelled', 'declined', 'timed_out'] as const
+type HistoryStatus = (typeof HISTORY_STATUSES)[number]
+type FilterStatus = 'all' | 'delivered' | 'not_completed'
 
 export default function RiderDeliveriesPage() {
   const supabase = useMemo(() => createClient(), [])
@@ -51,7 +53,7 @@ export default function RiderDeliveriesPage() {
         .from('deliveries')
         .select('*,seller:sellers(store_name)')
         .eq('rider_id', profile!.id)
-        .in('status',['delivered','cancelled','failed'])
+        .in('status', [...HISTORY_STATUSES])
         .order('created_at', { ascending: false })
         .limit(200)
       if (error) setLoadError(true)
@@ -63,7 +65,7 @@ export default function RiderDeliveriesPage() {
 
   const filtered = useMemo(() => {
     let result = deliveries
-    if (statusFilter !== 'all') result = result.filter(d => statusFilter === 'cancelled' ? ['cancelled','failed'].includes(d.status) : d.status === statusFilter)
+    if (statusFilter !== 'all') result = result.filter(d => statusFilter === 'not_completed' ? d.status !== 'delivered' : d.status === statusFilter)
     if (search) {
       const q = search.toLowerCase()
       result = result.filter(d =>
@@ -86,7 +88,7 @@ export default function RiderDeliveriesPage() {
     return {
       total: deliveries.length,
       delivered: delivered.length,
-      cancelled: deliveries.filter(d => d.status === 'cancelled').length,
+      notCompleted: deliveries.filter(d => d.status !== 'delivered').length,
       totalEarnings,
       avgDistance: avgDistance===null?'—':avgDistance.toFixed(1)+' km',
     }
@@ -170,10 +172,10 @@ export default function RiderDeliveriesPage() {
             </div>
           </div>
           <div className="flex gap-2 mt-3 pt-3 border-t border-neutral-800">
-            {(['all', 'delivered', 'cancelled'] as const).map(s => (
+            {(['all', 'delivered', 'not_completed'] as const).map(s => (
               <button key={s} onClick={() => setStatusFilter(s)} aria-pressed={s === statusFilter}
                 className={`px-4 min-h-11 rounded-xl text-xs font-semibold transition-colors ${statusFilter === s ? 'bg-white text-black' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700'}`}>
-                {s === 'all' ? t('allDeliveries', lang) : s === 'delivered' ? t('completed', lang) : t('cancelled', lang)}
+                {s === 'all' ? t('allDeliveries', lang) : s === 'delivered' ? t('completed', lang) : (lang==='sw'?'Haijakamilika':'Not completed')}
               </button>
             ))}
           </div>
@@ -190,7 +192,7 @@ export default function RiderDeliveriesPage() {
                     <span className={`text-[10px] font-bold uppercase px-3 py-1 rounded-full ${
                       d.status === 'delivered' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'
                     }`}>
-                      {d.status === 'delivered' ? t('completedStatus', lang) : d.status === 'failed' ? (lang === 'sw' ? 'Imeshindikana' : 'Failed') : t('cancelledStatus', lang)}
+                      {d.status === 'delivered' ? t('completedStatus', lang) : d.status === 'declined' ? (lang === 'sw' ? 'Imekataliwa' : 'Declined') : d.status === 'timed_out' ? (lang === 'sw' ? 'Muda umeisha' : 'Timed out') : t('cancelledStatus', lang)}
                     </span>
                     {d.rider_rating && (
                       <span className="text-[10px] font-bold text-amber-400 flex items-center gap-0.5">
