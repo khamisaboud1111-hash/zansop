@@ -1,5 +1,6 @@
 'use client'
 
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { MessageCircle, Share2 } from 'lucide-react'
 import { useLangStore } from '@/store'
 import { whatsappUrl, whatsappTemplates } from '@/utils'
@@ -39,13 +40,7 @@ export function WhatsAppTrackingButton({ orderId, phone, sellerPhone, total, var
       }
     >
       <MessageCircle className="w-4 h-4" />
-      {lang === 'sw'
-        ? variant === 'seller'
-          ? 'Tuma taarifa kwa WhatsApp'
-          : 'Fuatilia kwa WhatsApp'
-        : variant === 'seller'
-          ? 'Share via WhatsApp'
-          : 'Track via WhatsApp'}
+      {variant === 'seller' ? marketplaceCopy(lang,'Share via WhatsApp','Tuma taarifa kwa WhatsApp') : marketplaceCopy(lang,'Track via WhatsApp','Fuatilia kwa WhatsApp')}
       <Share2 className="w-3.5 h-3.5 opacity-70" />
     </a>
   )

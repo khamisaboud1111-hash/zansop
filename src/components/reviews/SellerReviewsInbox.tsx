@@ -1,5 +1,7 @@
 'use client'
 
+
+import { sellerCopy } from '@/i18n/seller-copy'
 import { useMemo, useState } from 'react'
 import { Star } from 'lucide-react'
 import { StarRating } from '@/components/ui/StarRating'
@@ -7,6 +9,7 @@ import { useMySellerReviews } from '@/hooks/useSellerReviews'
 import SellerReviewReply from '@/components/reviews/SellerReviewReply'
 import { useLangStore } from '@/store'
 import { t } from '@/i18n/translations'
+import { formatDate } from '@/utils'
 
 export default function SellerReviewsInbox() {
   const lang = useLangStore((s) => s.lang)
@@ -22,7 +25,7 @@ export default function SellerReviewsInbox() {
     return <p className="text-sm text-muted-foreground">{t('loading', lang)}</p>
   }
 
-  if(error)return <div role="alert" className="card p-4"><p>{lang==='sw'?'Maoni hayajapakiwa.':'Reviews could not load.'}</p><button className="btn-secondary mt-3" onClick={refetch}>{lang==='sw'?'Jaribu tena':'Retry'}</button></div>
+  if(error)return <div role="alert" className="card p-4"><p>{sellerCopy(lang,"Reviews could not load.","Maoni hayajapakiwa.")}</p><button className="btn-secondary mt-3" onClick={refetch}>{sellerCopy(lang,"Retry","Jaribu tena")}</button></div>
 
   return (
     <div className="space-y-4">
@@ -62,11 +65,11 @@ export default function SellerReviewsInbox() {
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-sm text-foreground">
-                      {review.buyer?.full_name ?? (lang==='sw'?'Mteja':'Customer')}
+                      {review.buyer?.full_name ?? (sellerCopy(lang,"Customer","Mteja"))}
                     </p>
                     <StarRating value={review.rating} readonly size="sm" />
                     <span className="text-xs text-muted-foreground">
-                      {new Date(review.created_at).toLocaleDateString()}
+                      {formatDate(review.created_at,lang)}
                     </span>
                   </div>
                   {review.comment && (

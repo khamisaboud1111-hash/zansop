@@ -1,5 +1,7 @@
 'use client'
 
+
+import { sellerCopy } from '@/i18n/seller-copy'
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Check, ImagePlus, Trash2, Upload, Video } from 'lucide-react'
 import Image from 'next/image'
@@ -28,13 +30,13 @@ interface Props {
   kind: ListingMediaKind
   items: ListingMediaItem[]
   onChange: (items: ListingMediaItem[]) => void
-  lang: 'en'|'sw'
+  lang: import('@/i18n/translations').Language
   disabled?:boolean
   error?: string
 }
 export default function ListingMedia({kind,items,onChange,lang,disabled,error}:Props){
-  const sw=lang==='sw'
-  const copy=(en:string,swa:string)=>sw?swa:en
+
+  const copy=(en:string,swa:string)=>sellerCopy(lang,en,swa)
   const fileInput=useRef<HTMLInputElement>(null)
   const cameraInput=useRef<HTMLInputElement>(null)
   const [localError,setLocalError]=useState<string|null>(null)
@@ -54,9 +56,9 @@ export default function ListingMedia({kind,items,onChange,lang,disabled,error}:P
     const rejected:string[]=[]
     for(const file of Array.from(files)){
       const failure=validateListingFile(file,kind)
-      if(failure==='fileType'){rejected.push(copy(`${file.name}: unsupported format`,`${file.name}: aina ya faili haitumiki`));continue}
-      if(failure==='fileSize'){rejected.push(copy(`${file.name}: exceeds ${MB[kind]} MB`,`${file.name}: linazidi MB ${MB[kind]}`));continue}
-      if(items.length+accepted.length>=LIMITS[kind]){rejected.push(copy(`Maximum ${LIMITS[kind]} files`,`Faili zisizozidi ${LIMITS[kind]}`));break}
+      if(failure==='fileType'){rejected.push(sellerCopy(lang,"{0}: unsupported format","{0}: aina ya faili haitumiki",[file.name]));continue}
+      if(failure==='fileSize'){rejected.push(sellerCopy(lang,"{0}: exceeds {1} MB","{0}: linazidi MB {1}",[file.name,MB[kind]]));continue}
+      if(items.length+accepted.length>=LIMITS[kind]){rejected.push(sellerCopy(lang,"Maximum {0} files","Faili zisizozidi {0}",[LIMITS[kind]]));break}
       const preview=URL.createObjectURL(file)
       accepted.push({id:crypto.randomUUID(),preview,file})
     }
@@ -85,16 +87,16 @@ export default function ListingMedia({kind,items,onChange,lang,disabled,error}:P
     </div>
     {selected&&kind==='image'&&<div className="relative aspect-[4/3] sm:aspect-[16/10] overflow-hidden rounded-2xl border border-border bg-muted">
       <Image src={selected.preview} alt={copy('Selected product photo','Picha ya bidhaa iliyochaguliwa')} fill unoptimized sizes="(max-width: 639px) 100vw, 520px" className="object-contain" />
-      <span className="absolute top-3 left-3 rounded-full bg-background/95 border border-border px-3 py-1.5 text-xs font-medium shadow-sm">{previewIndex===0?copy('Cover photo','Picha kuu'):copy(`Photo ${previewIndex+1}`,`Picha ${previewIndex+1}`)}</span>
+      <span className="absolute top-3 left-3 rounded-full bg-background/95 border border-border px-3 py-1.5 text-xs font-medium shadow-sm">{previewIndex===0?copy('Cover photo','Picha kuu'):sellerCopy(lang,"Photo {0}","Picha {0}",[previewIndex+1])}</span>
       {previewIndex!==0&&<button type="button" className="absolute bottom-3 right-3 rounded-full bg-background text-foreground px-3 py-2 text-sm font-semibold shadow-sm border border-border min-h-11" disabled={disabled} onClick={()=>makeCover(previewIndex)}>{copy('Make cover','Weka kuwa kuu')}</button>}
     </div>}
     {items.length>0&&<ul className={cn('grid gap-2',kind==='image'?'grid-cols-3 sm:grid-cols-6':'grid-cols-2')} aria-label={kind==='image'?copy('Photos','Picha'):copy('Videos','Video')}>
       {items.map((item,index)=><li key={item.id} className="relative min-w-0">
-        {kind==='image'?<button type="button" aria-label={copy(`View photo ${index+1}`,`Tazama picha ${index+1}`)} aria-pressed={index===previewIndex} onClick={()=>setPreviewIndex(index)} className={cn('relative w-full aspect-square rounded-xl overflow-hidden border-2 bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',index===previewIndex?'border-brand-500':'border-transparent')}>
+        {kind==='image'?<button type="button" aria-label={sellerCopy(lang,"View photo {0}","Tazama picha {0}",[index+1])} aria-pressed={index===previewIndex} onClick={()=>setPreviewIndex(index)} className={cn('relative w-full aspect-square rounded-xl overflow-hidden border-2 bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',index===previewIndex?'border-brand-500':'border-transparent')}>
           <Image src={item.preview} alt="" fill unoptimized sizes="110px" className="object-cover" />
           {index===0&&<span className="absolute bottom-1 left-1 rounded-full bg-background/95 text-foreground text-[10px] px-1.5 py-0.5 shadow-sm">{copy('Cover','Kuu')}</span>}
-        </button>:<video src={item.preview} aria-label={copy(`Video ${index+1}`,`Video ${index+1}`)} controls muted playsInline preload="metadata" className="aspect-video rounded-xl bg-muted w-full object-contain"/>}
-        <button type="button" disabled={disabled} aria-label={copy(`Remove ${noun} ${index+1}`,`Ondoa ${noun} ${index+1}`)} onClick={()=>remove(index)} className="absolute top-1 right-1 w-10 h-10 sm:w-9 sm:h-9 rounded-full shadow-sm flex items-center justify-center bg-background/95 text-foreground border border-border hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-brand-500 z-10"><Trash2 className="w-4 h-4"/></button>
+        </button>:<video src={item.preview} aria-label={sellerCopy(lang,"Video {0}","Video {0}",[index+1])} controls muted playsInline preload="metadata" className="aspect-video rounded-xl bg-muted w-full object-contain"/>}
+        <button type="button" disabled={disabled} aria-label={sellerCopy(lang,"Remove {0} {1}","Ondoa {0} {1}",[noun,index+1])} onClick={()=>remove(index)} className="absolute top-1 right-1 w-10 h-10 sm:w-9 sm:h-9 rounded-full shadow-sm flex items-center justify-center bg-background/95 text-foreground border border-border hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-brand-500 z-10"><Trash2 className="w-4 h-4"/></button>
       </li>)}
     </ul>}
     {items.length<LIMITS[kind]&&<div onDragOver={e=>{e.preventDefault();if(!disabled)setDragging(true)}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);addFiles(e.dataTransfer.files)}} className={cn('rounded-2xl border-2 border-dashed transition-colors',dragging?'border-brand-500 bg-brand-50 dark:bg-brand-900/20':'border-border bg-muted/30')}>

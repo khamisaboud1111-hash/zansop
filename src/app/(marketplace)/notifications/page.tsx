@@ -1,5 +1,7 @@
 'use client'
 
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
+
 import { Bell, CheckCheck,ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useNotifications } from '@/hooks/useNotifications'
@@ -47,8 +49,8 @@ export default function NotificationsPage() {
           className="mb-6"
         />
 
-        {mutationError&&<p role="alert" className="mb-3 text-sm text-destructive">{lang==='sw'?'Arifa haijasasishwa. Jaribu tena.':'Notification could not be updated. Try again.'}</p>}
-        {error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p>{lang==='sw'?'Arifa hazijapakiwa.':'Unable to load notifications.'}</p><button className="btn-primary mt-3" onClick={()=>void refetch()}>{lang==='sw'?'Jaribu tena':'Retry'}</button></div>) : loading ? (
+        {mutationError&&<p role="alert" className="mb-3 text-sm text-destructive">{marketplaceCopy(lang,"Notification could not be updated. Try again.","Arifa haijasasishwa. Jaribu tena.")}</p>}
+        {error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p>{marketplaceCopy(lang,"Unable to load notifications.","Arifa hazijapakiwa.")}</p><button className="btn-primary mt-3" onClick={()=>void refetch()}>{marketplaceCopy(lang,"Retry","Jaribu tena")}</button></div>) : loading ? (
           <div className="space-y-2">
             {[1,2,3,4].map(i => (
               <div key={i} className="bg-card border border-border rounded-2xl p-4 flex gap-3">
@@ -88,8 +90,8 @@ export default function NotificationsPage() {
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">{formatDate(n.created_at,lang)}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-4">
-                  {!n.is_read&&<button disabled={busy} className="min-h-10 text-xs font-medium text-primary" onClick={()=>void markRead(n.id)}>{lang==='sw'?'Weka imesomwa':'Mark as read'}</button>}
-                  {safeReturnPath(n.link)&&<Link href={safeReturnPath(n.link)!} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-primary">{lang==='sw'?'Tazama':'View'}<ArrowRight className="size-3.5"/></Link>}
+                  {!n.is_read&&<button disabled={busy} className="min-h-10 text-xs font-medium text-primary" onClick={()=>void markRead(n.id)}>{marketplaceCopy(lang,"Mark as read","Weka kama imesomwa")}</button>}
+                  {safeReturnPath(n.link)&&<Link href={safeReturnPath(n.link)!} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-primary">{marketplaceCopy(lang,"View","Tazama")}<ArrowRight className="size-3.5"/></Link>}
                   </div>
                 </div>
                 {!n.is_read && (

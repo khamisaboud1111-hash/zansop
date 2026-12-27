@@ -9,11 +9,12 @@ import RiderDashboard from './dashboard/page'
 const mocks=vi.hoisted(()=>({
   from:vi.fn(),statusIn:vi.fn(),rpc:vi.fn(),push:vi.fn(),replace:vi.fn(),profile:{id:'fixture_rider',role:'rider',full_name:'Fixture rider',email:'rider@example.test'},
   success:vi.fn(),error:vi.fn(),update:vi.fn(),setIsOnline:vi.fn(),toggleOnline:vi.fn(),signOut:vi.fn(),
+  lang:'en' as 'en'|'sw'|'fr'|'ar',
   tracking:{activeDeliveryId:null as string|null,activeDeliveryStatus:null as string|null},
 }))
 vi.mock('next/navigation',()=>({useRouter:()=>({push:mocks.push,replace:mocks.replace})}))
 vi.mock('@/hooks/useUser',()=>({useUser:()=>({profile:mocks.profile,loading:false})}))
-vi.mock('@/store',()=>({useLangStore:(selector:(s:{lang:string})=>unknown)=>selector({lang:'en'})}))
+vi.mock('@/store',()=>({useLangStore:(selector:(s:{lang:string})=>unknown)=>selector({lang:mocks.lang})}))
 vi.mock('react-hot-toast',()=>({default:{success:mocks.success,error:mocks.error}}))
 vi.mock('@/hooks/useRiderTracking',()=>({useRiderTracking:()=>({...mocks.tracking,isOnline:true,setIsOnline:mocks.setIsOnline,toggleOnline:mocks.toggleOnline,offer:null})}))
 vi.mock('@/lib/supabase/client',()=>({createClient:()=>({
@@ -35,6 +36,7 @@ function query(result:unknown,updateResult:unknown=result) {
 beforeEach(()=>{
   vi.clearAllMocks()
   sessionStorage.clear()
+  mocks.lang='en'
   mocks.tracking.activeDeliveryId=null
   mocks.tracking.activeDeliveryStatus=null
   mocks.from.mockImplementation((table:string)=>query({data:table==='rider_profiles'?rider:[],error:null},{data:{id:'fixture_rider'},error:null}))
@@ -50,23 +52,23 @@ describe('driver role regression',()=>{
   it('application stops incomplete stages, keeps entered details and submits only reviewed form',async()=>{
     api.mockResolvedValue({ok:true,json:async()=>({success:true})})
     render(<RiderApply/>)
-    click('Endelea')
-    expect(screen.getByRole('alert')).toHaveTextContent('Jina kamili linahitajika')
-    change('Jina Kamili','Fixture Driver')
-    change('Namba ya Simu','0712345678')
-    change('Namba ya Dharura','0713456789')
-    click('Endelea')
-    change('Namba ya Kitambulisho','12345678')
-    change('Namba ya Leseni','ABC123')
-    change('Namba ya Usajili wa Pikipiki','T123 ABC')
-    click('Endelea')
-    expect(screen.getByRole('alert')).toHaveTextContent('Picha ya selfie inahitajika')
-    click('Selfie');click('License');click('Endelea')
-    change('Namba ya Akaunti','0712345678')
-    click('Endelea')
+    click('Continue')
+    expect(screen.getByRole('alert')).toHaveTextContent('Full name is required')
+    change('Full name','Fixture Driver')
+    change('Phone number','0712345678')
+    change('Emergency contact','0713456789')
+    click('Continue')
+    change('ID number','12345678')
+    change('License number','ABC123')
+    change('Motorcycle registration number','T123 ABC')
+    click('Continue')
+    expect(screen.getByRole('alert')).toHaveTextContent('Selfie is required')
+    click('Selfie');click('License');click('Continue')
+    change('Account number','0712345678')
+    click('Continue')
     expect(screen.getByText('Fixture Driver')).toBeVisible()
-    click('Tuma Maombi')
-    await screen.findByText('Maombi Yamepokelewa!')
+    click('Submit application')
+    await screen.findByText('Application received!')
     expect(api).toHaveBeenCalledOnce()
     expect(api.mock.calls[0][0]).toBe('/api/rider/apply')
   })
@@ -96,9 +98,9 @@ describe('driver role regression',()=>{
   it('profile writes name to the correct table and only confirms an affected record',async()=>{
     render(<RiderProfile/>)
     await screen.findByRole('heading',{name:'Fixture rider'})
-    click(/Jina/)
-    change('Jina','Updated fixture name')
-    click('Hifadhi')
+    click(/Name/)
+    change('Name','Updated fixture name')
+    click('Save')
     await screen.findByRole('heading',{name:'Updated fixture name'})
     expect(mocks.from).toHaveBeenCalledWith('profiles')
     expect(mocks.update).toHaveBeenCalledWith({full_name:'Updated fixture name'})
@@ -109,10 +111,10 @@ describe('driver role regression',()=>{
     render(<RiderWallet/>)
     await screen.findByRole('button',{name:'Withdraw'})
     click('Withdraw')
-    change('TZS','1000')
-    click('Tuma')
+    change('Amount (TZS)','1000')
+    click('Submit')
     await waitFor(()=>expect(mocks.error).toHaveBeenCalled())
-    click('Tuma')
+    click('Submit')
     await waitFor(()=>expect(api).toHaveBeenCalledTimes(2))
     expect(JSON.parse(api.mock.calls[0][1].body).request_id).toEqual(JSON.parse(api.mock.calls[1][1].body).request_id)
     await waitFor(()=>expect(mocks.success).toHaveBeenCalled())
@@ -135,5 +137,27 @@ describe('driver role regression',()=>{
     await waitFor(()=>expect(api).toHaveBeenCalledTimes(2))
     expect(JSON.parse(api.mock.calls[1][1].body).status).toBe('delivered')
     await waitFor(()=>expect(screen.queryByRole('heading',{name:'Full trip navigation'})).not.toBeInTheDocument())
+  })
+})
+
+
+describe('rider language selection',()=>{
+  it('changes labels and an outstanding validation message without discarding application fields',()=>{
+    const {rerender}=render(<RiderApply/>)
+    change('Full name','Fixture Driver')
+    click('Continue')
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid phone number')
+    mocks.lang='sw'
+    rerender(<RiderApply/>)
+    expect(screen.getByLabelText('Jina kamili')).toHaveValue('Fixture Driver')
+    expect(screen.getByRole('alert')).toHaveTextContent('Namba ya simu si sahihi')
+    mocks.lang='fr'
+    rerender(<RiderApply/>)
+    expect(screen.getByRole('button',{name:'Continuer'})).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent('Numéro de téléphone invalide')
+    mocks.lang='ar'
+    rerender(<RiderApply/>)
+    expect(screen.getByRole('button',{name:'متابعة'})).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent('رقم الهاتف غير صالح')
   })
 })

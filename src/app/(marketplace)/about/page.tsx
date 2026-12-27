@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { marketplaceCopy } from "@/i18n/marketplace-copy";
 import Link from "next/link";
 import Image from "next/image";
 import { Store, ShoppingBag, Package, Users, MapPin, Award, Globe } from "lucide-react";
@@ -26,7 +28,7 @@ const values = [
 ];
 
 export default async function AboutPage() {
-  const lang: Language = 'sw'
+  const preferred=cookies().get('lang')?.value; const lang:Language=preferred==='en'||preferred==='ar'||preferred==='fr'?preferred:'sw'
   
   const stats = await getStats();
 
@@ -54,7 +56,7 @@ export default async function AboutPage() {
               {t("aboutStatsTitle", lang)}
             </h2>
             <p className="text-sm text-ink-500 dark:text-ink-400">
-              Numbers that tell our story
+              {marketplaceCopy(lang,"Numbers that tell our story","Takwimu zinazoeleza safari yetu")}
             </p>
           </div>
 
@@ -100,14 +102,14 @@ export default async function AboutPage() {
               <div className="rounded-3xl overflow-hidden bg-gradient-to-br from-brand-500/20 to-amber-500/20 border border-white/20 dark:border-white/5 h-64">
                 <Image
                   src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1600&auto=format&fit=crop"
-                  alt="Zanshop story"
+                  alt={marketplaceCopy(lang,"Zanshop story","Historia ya Zanshop")}
                   fill
                   className="object-cover"
                 />
               </div>
               <div className="absolute -bottom-6 -left-6 bg-white dark:bg-ink-900 rounded-2xl p-5 shadow-2xl border border-white/20 dark:border-white/5 animate-float-slow">
                 <p className="text-2xl font-black text-brand-600 dark:text-brand-400">Zanzibar</p>
-                <p className="text-xs text-ink-500 dark:text-ink-400">Since 2023</p>
+                <p className="text-xs text-ink-500 dark:text-ink-400">{marketplaceCopy(lang,"Since 2023","Tangu 2023")}</p>
               </div>
             </div>
           </div>
@@ -130,7 +132,7 @@ export default async function AboutPage() {
               {t("aboutValues", lang)}
             </h2>
             <p className="text-ink-500 dark:text-ink-300 max-w-2xl mx-auto">
-              The principles that guide everything we build
+              {marketplaceCopy(lang,"The principles that guide everything we build","Misingi inayoongoza kazi zetu")}
             </p>
           </div>
 

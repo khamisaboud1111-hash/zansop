@@ -1,9 +1,12 @@
 'use client'
 
+import { riderCopy } from '@/i18n/rider-copy'
+
 import { useEffect, useRef, useState, useCallback } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { LocateFixed, MapPin, RefreshCw } from 'lucide-react'
+import type { Language } from '@/i18n/translations'
 import { coordinate, routeRequestUrl, type Coordinate, type RouteState } from './navigation'
 
 interface Props {
@@ -12,7 +15,7 @@ interface Props {
   destination: Coordinate | null
   online: boolean
   onRouteState: (state: RouteState) => void
-  sw: boolean
+  lang: Language
 }
 
 const icons = {
@@ -33,9 +36,10 @@ type OsrmResult = {
   routes?: Array<{ distance: number; duration: number; geometry?: { coordinates?: unknown[] } }>
 }
 
-export function RiderNavigationMap({ riderLocation, routeOrigin, destination, online, onRouteState, sw }: Props) {
+export function RiderNavigationMap({ riderLocation, routeOrigin, destination, online, onRouteState, lang }: Props) {
   const host = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<L.Map | null>(null)
+  const zoomControlRef = useRef<L.Control.Zoom | null>(null)
   const riderMarker = useRef<L.Marker | null>(null)
   const destinationMarker = useRef<L.Marker | null>(null)
   const line = useRef<L.Polyline | null>(null)
@@ -73,7 +77,7 @@ export function RiderNavigationMap({ riderLocation, routeOrigin, destination, on
       tiles.on('tileerror', () => setTileError(true))
       tiles.on('tileload', () => setTileError(false))
       tiles.addTo(map)
-      L.control.zoom({position:'topright'}).addTo(map)
+      zoomControlRef.current = L.control.zoom({position:'topright'}).addTo(map)
       map.on('dragstart', () => setFollowing(false))
       mapRef.current = map
       setMapReady(true)
@@ -93,6 +97,7 @@ export function RiderNavigationMap({ riderLocation, routeOrigin, destination, on
       lastRequest.current = null
       routeFitKey.current = null
       map?.remove()
+      zoomControlRef.current = null
       mapRef.current = null
       riderMarker.current = null
       destinationMarker.current = null
@@ -118,13 +123,20 @@ export function RiderNavigationMap({ riderLocation, routeOrigin, destination, on
     if (!map) return
     function updateMarker(ref: typeof riderMarker, point: Coordinate | null, icon: L.DivIcon, title: string) {
       if (!point) { ref.current?.remove(); ref.current = null; return }
-      if (ref.current) ref.current.setLatLng([point.lat,point.lng])
+      if (ref.current) {
+        ref.current.setLatLng([point.lat,point.lng])
+        ref.current.options.title = title
+        ref.current.options.alt = title
+        const marker = ref.current.getElement()
+        marker?.setAttribute('title',title)
+        marker?.setAttribute('aria-label',title)
+      }
       else ref.current = L.marker([point.lat,point.lng],{icon, title, alt:title}).addTo(map!)
     }
     const rider = coordinate(riderLat,riderLng)
     const dest = coordinate(destLat,destLng)
-    updateMarker(riderMarker,rider,icons.rider,sw?'Eneo lako':'Your location')
-    updateMarker(destinationMarker,dest,icons.destination,sw?'Kituo kinachofuata':'Next stop')
+    updateMarker(riderMarker,rider,icons.rider,riderCopy(lang,'Your location'))
+    updateMarker(destinationMarker,dest,icons.destination,riderCopy(lang,'Next stop'))
     const key = `${destLat},${destLng}:${Boolean(rider)}`
     if (routeFitKey.current !== key) {
       routeFitKey.current = key
@@ -133,7 +145,17 @@ export function RiderNavigationMap({ riderLocation, routeOrigin, destination, on
     } else if (following && rider && !map.getBounds().contains(L.latLng(rider.lat,rider.lng))) {
       map.panTo([rider.lat,rider.lng], {animate:false})
     }
-  }, [riderLat,riderLng,destLat,destLng,mapReady,following,fitRoute,sw])
+  }, [riderLat,riderLng,destLat,destLng,mapReady,following,fitRoute,lang])
+
+  useEffect(() => {
+    const controls = zoomControlRef.current?.getContainer()
+    for (const [selector,key] of [['.leaflet-control-zoom-in','Zoom in'],['.leaflet-control-zoom-out','Zoom out']] as const) {
+      const button = controls?.querySelector(selector)
+      const label = riderCopy(lang,key)
+      button?.setAttribute('title',label)
+      button?.setAttribute('aria-label',label)
+    }
+  },[lang,mapReady])
 
   useEffect(() => {
     const start = coordinate(originLat,originLng)
@@ -190,15 +212,15 @@ export function RiderNavigationMap({ riderLocation, routeOrigin, destination, on
 
   return (
     <div className="relative h-full w-full bg-[#dfe8e2] isolate overflow-hidden">
-      <div ref={host} aria-label={sw?'Ramani ya safari':'Delivery navigation map'} className="absolute inset-0 z-0 h-full w-full" />
+      <div ref={host} aria-label={riderCopy(lang,'Delivery navigation map')} className="absolute inset-0 z-0 h-full w-full" />
       {(!hasCenter || mapUnavailable) && <div className="absolute inset-0 grid place-items-center p-8 text-center text-neutral-700">
-        <div><MapPin className="w-9 h-9 mx-auto mb-3 text-neutral-500"/><p className="font-semibold">{sw ? 'Ramani bado haipatikani' : 'Map location not available yet'}</p></div>
+        <div><MapPin className="w-9 h-9 mx-auto mb-3 text-neutral-500"/><p className="font-semibold">{riderCopy(lang,'Map location not available yet')}</p></div>
       </div>}
       {mapReady && <div className="absolute top-3 left-3 z-[500] flex flex-col items-start gap-2">
-        <button type="button" onClick={() => { setFollowing(true); fitRoute() }} className="flex min-h-12 items-center gap-2 rounded-xl shadow-md border border-neutral-200 bg-white px-3 text-neutral-900 font-semibold text-sm" aria-label={sw?'Rudisha ramani kwenye safari':'Recenter map'} aria-pressed={following}><LocateFixed className="w-5 h-5 text-emerald-700"/>{sw?'Rudisha':'Recenter'}</button>
-        {routeOrigin && destination && online && <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl shadow-md border border-neutral-200 bg-white px-3 text-neutral-900 text-sm font-medium" onClick={() => { lastRequest.current=null; setRetry(n=>n+1) }}><RefreshCw className="w-4 h-4"/>{sw?'Sasisha njia':'Refresh route'}</button>}
+        <button type="button" onClick={() => { setFollowing(true); fitRoute() }} className="flex min-h-12 items-center gap-2 rounded-xl shadow-md border border-neutral-200 bg-white px-3 text-neutral-900 font-semibold text-sm" aria-label={riderCopy(lang,'Recenter map')} aria-pressed={following}><LocateFixed className="w-5 h-5 text-emerald-700"/>{riderCopy(lang,'Recenter')}</button>
+        {routeOrigin && destination && online && <button type="button" className="flex min-h-11 items-center gap-2 rounded-xl shadow-md border border-neutral-200 bg-white px-3 text-neutral-900 text-sm font-medium" onClick={() => { lastRequest.current=null; setRetry(n=>n+1) }}><RefreshCw className="w-4 h-4"/>{riderCopy(lang,'Refresh route')}</button>}
       </div>}
-      {tileError && <p role="status" className="absolute bottom-7 left-3 z-[500] rounded-md bg-white/95 px-3 py-2 text-xs font-medium text-neutral-800 shadow">{sw?'Baadhi ya ramani haipatikani.':'Some map tiles could not load.'}</p>}
+      {tileError && <p role="status" className="absolute bottom-7 left-3 z-[500] rounded-md bg-white/95 px-3 py-2 text-xs font-medium text-neutral-800 shadow">{riderCopy(lang,'Some map tiles could not load.')}</p>}
     </div>
   )
 }

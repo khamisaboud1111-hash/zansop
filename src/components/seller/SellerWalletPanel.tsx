@@ -1,10 +1,12 @@
 'use client'
 
+
+import { sellerCopy } from '@/i18n/seller-copy'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Wallet, ArrowDownLeft, ArrowUpRight, Percent, Banknote, Clock } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { formatTZS } from '@/utils'
+import { formatTZS, formatDate } from '@/utils'
 import { useLangStore } from '@/store'
 import { t } from '@/i18n/translations'
 import { useSeller } from '@/hooks/useSeller'
@@ -115,7 +117,7 @@ export default function SellerWalletPage() {
       })
       const json = await res.json()
       if (!res.ok) {
-        toast.error(json.error || t('withdrawalFailed', lang))
+        toast.error(t('withdrawalFailed', lang))
         return
       }
       toast.success(t('withdrawalRequested', lang))
@@ -135,26 +137,26 @@ export default function SellerWalletPage() {
     return <p className="text-sm text-muted-foreground">{t('loading', lang)}</p>
   }
 
-  if (error) return <div className="card p-5" role="alert"><p>{lang==='sw'?'Pochi haijapakiwa.':'Wallet could not be loaded.'}</p><button className="btn-secondary mt-3" onClick={load}>{lang==='sw'?'Jaribu tena':'Retry'}</button></div>
+  if (error) return <div className="card p-5" role="alert"><p>{sellerCopy(lang,"Wallet could not be loaded.","Pochi haijapakiwa.")}</p><button className="btn-secondary mt-3" onClick={load}>{sellerCopy(lang,"Retry","Jaribu tena")}</button></div>
 
   return (
     <div className="space-y-6">
       {/* Balance */}
       <div className="bg-ink-900 dark:bg-ink-800 rounded-2xl p-5 text-white">
         <p className="text-xs uppercase tracking-wide opacity-80">{t('availableBalance', lang)}</p>
-        <p className="font-display font-black text-3xl mt-1">{formatTZS(balance)}</p>
+        <p className="font-display font-black text-3xl mt-1">{formatTZS(balance,lang)}</p>
         <div className="grid grid-cols-3 gap-3 mt-4 text-xs">
           <div>
             <p className="opacity-80">{t('totalEarned', lang)}</p>
-            <p className="font-bold text-sm">{formatTZS(totals.earned)}</p>
+            <p className="font-bold text-sm">{formatTZS(totals.earned,lang)}</p>
           </div>
           <div>
             <p className="opacity-80">{t('totalCommission', lang)}</p>
-            <p className="font-bold text-sm">{formatTZS(totals.commission)}</p>
+            <p className="font-bold text-sm">{formatTZS(totals.commission,lang)}</p>
           </div>
           <div>
             <p className="opacity-80">{t('withdrawn', lang)}</p>
-            <p className="font-bold text-sm">{formatTZS(totals.withdrawn)}</p>
+            <p className="font-bold text-sm">{formatTZS(totals.withdrawn,lang)}</p>
           </div>
         </div>
       </div>
@@ -215,11 +217,11 @@ export default function SellerWalletPage() {
                       <p className="text-xs text-muted-foreground">{row.description}</p>
                     )}
                     <p className="text-xs text-muted-foreground">
-                      {new Date(row.created_at).toLocaleDateString()}
+                      {formatDate(row.created_at,lang)}
                     </p>
                   </div>
                   <p className={`text-sm font-bold ${row.amount >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-500 dark:text-ink-300'}`}>
-                    {row.amount >= 0 ? '+' : ''}{formatTZS(row.amount)}
+                    {row.amount >= 0 ? '+' : ''}{formatTZS(row.amount,lang)}
                   </p>
                 </li>
               )
@@ -239,13 +241,13 @@ export default function SellerWalletPage() {
             {withdrawals.map((w) => (
               <li key={w.id} className="bg-card border border-border rounded-xl p-3 flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-foreground">{formatTZS(w.amount)}</p>
+                  <p className="text-sm font-medium text-foreground">{formatTZS(w.amount,lang)}</p>
                   <p className="text-xs text-muted-foreground">
-                    {w.method.toUpperCase()} {w.account_number} · {new Date(w.created_at).toLocaleDateString()}
+                    {w.method.toUpperCase()} {w.account_number} · {formatDate(w.created_at,lang)}
                   </p>
                 </div>
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300 uppercase">
-                  {w.status}
+                  {sellerCopy(lang,w.status,w.status)}
                 </span>
               </li>
             ))}

@@ -1,3 +1,5 @@
+
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { createServerClient } from '@/lib/supabase/server'
 import {cookies} from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
@@ -42,9 +44,9 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
   }
 
   const zone = DELIVERY_ZONES[order.delivery_zone as keyof typeof DELIVERY_ZONES]
-  const sw=cookies().get('lang')?.value!=='en'
-  const payment=order.payment_method==='cod'?(sw?'Lipa ukipokea':'Cash on delivery'):
-    order.payment_reference?.startsWith('zanshop-')?(sw?'Malipo ya mtandaoni':'Online payment'):PAYMENT_METHODS.find(p=>p.id===order.payment_method)?.label
+  const value=cookies().get('lang')?.value; const lang = value==='en'||value==='fr'||value==='ar'?value:'sw'; const sw=lang==='sw'
+  const payment=order.payment_method==='cod'?(marketplaceCopy(lang,"Cash on delivery","Lipa ukipokea")):
+    order.payment_reference?.startsWith('zanshop-')?(marketplaceCopy(lang,"Online payment","Malipo ya mtandaoni")):PAYMENT_METHODS.find(p=>p.id===order.payment_method)?.label
 
   return (
     <main className="pb-20 sm:pb-8 min-h-screen">
@@ -115,7 +117,7 @@ export default async function OrderPage({ params }: { params: { id: string } }) 
             <p className="font-semibold text-sm text-foreground">{payment ?? order.payment_method}</p>
             {order.payment_reference && <p className="break-all text-xs text-muted-foreground mt-1">Ref: {order.payment_reference}</p>}
             <span className={`mt-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${order.payment_confirmed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
-              {!order.payment_confirmed&&order.payment_method==='cod'&&order.status==='delivered'?(sw?'Malipo hayajathibitishwa':'Payment unverified'):<LText k={order.payment_confirmed ? 'confirmed' : 'pending'} />}
+              {!order.payment_confirmed&&order.payment_method==='cod'&&order.status==='delivered'?(marketplaceCopy(lang,"Payment unverified","Malipo hayajathibitishwa")):<LText k={order.payment_confirmed ? 'confirmed' : 'pending'} />}
             </span>
             {!order.payment_confirmed && order.payment_method !== 'cod' && !['cancelled','refunded','delivered'].includes(order.status) && (
               <div>

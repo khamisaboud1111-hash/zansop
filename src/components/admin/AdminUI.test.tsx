@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StoresProvider } from '@/store/StoresProvider'
 import { AdminConfirm, AdminFilter, AdminLoadError, requireAdminUpdate } from './AdminUI'
+
+const render = (node: React.ReactNode) => rtlRender(<StoresProvider>{node}</StoresProvider>)
 
 describe('admin controls', () => {
   it('changes the selected filter with keyboard and exposes the selected state', async () => {

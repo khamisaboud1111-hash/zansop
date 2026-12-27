@@ -147,11 +147,12 @@ function createLangStore(initialLang: Language) {
   return create<LangState>()((set) => ({
     lang: initialLang,
     setLang: (lang) => {
+      if (lang !== 'sw' && lang !== 'en' && lang !== 'ar' && lang !== 'fr') return
       set({ lang })
       if (typeof document !== 'undefined') {
         document.documentElement.lang = lang === 'sw' ? 'sw-TZ' : lang
         document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
-        document.cookie = `lang=${lang}; path=/; max-age=31536000; SameSite=Lax`
+        document.cookie = `lang=${lang}; path=/; max-age=31536000; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`
       }
     },
   }))

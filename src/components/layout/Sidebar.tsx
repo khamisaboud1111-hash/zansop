@@ -3,59 +3,13 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Home, LayoutGrid, ShoppingCart, Package, Heart, User, Store, X, Search, Check, Sun, Moon, Languages, ChevronDown } from 'lucide-react'
+import { Home, LayoutGrid, ShoppingCart, Package, Heart, User, Store, X, Search, Sun, Moon } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/utils'
 import { useUiStore, useLangStore, useThemeStore } from '@/store'
 import { useUser } from '@/hooks/useUser'
-import { t, type Language, type TranslationKey } from '@/i18n/translations'
-
-const LANGUAGES: { code: Language; label: string }[] = [
-  { code: 'en', label: 'English' },
-  { code: 'sw', label: 'Kiswahili' },
-  { code: 'ar', label: 'العربية' },
-  { code: 'fr', label: 'Français' },
-]
-
-function Flag({ code }: { code: Language }) {
-  if (code === 'fr')
-    return (
-      <svg viewBox="0 0 60 40" aria-hidden="true" className="w-5 h-5 rounded-sm shrink-0">
-        <rect width="20" height="40" fill="#0055A4" />
-        <rect x="20" width="20" height="40" fill="#FFFFFF" />
-        <rect x="40" width="20" height="40" fill="#EF4135" />
-      </svg>
-    )
-  if (code === 'sw')
-    return (
-      <svg viewBox="0 0 60 40" aria-hidden="true" className="w-5 h-5 rounded-sm shrink-0">
-        <rect width="60" height="40" fill="#1EB53A" />
-        <path fill="#00A3DD" d="M0 40 60 0v40z" />
-        <path fill="#FCD116" d="M0 35 60 5v3l-60 30z" />
-        <path fill="#FCD116" d="M0 41 60 11v3l-60 30z" />
-        <path fill="#000" d="M0 38 60 8v3l-60 30z" />
-      </svg>
-    )
-  if (code === 'ar')
-    return (
-      <svg viewBox="0 0 60 40" aria-hidden="true" className="w-5 h-5 rounded-sm shrink-0">
-        <rect width="60" height="40" fill="#006C35" />
-        <g fill="#fff">
-          <path d="M20 8 44 32l-6 6L14 14z" />
-          <rect x="10" y="4" width="7" height="18" rx="2" />
-        </g>
-      </svg>
-    )
-  return (
-    <svg viewBox="0 0 60 30" aria-hidden="true" className="w-5 h-5 rounded-sm shrink-0">
-      <rect width="60" height="30" fill="#012169" />
-      <path d="M0 30 60 0M0 0 60 30" stroke="#fff" strokeWidth="12" />
-      <path d="M0 30 60 0M0 0 60 30" stroke="#C8102E" strokeWidth="8" />
-      <path d="M30 0v30M0 15h60" stroke="#fff" strokeWidth="12" />
-      <path d="M30 0v30M0 15h60" stroke="#C8102E" strokeWidth="8" />
-    </svg>
-  )
-}
+import { t, type TranslationKey } from '@/i18n/translations'
+import LanguageSwitcher from './LanguageSwitcher'
 
 const LINKS: { href: string; icon: any; labelKey: TranslationKey; sellerOnly?: boolean }[] = [
   { href: '/', icon: Home, labelKey: 'home' },
@@ -73,13 +27,11 @@ export default function Sidebar() {
   const open = useUiStore((s) => s.sidebarOpen)
   const setOpen = useUiStore((s) => s.setSidebarOpen)
   const lang = useLangStore((s) => s.lang)
-  const setLang = useLangStore((s) => s.setLang)
   const theme = useThemeStore((s) => s.theme)
   const hasHydrated = useThemeStore((s) => s.hasHydrated)
   const toggleTheme = useThemeStore((s) => s.toggleTheme)
   const { isSeller, loading: userLoading } = useUser()
   const [query, setQuery] = useState('')
-  const [langOpen, setLangOpen] = useState(false)
 
   const visibleLinks = LINKS.filter(link => !link.sellerOnly || isSeller)
 
@@ -125,42 +77,7 @@ export default function Sidebar() {
 
         {/* Language + theme controls pinned to the bottom of the rail */}
         <div className="mt-auto flex flex-col items-center gap-1 pb-4 pt-3 w-full border-t border-ink-100 dark:border-ink-800">
-          <div className="relative">
-            <button
-              onClick={() => setLangOpen((v) => !v)}
-              title={t('language', lang)}
-              aria-label={t('language', lang)}
-              className="w-12 h-10 flex items-center justify-center rounded-xl text-ink-500 dark:text-ink-400 hover:bg-ink-50 dark:hover:bg-ink-800 hover:text-ink-700 dark:hover:text-ink-200 transition-colors"
-            >
-              <Languages className="w-5 h-5" />
-            </button>
-            {langOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setLangOpen(false)} />
-                <div className="absolute left-12 bottom-0 z-50 bg-white dark:bg-ink-900 border border-ink-100 dark:border-ink-800 rounded-xl shadow-xl p-1.5 min-w-[170px]">
-                  {LANGUAGES.map((l) => (
-                    <button
-                      key={l.code}
-                      onClick={() => {
-                        setLang(l.code)
-                        setLangOpen(false)
-                      }}
-                      className={cn(
-                        'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors',
-                        lang === l.code
-                          ? 'bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-300 font-semibold'
-                          : 'text-ink-700 dark:text-ink-200 hover:bg-ink-50 dark:hover:bg-ink-800'
-                      )}
-                    >
-                      <Flag code={l.code} />
-                      <span className="flex-1 text-left">{l.label}</span>
-                      {lang === l.code && <Check className="w-4 h-4" />}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
+          <LanguageSwitcher variant="icon" side={lang === 'ar' ? 'left' : 'right'} align="end" />
           <button
             onClick={toggleTheme}
             title={t('theme', lang)}

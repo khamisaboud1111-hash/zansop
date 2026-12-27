@@ -1,4 +1,6 @@
 import { createClient } from '@/lib/supabase/client'
+import { zoneLabel } from '@/i18n/category-label'
+import type { Language } from '@/i18n/translations'
 import type { DeliveryZone } from '@/types'
 
 interface DeliveryZoneConfig {
@@ -73,10 +75,10 @@ export function getDefaultDeliveryZones(): DeliveryZoneConfig[] {
   ]
 }
 
-export function formatZoneName(zone: string, lang: 'en' | 'sw' = 'sw'): string {
+export function formatZoneName(zone: string, lang: Language = 'sw'): string {
   const info = getDeliveryZoneInfo(zone)
   if (!info) return zone
-  return lang === 'sw' ? info.nameSw : info.nameEn
+  return zoneLabel({zone,name_sw:info.nameSw,name_en:info.nameEn},lang)
 }
 
 export function invalidateDeliveryZoneCache() {

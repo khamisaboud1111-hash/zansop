@@ -1,5 +1,7 @@
 'use client'
 
+
+import { sellerCopy } from '@/i18n/seller-copy'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { Bike, Loader2, CheckCircle2, RefreshCw } from 'lucide-react'
@@ -26,8 +28,9 @@ function normalizeStatus(row: {id:string; status:string; rider_id?:string|null})
 }
 
 export default function ReadyForPickupButton({ orderId, sellerId, sellerLatitude, sellerLongitude, sellerAddress, deliveryAddress, suggestedFee }: ReadyForPickupButtonProps) {
-  const sw = useLangStore(s=>s.lang)==='sw'
-  const copy=(en:string,kiswahili:string)=>sw?kiswahili:en
+  const lang = useLangStore(s=>s.lang)
+
+  const copy=(en:string,kiswahili:string)=>sellerCopy(lang,en,kiswahili)
   const supabase = useMemo(() => createClient(), [])
   const [dispatch, setDispatch] = useState<DispatchState>({ deliveryId: null, status: 'idle' })
   const [loading, setLoading] = useState(true)
@@ -87,12 +90,12 @@ export default function ReadyForPickupButton({ orderId, sellerId, sellerLatitude
       const json=await res.json()
       if(!res.ok||!json.delivery) throw new Error(json.error||copy('Could not find rider','Imeshindikana kutafuta dereva'))
       setDispatch(normalizeStatus(json.delivery))
-    } catch(err){toast.error(err instanceof Error?err.message:copy('Network error','Hitilafu ya mtandao'));setRetry(i=>i+1)}
+    } catch(err){toast.error(copy('Could not find rider','Imeshindikana kutafuta dereva'));setRetry(i=>i+1)}
   }
 
   const salesLocationMissing = sellerLatitude == null || sellerLongitude == null || !Number.isFinite(sellerLatitude) || !Number.isFinite(sellerLongitude)
   return <section className="rounded-xl border border-border p-4 space-y-3">
-    <div className="flex items-baseline justify-between gap-3"><h3 className="text-sm font-semibold">{copy('Rider pickup','Dereva wa usafirishaji')}</h3><span className="text-sm tabular-nums">{formatTZS(suggestedFee)}</span></div>
+    <div className="flex items-baseline justify-between gap-3"><h3 className="text-sm font-semibold">{copy('Rider pickup','Dereva wa usafirishaji')}</h3><span className="text-sm tabular-nums">{formatTZS(suggestedFee,lang)}</span></div>
     {loading ? <p className="flex gap-2 items-center text-sm text-muted-foreground"><Loader2 className="h-4 w-4 motion-safe:animate-spin"/>{copy('Checking driver status…','Inakagua hali ya dereva…')}</p> : lookupError ? <div role="alert"><p className="text-sm">{copy('Could not check driver status.','Hali ya dereva haijapatikana.')}</p><Button className="mt-2 w-full" onClick={()=>setRetry(i=>i+1)} variant="outline"><RefreshCw className="h-4 w-4"/>{copy('Retry','Jaribu tena')}</Button></div> : dispatch.status === 'idle' || dispatch.status === 'no_rider' ? <>
       {salesLocationMissing ? <p className="text-sm">{copy('Add your store location first.','Weka eneo la duka kwanza.')} <Link className="underline" href="/seller/settings">{copy('Store settings','Mipangilio ya duka')}</Link></p> : <Button onClick={handleDispatch} className="w-full"><Bike className="h-4 w-4"/>{dispatch.status==='no_rider'?copy('Find another rider','Tafuta tena'):copy('Find rider','Tafuta dereva')}</Button>}
       {dispatch.status==='no_rider' && <p role="status" className="text-sm text-muted-foreground">{copy('No rider currently available.','Hakuna dereva kwa sasa.')}</p>}

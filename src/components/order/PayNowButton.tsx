@@ -1,10 +1,14 @@
 'use client'
 
+import { useLangStore } from '@/store'
+import { t } from '@/i18n/translations'
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { useState } from 'react'
 import { Loader2, CreditCard } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export default function PayNowButton({ orderId }: { orderId: string }) {
+  const lang=useLangStore(s=>s.lang)
   const [loading, setLoading] = useState(false)
 
   async function handleClick() {
@@ -20,9 +24,9 @@ export default function PayNowButton({ orderId }: { orderId: string }) {
         window.location.href = json.payment_link
         return
       }
-      toast.error(json.error ?? 'Imeshindikana kuanzisha malipo')
+      toast.error(marketplaceCopy(lang,'Unable to start payment','Imeshindikana kuanzisha malipo'))
     } catch {
-      toast.error('Hitilafu ya mtandao')
+      toast.error(t('networkError',lang))
     }
     setLoading(false)
   }
@@ -34,7 +38,7 @@ export default function PayNowButton({ orderId }: { orderId: string }) {
       className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 bg-brand-50 px-3 py-1.5 rounded-full hover:bg-brand-100 transition-colors disabled:opacity-60"
     >
       {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CreditCard className="w-3.5 h-3.5" />}
-      Lipa Sasa
+      {marketplaceCopy(lang,"Pay now","Lipa sasa")}
     </button>
   )
 }

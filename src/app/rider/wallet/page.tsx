@@ -1,5 +1,7 @@
 'use client'
 
+import { riderCopy, riderT, payoutName, riderErrorKey, riderTransaction } from '@/i18n/rider-copy'
+
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { Wallet as WalletIcon, TrendingUp, ArrowUpRight, ArrowDownRight, Clock, Banknote, ChevronRight } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
@@ -8,7 +10,6 @@ import { PageLoader, EmptyState } from '@/components/ui'
 import { formatTZS, formatDate } from '@/utils'
 import toast from 'react-hot-toast'
 import { useLangStore } from '@/store'
-import { t, type Language } from '@/i18n/translations'
 
 interface Transaction {
   id: string
@@ -79,7 +80,7 @@ export default function RiderWalletPage() {
   async function handleWithdraw() {
     const amount = Number(withdrawAmount)
     if (!Number.isInteger(amount) || amount < 1000 || amount > balance) {
-      toast.error('Kiasi si sahihi au hakuna salio la kutosha')
+      toast.error(riderCopy(lang,'Invalid amount or insufficient balance'))
       return
     }
     if (withdrawing) return
@@ -105,13 +106,13 @@ export default function RiderWalletPage() {
       })
       const json = await res.json()
       if (!res.ok) {
-        toast.error(json.error || 'Imeshindikana kutuma ombi')
+        toast.error(riderCopy(lang,riderErrorKey(res.status,json.error,'Could not submit withdrawal request')))
         return
       }
       withdrawRequest.current = null
       try { sessionStorage.removeItem(storageKey) } catch {}
       if (typeof json.balance === 'number') setBalance(json.balance)
-      toast.success('Ombi la kutoa pesa limetumwa')
+      toast.success(riderCopy(lang,'Withdrawal request submitted'))
       setWithdrawAmount('')
       setShowWithdrawForm(false)
       try {
@@ -123,52 +124,52 @@ export default function RiderWalletPage() {
       else {setHistoryWarning(false);setTransactions((txns ?? []) as Transaction[]);setWithdrawals((data ?? []) as WithdrawalRequest[])}
       } catch { setHistoryWarning(true) }
     } catch {
-      toast.error('Imeshindikana kutuma ombi')
+      toast.error(riderCopy(lang,'Could not submit withdrawal request'))
     } finally {
       setWithdrawing(false)
     }
   }
 
   if (userLoading || loading) return <PageLoader />
-  if (loadError) return <div role="alert" className="p-6 text-white"><p>{lang === 'sw' ? 'Imeshindikana kupakia pochi.' : 'Unable to load wallet.'}</p><button className="mt-4 py-3 px-5 bg-white text-black rounded-xl" onClick={() => window.location.reload()}>{t('retry',lang)}</button></div>
+  if (loadError) return <div role="alert" className="p-6 text-white"><p>{riderCopy(lang,'Unable to load wallet.')}</p><button className="mt-4 py-3 px-5 bg-white text-black rounded-xl" onClick={() => window.location.reload()}>{riderT('retry',lang)}</button></div>
 
   return (
     <div className="min-h-screen bg-black">
       <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-xl border-b border-neutral-800">
         <div className="max-w-3xl mx-auto px-4 py-4">
-          <h1 className="font-display font-black text-2xl text-white">{t('riderWallet', lang)}</h1>
+          <h1 className="font-display font-black text-2xl text-white">{riderT('riderWallet',lang)}</h1>
         </div>
       </header>
 
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        {historyWarning && <p role="status" className="text-sm p-3 bg-neutral-800 text-amber-300 rounded-xl">{lang==='sw'?'Ombi limepokelewa, lakini historia haijapata sasisho.':'Withdrawal was submitted, but history could not refresh.'}</p>}
+        {historyWarning && <p role="status" className="text-sm p-3 bg-neutral-800 text-amber-300 rounded-xl">{riderCopy(lang,'Withdrawal was submitted, but history could not refresh.')}</p>}
         <div className="bg-neutral-900 border border-neutral-700 rounded-2xl p-6 text-white">
-          <p className="text-sm text-white/70 mb-1">{t('walletBalance', lang)}</p>
-          <p className="font-display font-black text-4xl mb-4">{formatTZS(balance)}</p>
+          <p className="text-sm text-white/70 mb-1">{riderT('walletBalance',lang)}</p>
+          <p className="font-display font-black text-4xl mb-4">{formatTZS(balance,lang)}</p>
           <button onClick={() => setShowWithdrawForm(!showWithdrawForm)} aria-expanded={showWithdrawForm} disabled={balance < 1000 || !payoutAccountNumber} className="bg-white text-black hover:bg-neutral-200 rounded-xl py-2.5 px-4 text-sm font-semibold flex items-center gap-2 transition-colors">
-            <ArrowUpRight className="w-4 h-4" /> {t('withdraw', lang)}
+            <ArrowUpRight className="w-4 h-4" /> {riderT('withdraw',lang)}
           </button>
         </div>
 
         {showWithdrawForm && (
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
-            <h3 className="font-semibold text-white mb-3">{t('withdraw', lang)}</h3>
-            <p className="text-sm text-neutral-300 mb-3">{t('withdraw', lang)} · {payoutMethod.replaceAll('_', ' ')} · •••• {payoutAccountNumber.slice(-4)}</p>
+            <h3 className="font-semibold text-white mb-3">{riderT('withdraw',lang)}</h3>
+            <p className="text-sm text-neutral-300 mb-3">{riderT('withdraw',lang)} · {payoutName(payoutMethod)} · •••• {payoutAccountNumber.slice(-4)}</p>
             <div className="flex gap-2">
               <input
-                type="number" aria-label="TZS" inputMode="numeric" step={1}
+                type="number" aria-label={riderCopy(lang,'Amount (TZS)')} inputMode="numeric" step={1}
                 value={withdrawAmount}
                 onChange={e => setWithdrawAmount(e.target.value)}
-                placeholder="Kiasi (TZS)"
+                placeholder={riderCopy(lang,'Amount (TZS)')}
                 className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-brand-500 flex-1 min-w-0"
                 min={1000}
                 max={balance}
               />
               <button onClick={handleWithdraw} disabled={withdrawing || !withdrawAmount} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm hover:bg-neutral-200 transition-colors disabled:opacity-60">
-                {withdrawing ? 'Inatuma...' : 'Tuma'}
+                {riderCopy(lang,withdrawing ? 'Submitting…' : 'Submit')}
               </button>
             </div>
-            <p className="text-xs text-neutral-500 mt-2">Kiasi kidogo ni TZS 1,000</p>
+            <p className="text-xs text-neutral-500 mt-2">{riderCopy(lang,'Minimum amount is TZS 1,000')}</p>
           </div>
         )}
 
@@ -176,42 +177,42 @@ export default function RiderWalletPage() {
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <TrendingUp className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs text-neutral-500">{t('totalEarnings', lang)}</span>
+              <span className="text-xs text-neutral-500">{riderT('totalEarnings',lang)}</span>
             </div>
-            <p className="font-display font-bold text-lg text-white">{formatTZS(stats.earned)}</p>
+            <p className="font-display font-bold text-lg text-white">{formatTZS(stats.earned,lang)}</p>
           </div>
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <ArrowUpRight className="w-4 h-4 text-brand-400" />
-              <span className="text-xs text-neutral-500">{t('withdrawn', lang)}</span>
+              <span className="text-xs text-neutral-500">{riderT('withdrawn',lang)}</span>
             </div>
-            <p className="font-display font-bold text-lg text-white">{formatTZS(stats.withdrawn)}</p>
+            <p className="font-display font-bold text-lg text-white">{formatTZS(stats.withdrawn,lang)}</p>
           </div>
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <Clock className="w-4 h-4 text-amber-400" />
-              <span className="text-xs text-neutral-500">{t('pending', lang)}</span>
+              <span className="text-xs text-neutral-500">{riderT('pending',lang)}</span>
             </div>
-            <p className="font-display font-bold text-lg text-white">{formatTZS(stats.pending)}</p>
+            <p className="font-display font-bold text-lg text-white">{formatTZS(stats.pending,lang)}</p>
           </div>
         </div>
 
         {withdrawals.length > 0 && (
           <div>
-            <h2 className="font-semibold text-white mb-3">{t('withdrawalRequests', lang)}</h2>
+            <h2 className="font-semibold text-white mb-3">{riderT('withdrawalRequests',lang)}</h2>
             <div className="space-y-2">
               {withdrawals.map(w => (
                 <div key={w.id} className="bg-neutral-900 rounded-xl border border-neutral-800 p-3 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-white">{formatTZS(w.amount)}</p>
-                    <p className="text-xs text-neutral-500">{formatDate(w.created_at)}</p>
+                    <p className="text-sm font-medium text-white">{formatTZS(w.amount,lang)}</p>
+                    <p className="text-xs text-neutral-500">{formatDate(w.created_at,lang)}</p>
                   </div>
                   <span className={`text-[10px] font-bold uppercase px-3 py-1 rounded-full ${
                     w.status === 'approved' ? 'bg-emerald-500/20 text-emerald-400'
                     : w.status === 'rejected' ? 'bg-red-500/20 text-red-400'
                     : 'bg-amber-500/20 text-amber-400'
                   }`}>
-                    {w.status === 'approved' ? 'Imekubaliwa' : w.status === 'rejected' ? 'Imekataliwa' : 'Inasubiri'}
+                    {riderCopy(lang,w.status === 'approved' ? 'Approved' : w.status === 'rejected' ? 'Rejected' : 'Pending')}
                   </span>
                 </div>
               ))}
@@ -220,9 +221,9 @@ export default function RiderWalletPage() {
         )}
 
         <div>
-          <h2 className="font-semibold text-white mb-3">{t('transactionHistory', lang)}</h2>
+          <h2 className="font-semibold text-white mb-3">{riderT('transactionHistory',lang)}</h2>
           {transactions.length === 0 ? (
-            <EmptyState icon={<Banknote className="w-10 h-10" />} title="Hakuna miamala" description="Mapato yako yataonekana hapa" />
+            <EmptyState icon={<Banknote className="w-10 h-10" />} title={riderCopy(lang,'No transactions')} description={riderCopy(lang,'Your earnings will appear here')} />
           ) : (
             <div className="space-y-1">
               {transactions.map(tr => (
@@ -233,11 +234,11 @@ export default function RiderWalletPage() {
                     {tr.type === 'earning' ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{tr.description}</p>
-                    <p className="text-xs text-neutral-500">{formatDate(tr.created_at)}</p>
+                    <p className="text-sm font-medium text-white truncate" title={tr.description}>{riderTransaction(lang,tr.type,tr.description)}</p>
+                    <p className="text-xs text-neutral-500">{formatDate(tr.created_at,lang)}</p>
                   </div>
                   <span className={`font-display font-bold text-sm ${tr.type === 'earning' ? 'text-emerald-400' : 'text-neutral-400'}`}>
-                    {tr.type === 'earning' ? '+' : '-'}{formatTZS(Math.abs(tr.amount))}
+                    {tr.type === 'earning' ? '+' : '-'}{formatTZS(Math.abs(tr.amount),lang)}
                   </span>
                 </div>
               ))}

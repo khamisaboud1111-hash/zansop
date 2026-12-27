@@ -1,5 +1,7 @@
 'use client'
 
+
+import { sellerCopy } from '@/i18n/seller-copy'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
@@ -15,7 +17,7 @@ import type { Product, Category, Seller } from '@/types'
 import { useLangStore } from '@/store'
 import toast from 'react-hot-toast'
 
-type Language='en'|'sw'
+import type { Language } from '@/i18n/translations'
 type Copy=(en:string,sw:string)=>string
 function productSchema(copy:Copy){
   const validAmount=copy('Enter a whole number.','Weka namba kamili.')
@@ -59,9 +61,9 @@ export default function ProductForm({seller,product}:Props){
   const router=useRouter()
   const queryClient=useQueryClient()
   const supabase=useMemo(()=>createClient(),[])
-  const lang:Language=useLangStore(s=>s.lang)==='sw'?'sw':'en'
-  const copy:Copy=(en,sw)=>lang==='sw'?sw:en
-  const schema=useMemo(()=>productSchema((en,sw)=>lang==='sw'?sw:en),[lang])
+  const lang:Language=useLangStore(s=>s.lang)
+  const copy:Copy=(en,sw)=>sellerCopy(lang,en,sw)
+  const schema=useMemo(()=>productSchema((en,sw)=>sellerCopy(lang,en,sw)),[lang])
   const [step,setStep]=useState(0)
   const [highest,setHighest]=useState(0)
   const [categories,setCategories]=useState<Category[]>([])
@@ -166,13 +168,13 @@ export default function ProductForm({seller,product}:Props){
       if(item.url){result.push(item.url);continue}
       if(!item.file)throw new Error(copy('A selected file is missing. Select it again.','Faili iliyochaguliwa haipo. Ichague tena.'))
       counter.done++
-      setProgress(copy(`Uploading media ${counter.done} of ${counter.total}…`,`Inapakia faili ${counter.done} kati ya ${counter.total}…`))
+      setProgress(sellerCopy(lang,"Uploading media {0} of {1}…","Inapakia faili {0} kati ya {1}…",[counter.done,counter.total]))
       const extension=EXTENSION[item.file.type]
       if(!extension)throw new Error(copy('The selected file format is unsupported.','Aina ya faili iliyochaguliwa haitumiki.'))
       const path=`${seller.id}/${item.id}.${extension}`
       const storage=supabase.storage.from(bucket)
       const {data,error}=await storage.upload(path,item.file,{upsert:true,contentType:item.file.type})
-      if(error||!data)throw new Error(copy(`Couldn't upload ${item.file.name}. Retry to continue.`,`Imeshindwa kupakia ${item.file.name}. Jaribu tena.`))
+      if(error||!data)throw new Error(sellerCopy(lang,"Couldn't upload {0}. Retry to continue.","Imeshindwa kupakia {0}. Jaribu tena.",[item.file.name]))
       const {data:urlData}=storage.getPublicUrl(data.path)
       if(!urlData.publicUrl)throw new Error(copy('Uploaded file could not be read.','Faili iliyopakiwa haipatikani.'))
       const url=urlData.publicUrl
@@ -287,7 +289,7 @@ export default function ProductForm({seller,product}:Props){
     const quantity=Number(values.stock_quantity)||0
     setValue('stock_quantity',Math.max(0,Math.min(2147483647,quantity+delta)),{shouldDirty:true,shouldValidate:true})
   }
-  const preview=<ListingPreview values={values} images={images} lang={lang} category={category?lang==='sw'?category.name_sw:category.name_en:undefined} store={seller.store_name}/>
+  const preview=<ListingPreview values={values} images={images} lang={lang} category={category?sellerCopy(lang,category.name_en,category.name_sw):undefined} store={seller.store_name}/>
   return (
     <form noValidate onSubmit={e=>{e.preventDefault();if(step<3)void next()}} className="max-w-5xl mx-auto space-y-5">
       <div className="flex items-center justify-between gap-2">
@@ -297,7 +299,7 @@ export default function ProductForm({seller,product}:Props){
       {exitConfirm&&<div role="alert" className="rounded-xl border border-border bg-card p-4 space-y-3"><p className="text-sm font-medium">{copy('Leave the editor? Unsaved changes will be lost.','Toka kwenye kihariri? Mabadiliko ambayo hayajahifadhiwa yatapotea.')}</p><div className="flex items-center gap-2"><button className="btn-secondary" type="button" onClick={()=>setExitConfirm(false)}>{copy('Keep editing','Endelea kuhariri')}</button><button className="btn-danger" type="button" onClick={leave}>{copy('Discard changes','Ondoa mabadiliko')}</button></div></div>}
       <header>
         <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{product?copy('Edit product','Hariri bidhaa'):copy('Add product','Ongeza bidhaa')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{seller.store_name} · {copy(`Step ${step+1} of 4`,`Hatua ya ${step+1} kati ya 4`)}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{seller.store_name} · {sellerCopy(lang,"Step {0} of 4","Hatua ya {0} kati ya 4",[step+1])}</p>
       </header>
       <nav aria-label={copy('Listing steps','Hatua za bidhaa')} className="grid grid-cols-4 gap-1.5 sm:gap-3">
         {steps.map((item,index)=><button key={index} type="button" disabled={saving||index>highest} aria-current={index===step?'step':undefined} className="min-w-0 text-left min-h-11 rounded-md focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-default" onClick={()=>go(index)}>
@@ -327,7 +329,7 @@ export default function ProductForm({seller,product}:Props){
                 <label className="label" htmlFor="listing-category">{copy('Category','Aina ya bidhaa')} *</label>
                 <select id="listing-category" {...register('category_id')} {...fieldA11y('category_id')} className={field('category_id')} disabled={categoryLoading||categoryError||saving}>
                   <option value="">{categoryLoading?copy('Loading categories…','Inapakia aina za bidhaa…'):copy('Choose a category','Chagua aina ya bidhaa')}</option>
-                  {categories.map(c=><option key={c.id} value={c.id}>{lang==='sw'?c.name_sw:c.name_en}</option>)}
+                  {categories.map(c=><option key={c.id} value={c.id}>{sellerCopy(lang,c.name_en,c.name_sw)}</option>)}
                   {values.category_id&&!categories.some(c=>c.id===values.category_id)&&<option value={values.category_id}>{copy('Current category','Aina ya sasa')}</option>}
                 </select>
                 {showError('category_id')}
@@ -370,10 +372,10 @@ export default function ProductForm({seller,product}:Props){
               <div className="lg:hidden">{preview}</div>
               <dl className="divide-y divide-border text-sm rounded-xl border border-border overflow-hidden">
                 {[
-                  {label:copy('Photos & videos','Picha na video'),value:copy(`${images.length} photos · ${videos.length} videos`,`Picha ${images.length} · Video ${videos.length}`),step:0},
+                  {label:copy('Photos & videos','Picha na video'),value:sellerCopy(lang,"{0} photos · {1} videos","Picha {0} · Video {1}",[images.length,videos.length]),step:0},
                   {label:copy('Product details','Maelezo ya bidhaa'),value:values.name||'—',step:1},
                   {label:copy('Price & stock','Bei na idadi'),value:`${formatTZS(Number(values.price)||0,lang)} · ${values.stock_quantity??0} ${copy('units','bidhaa')}`,step:2},
-                ].map(row=><div key={row.step} className="p-3 flex items-center gap-3 justify-between"><div className="min-w-0"><dt className="text-xs text-muted-foreground">{row.label}</dt><dd className="mt-0.5 font-medium break-words">{row.value}</dd></div><button type="button" className="text-brand-600 dark:text-brand-300 font-medium min-h-10 px-2 shrink-0" onClick={()=>go(row.step)} aria-label={copy('Edit '+row.label,'Hariri '+row.label)}>{copy('Edit','Hariri')}</button></div>)}
+                ].map(row=><div key={row.step} className="p-3 flex items-center gap-3 justify-between"><div className="min-w-0"><dt className="text-xs text-muted-foreground">{row.label}</dt><dd className="mt-0.5 font-medium break-words">{row.value}</dd></div><button type="button" className="text-brand-600 dark:text-brand-300 font-medium min-h-10 px-2 shrink-0" onClick={()=>go(row.step)} aria-label={sellerCopy(lang,"Edit {0}","Hariri {0}",[row.label])}>{copy('Edit','Hariri')}</button></div>)}
               </dl>
               {rejected?<p role="status" className="flex gap-2 items-start p-3 text-sm rounded-xl bg-muted"><CircleAlert className="w-4 h-4 shrink-0 mt-0.5"/>{copy('This listing was rejected. You can save edits but it stays hidden until support reviews it.','Bidhaa hii imekataliwa. Unaweza kuhifadhi mabadiliko, lakini itabaki imefichwa hadi ikaguliwe.')}</p>:<div className="space-y-2">
                 <div className="rounded-xl border border-border p-3"><p className="text-sm font-semibold">{copy('Publish listing','Chapisha bidhaa')}</p><p className="text-xs text-muted-foreground mt-1">{copy('Customers can see and order it after all uploads and validation finish.','Wateja wataiona na kuiagiza baada ya upakiaji na ukaguzi kukamilika.')}</p></div>
@@ -398,7 +400,7 @@ export default function ProductForm({seller,product}:Props){
 }
 
 function ListingPreview({values,images,store,category,lang}:{values:FormData;images:ListingMediaItem[];store:string;category?:string;lang:Language}){
-  const copy=(en:string,sw:string)=>lang==='sw'?sw:en
+  const copy=(en:string,sw:string)=>sellerCopy(lang,en,sw)
   return <section className="rounded-2xl border border-border bg-card p-3.5 space-y-3">
     <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">{copy('Customer preview','Mwonekano kwa mteja')}</h3><span className="text-[10px] font-medium text-muted-foreground">{copy('Preview only','Mwonekano tu')}</span></div>
     <div className="relative aspect-[4/3] rounded-xl bg-muted overflow-hidden border border-border flex items-center justify-center">
@@ -408,7 +410,7 @@ function ListingPreview({values,images,store,category,lang}:{values:FormData;ima
       <p className="text-xs text-muted-foreground truncate">{store}{category?' · '+category:''}</p>
       <h4 className="font-semibold break-words text-base">{values.name?.trim()||copy('Your product name','Jina la bidhaa yako')}</h4>
       <div className="flex gap-2 items-center flex-wrap"><span className="text-lg font-semibold tabular-nums">{Number(values.price)>0?formatTZS(Number(values.price),lang):copy('Price not set','Bei haijawekwa')}</span>{Number(values.compare_at_price)>Number(values.price)&&Number(values.price)>0&&<span className="text-xs line-through text-muted-foreground">{formatTZS(Number(values.compare_at_price),lang)}</span>}</div>
-      <p className="text-xs text-muted-foreground inline-flex gap-1.5 items-center"><Package className="w-3.5 h-3.5"/>{Number(values.stock_quantity)>0?copy(`${values.stock_quantity} units available`,`Bidhaa ${values.stock_quantity} zinapatikana`):copy('Not in stock yet','Haipo kwa sasa')}</p>
+      <p className="text-xs text-muted-foreground inline-flex gap-1.5 items-center"><Package className="w-3.5 h-3.5"/>{Number(values.stock_quantity)>0?sellerCopy(lang,"{0} units available","Bidhaa {0} zinapatikana",[values.stock_quantity]):copy('Not in stock yet','Haipo kwa sasa')}</p>
       {values.description&&<p className="text-xs text-muted-foreground line-clamp-3 break-words">{values.description}</p>}
     </div>
   </section>

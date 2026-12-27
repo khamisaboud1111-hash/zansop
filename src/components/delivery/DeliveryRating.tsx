@@ -1,5 +1,7 @@
 'use client'
 
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
+
 import { useMemo, useState } from 'react'
 import { CheckCircle2, Bike } from 'lucide-react'
 import { useLangStore } from '@/store'
@@ -36,7 +38,7 @@ export default function DeliveryRating({
   existingRating,
   onSubmitted,
 }: DeliveryRatingProps) {
-  const sw = useLangStore(s => s.lang === 'sw')
+  const lang = useLangStore(s => s.lang); const sw = lang === "sw"
   const supabase = useMemo(() => createClient(), [])
   const [rating, setRating] = useState(existingRating?.rating ?? 0)
   const [comment, setComment] = useState(existingRating?.comment ?? '')
@@ -45,7 +47,7 @@ export default function DeliveryRating({
 
   async function handleSubmit() {
     if (rating < 1) {
-      toast.error(sw ? 'Chagua nyota angalau moja' : 'Choose at least one star')
+      toast.error(marketplaceCopy(lang,"Choose at least one star","Chagua nyota angalau moja"))
       return
     }
     setSubmitting(true)
@@ -65,15 +67,15 @@ export default function DeliveryRating({
       // Unique constraint violation means they already reviewed this delivery.
       if (error.code === '23505') {
         setSubmitted(true)
-        toast.error(sw ? 'Umeshatoa tathmini kwa safari hii' : 'You already reviewed this trip')
+        toast.error(marketplaceCopy(lang,"You already reviewed this trip","Umeshatoa tathmini kwa safari hii"))
       } else {
-        toast.error(sw ? 'Imeshindikana kutuma tathmini' : 'Could not send your review')
+        toast.error(marketplaceCopy(lang,"Could not send your review","Imeshindikana kutuma tathmini"))
       }
       return
     }
 
     setSubmitted(true)
-    toast.success(sw ? 'Asante kwa tathmini yako!' : 'Thank you for your review!')
+    toast.success(marketplaceCopy(lang,"Thank you for your review!","Asante kwa tathmini yako!"))
     onSubmitted?.()
   }
 
@@ -82,7 +84,7 @@ export default function DeliveryRating({
       <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">
         <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
         <div>
-          <p className="text-sm font-semibold text-emerald-800">{sw ? 'Asante kwa tathmini yako' : 'Thanks for your review'}</p>
+          <p className="text-sm font-semibold text-emerald-800">{marketplaceCopy(lang,"Thanks for your review","Asante kwa tathmini yako")}</p>
           <div className="flex items-center gap-1.5 mt-1">
             <StarRating value={rating} readonly size="sm" />
             <span className="text-xs text-emerald-700">({rating}/5)</span>
@@ -100,8 +102,8 @@ export default function DeliveryRating({
           <Bike className="w-4.5 h-4.5 text-brand-500" />
         </div>
         <div>
-          <p className="font-semibold text-sm text-ink-900">{sw ? 'Tathmini' : 'Rate'} {riderName || (sw ? 'dereva' : 'your rider')}</p>
-          <p className="text-xs text-ink-500">{sw ? 'Tuambie safari yako ilikuwaje' : 'How did the trip go?'}</p>
+          <p className="font-semibold text-sm text-ink-900">{marketplaceCopy(lang,"Rate","Tathmini")} {riderName || (marketplaceCopy(lang,"your rider","dereva"))}</p>
+          <p className="text-xs text-ink-500">{marketplaceCopy(lang,"How did the trip go?","Tuambie safari yako ilikuwaje")}</p>
         </div>
       </div>
 
@@ -112,14 +114,14 @@ export default function DeliveryRating({
       <textarea
         value={comment}
         onChange={(e) => setComment(e.target.value)}
-        placeholder={sw ? 'Maoni yako (hiari)' : 'Your comments (optional)'}
+        placeholder={marketplaceCopy(lang,"Your comments (optional)","Maoni yako (hiari)")}
         className="input w-full text-sm resize-none"
         rows={2}
         maxLength={500}
       />
 
       <Button onClick={handleSubmit} loading={submitting} fullWidth className="mt-3">
-        {sw ? 'Tuma tathmini' : 'Submit rating'}
+        {marketplaceCopy(lang,"Submit rating","Tuma tathmini")}
       </Button>
     </div>
   )

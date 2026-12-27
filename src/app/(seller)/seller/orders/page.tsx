@@ -1,5 +1,7 @@
 'use client'
 
+
+import { sellerCopy } from '@/i18n/seller-copy'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -35,8 +37,9 @@ function csvCell(value: unknown) {
 
 export default function SellerOrdersPage() {
   const { seller, loading: sellerLoading } = useSeller()
-  const sw = useLangStore(state => state.lang) === 'sw'
-  const copy = (en: string, kiswahili: string) => sw ? kiswahili : en
+  const lang = useLangStore(state => state.lang)
+
+  const copy = (en: string, kiswahili: string) =>sellerCopy(lang,en,kiswahili)
   const linkedOrder = useSearchParams().get('order') ?? ''
   const [search, setSearch] = useState(linkedOrder)
   const [committedSearch, setCommittedSearch] = useState(linkedOrder)
@@ -67,11 +70,11 @@ export default function SellerOrdersPage() {
       await update.mutateAsync({ orderId: order.id, status: next, note: note.trim() })
       toast.success(copy('Order updated','Agizo limesasishwa'))
       selectOrder(null)
-    } catch (err) { setMutationError(err instanceof Error ? err.message : copy('Please try again','Jaribu tena')) }
+    } catch (err) { setMutationError(copy('Please try again','Jaribu tena')) }
   }
   function exportPage() {
     if (!seller) return
-    const rows = [['Order ID','Recipient','Date','Seller items subtotal','Status'], ...orders.map(order => [order.id, order.delivery_name, formatDate(order.created_at), orderTotal(order, seller.id), order.status])]
+    const rows = [[copy('Order ID','Namba ya agizo'),copy('Recipient','Mpokeaji'),copy('Date','Tarehe'),copy('Seller items subtotal','Jumla ndogo ya bidhaa za duka'),copy('Status','Hali')], ...orders.map(order => [order.id, order.delivery_name, formatDate(order.created_at,lang), orderTotal(order, seller.id), order.status])]
     const url = URL.createObjectURL(new Blob([rows.map(row => row.map(csvCell).join(',')).join('\n')], { type:'text/csv;charset=utf-8' }))
     const anchor = document.createElement('a'); anchor.href=url; anchor.download='orders-page-'+page+'.csv'; anchor.click(); URL.revokeObjectURL(url)
   }
@@ -82,7 +85,7 @@ export default function SellerOrdersPage() {
   return (
     <section className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8 space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{copy('Orders','Maagizo')}</h1><p aria-live="polite" className="text-sm text-muted-foreground">{pagination ? copy(`${pagination.total} matching orders`,`Maagizo ${pagination.total}`) : copy('Manage your customer orders','Dhibiti maagizo ya wateja')}</p></div>
+        <div><h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{copy('Orders','Maagizo')}</h1><p aria-live="polite" className="text-sm text-muted-foreground">{pagination ? sellerCopy(lang,"{0} matching orders","Maagizo {0}",[pagination.total]) : copy('Manage your customer orders','Dhibiti maagizo ya wateja')}</p></div>
         <button onClick={exportPage} disabled={!orders.length || pending} className="btn-secondary gap-2"><Download className="h-4 w-4" />{copy('Export page','Pakua ukurasa')}</button>
       </header>
       <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><input aria-label={copy('Search orders','Tafuta maagizo')} value={search} onChange={e=>setSearch(e.target.value)} placeholder={copy('Order ID, name or address','Namba, jina au anwani')} className="input pl-10 w-full min-h-11" /></div>
@@ -98,8 +101,8 @@ export default function SellerOrdersPage() {
           <button type="button" disabled={pending} onClick={e=>{opener.current=e.currentTarget;selectOrder(order.id)}} className="w-full p-4 flex items-center gap-3 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 transition-colors">
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-sm">#{order.id.slice(-8).toUpperCase()}</p>
-              <p className="text-sm truncate text-muted-foreground">{order.delivery_name || copy('Customer','Mteja')} · {formatDate(order.created_at)}</p>
-              <p className="text-sm font-medium mt-1 tabular-nums">{formatTZS(orderTotal(order,seller.id))}</p>
+              <p className="text-sm truncate text-muted-foreground">{order.delivery_name || copy('Customer','Mteja')} · {formatDate(order.created_at,lang)}</p>
+              <p className="text-sm font-medium mt-1 tabular-nums">{formatTZS(orderTotal(order,seller.id),lang)}</p>
             </div>
             <OrderStatusBadge status={order.status as OrderStatus} />
             <ArrowRight className="shrink-0 h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -109,11 +112,11 @@ export default function SellerOrdersPage() {
       {!!pagination && pagination.totalPages>1 && <nav aria-label={copy('Order pages','Kurasa za maagizo')} className="flex items-center justify-between"><button onClick={()=>setPage(p=>p-1)} disabled={page===1||pending} className="btn-secondary"><ChevronLeft className="h-4 w-4" />{copy('Previous','Iliyopita')}</button><span className="text-sm text-muted-foreground">{page} / {pagination.totalPages}</span><button onClick={()=>setPage(p=>p+1)} disabled={page>=pagination.totalPages||pending} className="btn-secondary">{copy('Next','Ifuatayo')}<ChevronRight className="h-4 w-4" /></button></nav>}
       <Sheet open={!!active} onOpenChange={v=>{if(!v&&!update.isPending)selectOrder(null)}}>
         {active && <SellerActionSheet onCloseAutoFocus={e=>{if(opener.current){e.preventDefault();opener.current.focus()}}}>
-          <SheetHeader><SheetTitle>#{active.id.slice(-8).toUpperCase()}</SheetTitle><SheetDescription>{formatDate(active.created_at)} · {copy('Order details','Maelezo ya agizo')}</SheetDescription></SheetHeader>
+          <SheetHeader><SheetTitle>#{active.id.slice(-8).toUpperCase()}</SheetTitle><SheetDescription>{formatDate(active.created_at,lang)} · {copy('Order details','Maelezo ya agizo')}</SheetDescription></SheetHeader>
           <div className="mt-5 space-y-5">
             <OrderStatusBadge status={active.status as OrderStatus} />
             <section><h3 className="font-semibold text-sm">{copy('Items from your store','Bidhaa kutoka dukani kwako')}</h3><div className="divide-y divide-border mt-2 border-y border-border">
-            {(active.items??[]).filter(item=>item.seller_id===seller.id).map(item=><div key={item.id} className="py-3 flex items-center justify-between gap-2 text-sm"><p>{item.quantity} × {item.product?.name ?? copy('Product','Bidhaa')}</p><span className="shrink-0 tabular-nums">{formatTZS(item.total_price)}</span></div>)}</div><div className="flex justify-between mt-3 font-semibold"><span>{copy('Store subtotal','Jumla ya duka')}</span><span>{formatTZS(orderTotal(active,seller.id))}</span></div></section>
+            {(active.items??[]).filter(item=>item.seller_id===seller.id).map(item=><div key={item.id} className="py-3 flex items-center justify-between gap-2 text-sm"><p>{item.quantity} × {item.product?.name ?? copy('Product','Bidhaa')}</p><span className="shrink-0 tabular-nums">{formatTZS(item.total_price,lang)}</span></div>)}</div><div className="flex justify-between mt-3 font-semibold"><span>{copy('Store subtotal','Jumla ya duka')}</span><span>{formatTZS(orderTotal(active,seller.id),lang)}</span></div></section>
             <section><h3 className="font-semibold text-sm">{copy('Delivery','Usafirishaji')}</h3><p className="mt-2 text-sm break-words">{active.delivery_address}</p><p className="text-sm text-muted-foreground">{active.delivery_phone}</p></section>
             {active.status==='packed' && <ReadyForPickupButton orderId={active.id} sellerId={seller.id} sellerLatitude={(seller as any).latitude} sellerLongitude={(seller as any).longitude} sellerAddress={seller.store_name} deliveryAddress={active.delivery_address} suggestedFee={active.delivery_fee} />}
             {active.status==='out_for_delivery' && <p className="p-3 rounded-lg bg-muted text-sm">{copy('The rider will complete delivery.','Dereva atakamilisha usafirishaji.')}</p>}

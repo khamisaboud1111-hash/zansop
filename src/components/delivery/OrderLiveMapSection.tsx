@@ -1,4 +1,6 @@
 'use client'
+
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
@@ -20,7 +22,7 @@ export default function OrderLiveMapSection({
   paid: boolean
 }) {
   const router = useRouter()
-  const sw = useLangStore((s) => s.lang) === 'sw'
+  const lang = useLangStore((s) => s.lang); const sw = lang === "sw"
   const [state, setState] = useState<State | null>(null)
   const [offline, setOffline] = useState(false)
   useEffect(() => {
@@ -62,25 +64,21 @@ export default function OrderLiveMapSection({
   }, [orderId, status, paid, router])
   if (offline)
     return (
-      <p role="status">{sw ? 'Hali haijasasishwa. Tunajaribu tena.' : 'Status unavailable. Retrying…'}</p>
+      <p role="status">{marketplaceCopy(lang,"Status unavailable. Retrying…","Hali haijasasishwa. Tunajaribu tena.")}</p>
     )
   const d = state?.delivery
   if (!d)
     return state && status === 'packed' ? (
       <p role="status" className="mb-4 rounded-2xl bg-card p-4">
-        {sw ? 'Agizo limefungwa. Tunasubiri dereva.' : 'Packed. Waiting for a rider.'}
+        {marketplaceCopy(lang,"Packed. Waiting for a rider.","Agizo limefungwa. Tunasubiri dereva.")}
       </p>
     ) : null
   return (
     <section className="mb-4 rounded-2xl border border-border bg-card p-4">
       <h2 className="mb-3 text-base font-bold">
         {d.status === 'accepted'
-          ? sw
-            ? 'Dereva anakwenda dukani'
-            : 'Rider heading to the store'
-          : sw
-            ? 'Agizo liko njiani'
-            : 'On the way to you'}
+          ? marketplaceCopy(lang,"Rider heading to the store","Dereva anakwenda dukani")
+          : marketplaceCopy(lang,"On the way to you","Agizo liko njiani")}
       </h2>
       <LiveDeliveryMap
         key={d.id}

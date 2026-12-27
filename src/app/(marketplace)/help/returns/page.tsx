@@ -1,8 +1,11 @@
 "use client";
 
+import { useLangStore } from "@/store";
+import { marketplaceCopy } from "@/i18n/marketplace-copy";
 import LText from "@/components/shared/LText";
 
 export default function ReturnsPolicyPage() {
+  const lang = useLangStore(s=>s.lang)
   return (
     <main className="pb-20 sm:pb-8 min-h-screen">
       <div className="page-container py-8 sm:py-12 max-w-3xl">
@@ -150,9 +153,9 @@ export default function ReturnsPolicyPage() {
               <LText k="returnsContactDesc" />
             </p>
             <div className="space-y-2">
-              <p><span className="font-medium">Email:</span> returns@zanshop.co.tz</p>
-              <p><span className="font-medium">Phone/WhatsApp:</span> 0719 488 073</p>
-              <p><span className="font-medium">Hours:</span> Mon-Sat 8am-6pm EAT</p>
+              <p><span className="font-medium">{marketplaceCopy(lang,"Email:","Barua pepe:")}</span> returns@zanshop.co.tz</p>
+              <p><span className="font-medium">{marketplaceCopy(lang,"Phone/WhatsApp:","Simu/WhatsApp:")}</span> 0719 488 073</p>
+              <p><span className="font-medium">{marketplaceCopy(lang,"Hours:","Muda wa kazi:")}</span> {marketplaceCopy(lang,"Mon–Sat 8am–6pm EAT","Jumatatu–Jumamosi saa 2 asubuhi–12 jioni EAT")}</p>
             </div>
           </section>
         </div>

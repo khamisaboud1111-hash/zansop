@@ -12,6 +12,7 @@ import Image from 'next/image'
 import RoleMobileNav, { type RoleNavItem } from '@/components/shared/RoleMobileNav'
 import { useLangStore } from '@/store'
 import { t } from '@/i18n/translations'
+import LanguageSwitcher from '@/components/layout/LanguageSwitcher'
 
 const NAV: RoleNavItem[] = [
   { href: '/seller/dashboard', labelKey: 'navDashboard', icon: LayoutDashboard },
@@ -72,6 +73,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="card w-full max-w-sm p-8 text-center">
+          <div className="mb-3 flex justify-end"><LanguageSwitcher variant="icon" /></div>
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-300">
             <ShieldCheck aria-hidden="true" className="h-7 w-7" />
           </div>
@@ -118,13 +120,17 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
             </Link>
           ))}
         </nav>
+        <div className="border-t border-border p-3"><LanguageSwitcher side="top" align="start" /></div>
       </aside>
 
       {/* Main */}
       <div className="min-w-0 flex-1 pb-24 sm:pb-0">
         <header className="sm:hidden flex items-center justify-between gap-3 px-4 py-3 border-b border-border bg-card">
           <div className="min-w-0"><p className="text-xs text-muted-foreground">{t('sellerDashboard',lang)}</p><p className="truncate font-semibold text-sm">{seller?.store_name ?? t('myStore',lang)}</p></div>
-          <Link href="/" className="min-h-10 inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4" />{t('backToShop',lang)}</Link>
+          <div className="flex items-center gap-1 shrink-0">
+            <Link href="/" className="min-h-10 inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="h-4 w-4" aria-hidden /><span className="hidden min-[420px]:inline">{t('backToShop',lang)}</span><span className="sr-only min-[420px]:hidden">{t('backToShop',lang)}</span></Link>
+            <LanguageSwitcher variant="icon" />
+          </div>
         </header>
         {children}
       </div>

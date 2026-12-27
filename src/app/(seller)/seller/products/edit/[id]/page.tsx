@@ -1,5 +1,7 @@
 'use client'
 
+
+import { sellerCopy } from '@/i18n/seller-copy'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -13,7 +15,8 @@ export default function EditProductPage({params}:{params:{id:string}}){
   const supabase=useMemo(()=>createClient(),[])
   const {seller,loading:sellerLoading}=useSeller()
   const sellerId=seller?.id
-  const sw=useLangStore(s=>s.lang)==='sw'
+  const lang = useLangStore(s=>s.lang)
+
   const [product,setProduct]=useState<Product|null>(null)
   const [loading,setLoading]=useState(true)
   const [failed,setFailed]=useState(false)
@@ -29,6 +32,6 @@ export default function EditProductPage({params}:{params:{id:string}}){
     return()=>{mounted=false}
   },[sellerId,sellerLoading,params.id,retry,supabase])
   if(sellerLoading||loading)return <PageLoader/>
-  if(!seller||!product)return <section className="p-5 sm:p-6 max-w-lg mx-auto"><div className="card p-5 space-y-3"><h1 className="font-semibold" role="alert">{sw?'Bidhaa haipatikani.':'Product could not be loaded.'}</h1><div className="flex gap-2 flex-wrap">{failed&&<button className="btn-secondary" onClick={()=>setRetry(i=>i+1)}>{sw?'Jaribu tena':'Retry'}</button>}<Link href="/seller/products" className="btn-secondary">{sw?'Bidhaa zote':'All products'}</Link></div></div></section>
+  if(!seller||!product)return <section className="p-5 sm:p-6 max-w-lg mx-auto"><div className="card p-5 space-y-3"><h1 className="font-semibold" role="alert">{sellerCopy(lang,"Product could not be loaded.","Bidhaa haipatikani.")}</h1><div className="flex gap-2 flex-wrap">{failed&&<button className="btn-secondary" onClick={()=>setRetry(i=>i+1)}>{sellerCopy(lang,"Retry","Jaribu tena")}</button>}<Link href="/seller/products" className="btn-secondary">{sellerCopy(lang,"All products","Bidhaa zote")}</Link></div></div></section>
   return <div className="p-4 sm:p-6 lg:p-8"><ProductForm key={product.id} seller={seller} product={product}/></div>
 }

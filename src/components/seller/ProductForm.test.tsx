@@ -7,7 +7,7 @@ import { validateListingFile } from './ListingMedia'
 
 const mock=vi.hoisted(()=>({
   push:vi.fn(),invalidate:vi.fn().mockResolvedValue(undefined),from:vi.fn(),storageFrom:vi.fn(),upload:vi.fn(),productInsert:vi.fn(),productUpdate:vi.fn(),imageInsert:vi.fn(),photoUpdates:vi.fn(),
-  lang:'en' as 'en'|'sw',
+  lang:'en' as 'en'|'sw'|'fr'|'ar',
 }))
 vi.mock('next/navigation',()=>({useRouter:()=>({push:mock.push})}))
 vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({invalidateQueries:mock.invalidate})}))
@@ -122,6 +122,20 @@ describe('seller product editor',()=>{
   expect(mock.productInsert).toHaveBeenCalledTimes(1)
   expect(mock.upload).toHaveBeenCalledTimes(3)
   expect(mock.upload.mock.calls[1][0]).toEqual(mock.upload.mock.calls[2][0])
+ })
+
+ it('updates the complete listing step after switching to French and Arabic',async()=>{
+  mock.lang='fr'
+  const {rerender}=render(<ProductForm seller={seller}/>)
+  expect(screen.getByRole('heading',{name:'Présentez votre produit'})).toBeInTheDocument()
+  expect(screen.getByRole('button',{name:'Continuer'})).toBeInTheDocument()
+  mock.lang='ar'
+  rerender(<ProductForm seller={seller}/>)
+  expect(screen.getByRole('heading',{name:'اعرض منتجك'})).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button',{name:'متابعة'}))
+  expect(screen.getByRole('heading',{name:'صف ما تبيعه'})).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button',{name:'متابعة'}))
+  expect(await screen.findByText('أدخل اسم المنتج.')).toBeInTheDocument()
  })
  it('shows Swahili copy and validates MIME and file size rules',()=>{
   mock.lang='sw';render(<ProductForm seller={seller}/>)

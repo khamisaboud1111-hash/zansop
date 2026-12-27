@@ -1,5 +1,7 @@
 'use client'
 
+import { riderCopy, riderT } from '@/i18n/rider-copy'
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Search, Navigation, MapPin, Package, RefreshCw, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
@@ -9,7 +11,6 @@ import { createClient } from '@/lib/supabase/client'
 import { PageLoader } from '@/components/ui'
 import { cn, formatTZS } from '@/utils'
 import { useLangStore } from '@/store'
-import { t } from '@/i18n/translations'
 import toast from 'react-hot-toast'
 
 interface Delivery {
@@ -26,7 +27,6 @@ export default function RiderAvailablePage() {
   const router = useRouter()
   const { profile, loading: userLoading } = useUser()
   const lang = useLangStore(s => s.lang)
-  const words = (en: string, sw: string) => lang === 'sw' ? sw : en
   const [deliveries, setDeliveries] = useState<Delivery[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -66,10 +66,10 @@ export default function RiderAvailablePage() {
     try {
       const { error: claimError } = await supabase.rpc('claim_delivery', { p_delivery_id: id })
       if (claimError) throw claimError
-      toast.success(t('deliveryAccepted', lang))
+      toast.success(riderT('deliveryAccepted',lang))
       router.push('/rider/dashboard')
     } catch {
-      toast.error(words('Could not accept this job. Refresh to check availability.', 'Imeshindikana kukubali safari. Sasisha orodha.'))
+      toast.error(riderCopy(lang,'Could not accept this job. Refresh to check availability.'))
       await load()
     } finally { setClaiming(null) }
   }
@@ -79,28 +79,28 @@ export default function RiderAvailablePage() {
     <div className="min-h-screen bg-black">
       <header className="sticky top-0 z-30 bg-black/95 border-b border-neutral-800">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
-          <div><h1 className="font-display font-bold text-2xl text-white">{t('availableDeliveries', lang)}</h1><p className="text-sm text-neutral-400 mt-1">{error ? words('Could not load jobs', 'Imeshindikana kupakia safari') : `${deliveries.length} ${t('deliveriesAvailable', lang)}`}</p></div>
-          <button onClick={load} disabled={Boolean(claiming)} aria-label={words('Refresh deliveries', 'Sasisha safari')} className="rounded-xl bg-neutral-800 w-12 h-12 flex justify-center items-center text-white"><RefreshCw className="h-5 w-5"/></button>
+          <div><h1 className="font-display font-bold text-2xl text-white">{riderT('availableDeliveries',lang)}</h1><p className="text-sm text-neutral-400 mt-1">{error ? riderCopy(lang,'Could not load jobs') : `${deliveries.length} ${riderT('deliveriesAvailable',lang)}`}</p></div>
+          <button onClick={load} disabled={Boolean(claiming)} aria-label={riderCopy(lang,'Refresh deliveries')} className="rounded-xl bg-neutral-800 w-12 h-12 flex justify-center items-center text-white"><RefreshCw className="h-5 w-5"/></button>
         </div>
       </header>
 
       <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        {!canAccept && !error && <div role="status" className="flex items-center flex-wrap justify-between gap-3 p-4 rounded-xl bg-neutral-900 border border-neutral-700"><p className="text-sm text-neutral-200 max-w-md">{words('Check your dashboard to go online, verify your account or finish your current delivery before accepting another job.', 'Angalia dashibodi yako ili uende mtandaoni, uthibitishe akaunti au umalize safari ya sasa.')}</p><Link href="/rider/dashboard" className="inline-flex gap-2 items-center text-brand-300 font-semibold min-h-11">{t('navDashboard', lang)} <ArrowRight className="w-4 h-4"/></Link></div>}
-        <label className="relative block"><span className="sr-only">{words('Search pickup locations','Tafuta mahali pa kuchukua')}</span>
+        {!canAccept && !error && <div role="status" className="flex items-center flex-wrap justify-between gap-3 p-4 rounded-xl bg-neutral-900 border border-neutral-700"><p className="text-sm text-neutral-200 max-w-md">{riderCopy(lang,'Check your dashboard to go online, verify your account or finish your current delivery before accepting another job.')}</p><Link href="/rider/dashboard" className="inline-flex gap-2 items-center text-brand-300 font-semibold min-h-11">{riderT('navDashboard',lang)} <ArrowRight className="w-4 h-4"/></Link></div>}
+        <label className="relative block"><span className="sr-only">{riderCopy(lang,'Search pickup locations')}</span>
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-neutral-400" />
-          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={words('Search pickup locations','Tafuta mahali pa kuchukua')} className="w-full min-h-12 rounded-xl bg-neutral-900 border border-neutral-700 pl-12 pr-4 text-white placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"/>
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={riderCopy(lang,'Search pickup locations')} className="w-full min-h-12 rounded-xl bg-neutral-900 border border-neutral-700 pl-12 pr-4 text-white placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"/>
         </label>
-        <div role="group" aria-label={words('Delivery type', 'Aina ya safari')} className="grid grid-cols-3 gap-1 bg-neutral-900 p-1 rounded-xl">
-          {(['all','express','standard'] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn('min-h-11 rounded-lg text-sm font-semibold motion-safe:transition-colors', filter === f ? 'bg-white text-black' : 'text-neutral-300 hover:bg-neutral-800')}>{f === 'all' ? t('all',lang) : f === 'express' ? 'Express' : 'Standard'}</button>)}
+        <div role="group" aria-label={riderCopy(lang,'Delivery type')} className="grid grid-cols-3 gap-1 bg-neutral-900 p-1 rounded-xl">
+          {(['all','express','standard'] as const).map(f => <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cn('min-h-11 rounded-lg text-sm font-semibold motion-safe:transition-colors', filter === f ? 'bg-white text-black' : 'text-neutral-300 hover:bg-neutral-800')}>{f === 'all' ? riderT('all',lang) : riderCopy(lang,f === 'express' ? 'Express' : 'Standard')}</button>)}
         </div>
-        {error ? <div role="alert" className="rounded-xl border border-red-500/40 bg-neutral-900 p-6 text-center text-white"><p>{words('Unable to load deliveries. Check your connection and try again.', 'Imeshindikana kupakia safari. Angalia mtandao kisha jaribu tena.')}</p><button className="mt-4 min-h-11 px-6 bg-white text-black font-semibold rounded-xl" onClick={load}>{t('retry', lang)}</button></div> : filtered.length === 0 ? <div className="rounded-xl bg-neutral-900 border border-neutral-800 text-center py-10 px-5"><Package className="w-9 h-9 mx-auto text-neutral-400 mb-3"/><h2 className="font-semibold text-white">{t('noDeliveries', lang)}</h2><p className="text-neutral-400 text-sm mt-1">{search || filter !== 'all' ? words('Try another search or filter.', 'Jaribu kichujio au utafutaji mwingine.') : t('noDeliveriesDesc', lang)}</p></div> : <ul className="space-y-3">
+        {error ? <div role="alert" className="rounded-xl border border-red-500/40 bg-neutral-900 p-6 text-center text-white"><p>{riderCopy(lang,'Unable to load deliveries. Check your connection and try again.')}</p><button className="mt-4 min-h-11 px-6 bg-white text-black font-semibold rounded-xl" onClick={load}>{riderT('retry',lang)}</button></div> : filtered.length === 0 ? <div className="rounded-xl bg-neutral-900 border border-neutral-800 text-center py-10 px-5"><Package className="w-9 h-9 mx-auto text-neutral-400 mb-3"/><h2 className="font-semibold text-white">{riderT('noDeliveries',lang)}</h2><p className="text-neutral-400 text-sm mt-1">{search || filter !== 'all' ? riderCopy(lang,'Try another search or filter.') : riderT('noDeliveriesDesc',lang)}</p></div> : <ul className="space-y-3">
           {filtered.map(d => <li key={d.id} className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 space-y-4">
-            <div className="flex items-baseline justify-between gap-3"><span className="text-xs font-semibold text-neutral-400 uppercase">{d.delivery_type === 'express' ? 'Express' : 'Standard'}</span><strong className="text-2xl font-display font-bold text-white">{formatTZS(d.delivery_fee)}</strong></div>
+            <div className="flex items-baseline justify-between gap-3"><span className="text-xs font-semibold text-neutral-400 uppercase">{riderCopy(lang,d.delivery_type === 'express' ? 'Express' : 'Standard')}</span><strong className="text-2xl font-display font-bold text-white">{formatTZS(d.delivery_fee,lang)}</strong></div>
             <ol className="space-y-3">
-              <li className="flex gap-3 items-start"><MapPin className="h-5 w-5 shrink-0 text-brand-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{t('pickup',lang)}</p><p className="text-base font-medium break-words text-white">{d.pickup_address}</p></div></li>
-              <li className="flex gap-3 items-start"><Navigation className="h-5 w-5 shrink-0 text-neutral-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{t('delivery',lang)}</p><p className="text-base font-medium break-words text-white">{words('Address available after acceptance','Anwani itaonekana ukikubali')}</p></div></li>
+              <li className="flex gap-3 items-start"><MapPin className="h-5 w-5 shrink-0 text-brand-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{riderT('pickup',lang)}</p><p className="text-base font-medium break-words text-white">{d.pickup_address}</p></div></li>
+              <li className="flex gap-3 items-start"><Navigation className="h-5 w-5 shrink-0 text-neutral-300 mt-1"/><div className="min-w-0"><p className="text-xs text-neutral-400">{riderT('delivery',lang)}</p><p className="text-base font-medium break-words text-white">{riderCopy(lang,'Address available after acceptance')}</p></div></li>
             </ol>
-            <button onClick={() => accept(d.id)} disabled={!canAccept || Boolean(claiming)} className="min-h-12 w-full flex justify-center items-center gap-2 font-bold bg-white text-black rounded-xl disabled:bg-neutral-800 disabled:text-neutral-400">{claiming === d.id ? words('Accepting…','Inakubali…') : t('accept',lang)} <ArrowRight className="h-4 w-4"/></button>
+            <button onClick={() => accept(d.id)} disabled={!canAccept || Boolean(claiming)} className="min-h-12 w-full flex justify-center items-center gap-2 font-bold bg-white text-black rounded-xl disabled:bg-neutral-800 disabled:text-neutral-400">{claiming === d.id ? riderCopy(lang,'Accepting…') : riderT('accept',lang)} <ArrowRight className="h-4 w-4"/></button>
           </li>)}
         </ul>}
       </div>

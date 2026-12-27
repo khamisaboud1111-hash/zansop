@@ -1,3 +1,5 @@
+
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/types'
@@ -70,7 +72,7 @@ export function useWishlist(productId: string) {
       }
     } catch (error) {
       console.error('Error toggling wishlist:', error)
-      toast.error(lang==='sw'?'Imeshindwa kusasisha orodha. Jaribu tena.':'Failed to update wishlist. Try again.')
+      toast.error(marketplaceCopy(lang,"Failed to update wishlist. Try again.","Imeshindwa kusasisha orodha. Jaribu tena."))
     } finally {
       setLoading(false)
     }

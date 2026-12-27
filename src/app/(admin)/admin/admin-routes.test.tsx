@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest'
 import {render,screen,waitFor,within} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import {StoresProvider} from '@/store/StoresProvider'
+import {StoresProvider,useLangStore} from '@/store/StoresProvider'
 import Dashboard from './dashboard/page'
 import Commissions from './commissions/page'
 import Deliveries from './deliveries/page'
@@ -15,7 +15,7 @@ const m=vi.hoisted(()=>({from:vi.fn(),rpc:vi.fn(),mutate:vi.fn(),notify:vi.fn(),
 vi.mock('@/lib/supabase/client',()=>({createClient:()=>({from:m.from,rpc:m.rpc,storage:{from:()=>({createSignedUrl:m.signed})}})}))
 vi.mock('react-hot-toast',()=>({default:{success:m.success,error:m.error}}))
 vi.mock('@/hooks/useUser',()=>({useUser:m.user}))
-vi.mock('next/navigation',()=>({usePathname:()=>'/admin/orders'}))
+vi.mock('next/navigation',()=>({usePathname:()=>'/admin/orders',useRouter:()=>({refresh:vi.fn()})}))
 vi.mock('@/components/delivery/LiveDeliveryMap',()=>({default:({pickupLocation,initialRiderLocation}:{pickupLocation:{lat:number;lng:number};initialRiderLocation:{lat:number;lng:number}})=><div>Map {pickupLocation.lat},{pickupLocation.lng} rider {initialRiderLocation?.lat}</div>}))
 const date='2026-01-01'
 const seller={id:'s1',user_id:'u1',status:'pending',store_name:'Sample store',created_at:date,whatsapp_number:'255777000000',average_rating:0}
@@ -77,7 +77,7 @@ describe('all eight admin workflows',()=>{
   try {
     mount(<Riders/>);await screen.findByText('Sample driver')
     expect(screen.getByRole('button',{name:'Thibitisha'})).toBeDisabled()
-    expect(screen.getByText(/Selfie na leseni zinahitajika/)).toBeInTheDocument()
+    expect(screen.getByText(/Picha binafsi na leseni zinahitajika/)).toBeInTheDocument()
     expect(m.mutate).not.toHaveBeenCalled()
   } finally {data.rider_profiles=original}
  })
@@ -100,4 +100,40 @@ describe('all eight admin workflows',()=>{
   await u.click(screen.getByRole('button',{name:/Weka zote/}));const d=screen.getByRole('dialog');expect(d).toHaveTextContent(/haitumi pesa/)
   await u.click(within(d).getByRole('button',{name:'Weka kama zimelipwa'}));await waitFor(()=>expect(m.success).toHaveBeenCalled())
  })
+})
+
+describe('administrator locale continuity', () => {
+  const titles = [
+    { en: 'Dashboard', sw: 'Dashibodi', fr: 'Tableau de bord', ar: 'لوحة التحكم' },
+    { en: 'Sellers', sw: 'Wauzaji', fr: 'Vendeurs', ar: 'البائعون' },
+    { en: 'Product review', sw: 'Ukaguzi wa bidhaa', fr: 'Vérification des produits', ar: 'مراجعة المنتجات' },
+    { en: 'All orders', sw: 'Maagizo yote', fr: 'Toutes les commandes', ar: 'جميع الطلبات' },
+    { en: 'Riders', sw: 'Madereva', fr: 'Livreurs', ar: 'المندوبون' },
+    { en: 'Verification review', sw: 'Ukaguzi wa hati za uthibitisho', fr: 'Vérification des documents', ar: 'مراجعة التحقق' },
+    { en: 'Commission management', sw: 'Usimamizi wa kamisheni', fr: 'Gestion des commissions', ar: 'إدارة العمولات' },
+    { en: 'Delivery tracking', sw: 'Ufuatiliaji wa usafirishaji', fr: 'Suivi des livraisons', ar: 'تتبع التوصيل' },
+  ] as const
+  it.each(routes.map(([name, Component], index) => ({name, Component, titles: titles[index]})))('switches $name through all four languages without remounting', async ({ Component, titles }) => {
+    const user = userEvent.setup()
+    function Fixture() {
+      const setLang = useLangStore(s => s.setLang)
+      return <><button onClick={() => setLang('en')}>EN test</button><button onClick={() => setLang('fr')}>FR test</button><button onClick={() => setLang('ar')}>AR test</button><button onClick={() => setLang('sw')}>SW test</button><Component /></>
+    }
+    mount(<Fixture />)
+    expect(screen.getByRole('heading', {level: 1, name: titles.sw})).toBeInTheDocument()
+    for (const lang of ['en', 'fr', 'ar', 'sw'] as const) {
+      await user.click(screen.getByRole('button', {name: lang.toUpperCase()+' test'}))
+      expect(screen.getByRole('heading', {level: 1, name: titles[lang]})).toBeInTheDocument()
+    }
+  })
+  it('shows translated payment and confirmation labels with existing records', async () => {
+    const user = userEvent.setup()
+    render(<StoresProvider initialLang="fr"><Orders/></StoresProvider>)
+    await screen.findByText('Sample recipient')
+    await user.click(screen.getByRole('button', {name:/12345678/}))
+    const detail = screen.getByRole('dialog')
+    expect(within(detail).getByText('Paiement à la livraison')).toBeInTheDocument()
+    expect(within(detail).getByText('Paiement confirmé')).toBeInTheDocument()
+    expect(within(detail).getByText('Sample address')).toBeInTheDocument()
+  })
 })

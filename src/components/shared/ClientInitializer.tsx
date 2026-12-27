@@ -110,7 +110,7 @@ export function ClientInitializer() {
   useEffect(() => {
     const langCookie = readCookie('lang')
     const themeCookie = readCookie('theme')
-    const lang: Language = (langCookie === 'ar' || langCookie === 'en' || langCookie === 'fr') ? langCookie : 'sw'
+    const lang: Language = (langCookie === 'ar' || langCookie === 'en' || langCookie === 'fr' || langCookie === 'sw') ? langCookie : useLangStore.getState().lang
     const theme: Theme = themeCookie === 'dark' ? 'dark' : 'light'
     document.documentElement.setAttribute('data-hydrated', 'true')
     applyDir(lang)

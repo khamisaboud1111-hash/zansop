@@ -1,3 +1,5 @@
+import { cookies } from 'next/headers'
+import { categoryLabel } from '@/i18n/category-label'
 import { createServerClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
@@ -74,6 +76,8 @@ export default async function ProductPage({ params }: Props) {
   const product = (await getProduct(params.slug)) as ProductPageData | null
   if (!product) notFound()
 
+  const preferred = cookies().get('lang')?.value
+  const lang = preferred === 'en' || preferred === 'fr' || preferred === 'ar' ? preferred : 'sw'
   const related = product.category_id ? await getRelated(product.category_id, product.id) : []
   const images = product.images ?? []
   const primaryImage = images.find((i: ProductImage) => i.is_primary) ?? images[0]
@@ -88,7 +92,7 @@ export default async function ProductPage({ params }: Props) {
         <nav className="flex items-center gap-2 text-xs text-muted-foreground mb-4">
           <Link href="/" className="hover:text-brand-600 dark:hover:text-brand-300"><LText k="home" /></Link>
           <span>/</span>
-          <Link href={`/search?category=${product.category?.slug}`} className="hover:text-brand-600 dark:hover:text-brand-300">{product.category?.name_sw}</Link>
+          <Link href={`/search?category=${product.category?.slug}`} className="hover:text-brand-600 dark:hover:text-brand-300">{categoryLabel(product.category,lang)}</Link>
           <span>/</span>
           <span className="text-foreground line-clamp-1">{product.name}</span>
         </nav>

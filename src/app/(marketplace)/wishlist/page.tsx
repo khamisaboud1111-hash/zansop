@@ -1,5 +1,7 @@
 'use client'
 
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Heart } from 'lucide-react'
 import Link from 'next/link'
@@ -74,7 +76,7 @@ export default function WishlistPage() {
 
         {loading ? (
           <SkeletonGrid count={8} />
-        ) : failed ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p className="font-semibold">{lang==='sw'?'Imeshindwa kupakia orodha':'Unable to load saved products'}</p><button onClick={()=>setAttempt(v=>v+1)} className="btn-primary mt-4">{lang==='sw'?'Jaribu tena':'Try again'}</button></div>) : items.length === 0 ? (
+        ) : failed ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p className="font-semibold">{marketplaceCopy(lang,"Unable to load saved products","Imeshindwa kupakia orodha")}</p><button onClick={()=>setAttempt(v=>v+1)} className="btn-primary mt-4">{marketplaceCopy(lang,"Try again","Jaribu tena")}</button></div>) : items.length === 0 ? (
           <EmptyState
             icon={<Heart className="w-10 h-10" />}
             title={t('emptyWishlist', lang)}

@@ -1,5 +1,8 @@
 'use client'
 
+import { useLangStore } from '@/store'
+import { t } from '@/i18n/translations'
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { Maximize, Minimize, MapPin, Satellite, Layers, Home, Loader2 } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
@@ -37,6 +40,8 @@ type LayerKey = 'streets' | 'satellite'
 
 const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; fill?: boolean }>(
   function LeafletMarketplaceMap({ pins, fill = false }, ref) {
+    const lang=useLangStore(s=>s.lang)
+    const words=(en:string,sw:string)=>marketplaceCopy(lang,en,sw)
     const mapRef = useRef<HTMLDivElement | null>(null)
     const leafletMapRef = useRef<Leaflet.Map | null>(null)
     const leafletRef = useRef<typeof Leaflet | null>(null)
@@ -107,8 +112,8 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
           tileLayer.on('load', () => {
             if (cancelled || !map?.hasLayer(tileLayer)) return
             setTilesReady(true)
-            if (!loaded && failed) setNotice('Ramani haijapakia.')
-            else setNotice(previous => previous?.startsWith('Ramani haijapakia') ? null : previous)
+            if (!loaded && failed) setNotice('tiles')
+            else setNotice(previous => previous==='tiles' ? null : previous)
           })
         }
         watchTiles(primaryLayer)
@@ -117,7 +122,7 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
         tileTimer = setTimeout(() => {
           if (!cancelled && !hasLoadedTile) {
             setTilesReady(true)
-            setNotice('Ramani haijapakia.')
+            setNotice('tiles')
           }
         }, 8000)
 
@@ -128,7 +133,7 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
           map.setView(ZANZIBAR_CENTER, 10)
         }
 
-        L.control.zoom({ position: 'topleft' }).addTo(map)
+        L.control.zoom({ position: 'topleft', zoomInTitle: words('Zoom in','Kuza ramani'), zoomOutTitle: words('Zoom out','Punguza ramani') }).addTo(map)
         L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map)
 
         // Seller pins
@@ -145,7 +150,7 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
             `<div style="min-width:160px">
               <div style="font-weight:700;font-size:13px;margin-bottom:2px">${escapeHtml(pin.store_name)}</div>
               <div style="font-size:12px;color:#777;margin-bottom:6px">⭐ ${pin.average_rating?.toFixed(1) ?? '0.0'}${pin.location_label ? ' 📍 ' + escapeHtml(pin.location_label) : ''}</div>
-              <a href="/sellers/${encodeURIComponent(pin.store_slug)}" style="font-size:12px;font-weight:600;color:#1da8ab">Tembelea Duka →</a>
+              <a href="/sellers/${encodeURIComponent(pin.store_slug)}" style="font-size:12px;font-weight:600;color:#1da8ab">${escapeHtml(words('Visit store','Tembelea duka'))} →</a>
             </div>`
           )
         })
@@ -157,7 +162,7 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
       }
 
       void init().catch(() => {
-        if (!cancelled) { setTilesReady(true); setNotice('Ramani haijapakia.') }
+        if (!cancelled) { setTilesReady(true); setNotice('tiles') }
       })
 
       return () => {
@@ -171,7 +176,7 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
           leafletMapRef.current = null
         }
       }
-    }, [pins])
+    }, [pins, lang])
 
     useImperativeHandle(ref, () => ({
       refresh() {
@@ -232,7 +237,7 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
           const L = leafletRef.current
           if (!L || leafletMapRef.current !== map) return
           if (!L.latLngBounds(ARCHIPELAGO_BOUNDS).contains([latitude, longitude])) {
-            setNotice('Eneo lako liko nje ya ramani ya Zanzibar.')
+            setNotice('outside')
             return
           }
           map.setView([latitude, longitude], 16)
@@ -244,11 +249,11 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
             iconAnchor: [11, 11],
           })
           userMarkerRef.current = L.marker([latitude, longitude], { icon }).addTo(map)
-          setNotice('Unaonekana kwenye ramani')
+          setNotice('located')
           setTimeout(() => setNotice(null), 3000)
         },
         () => {
-          setNotice('Hatuwezi kupata eneo lako')
+          setNotice('no-location')
           setTimeout(() => setNotice(null), 3000)
         },
         { enableHighAccuracy: true, timeout: 8000 }
@@ -286,16 +291,16 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
           {/* Layer toggle + fullscreen + locate controls */}
           <div className="absolute top-2 right-2 z-[500] flex flex-col gap-1.5 items-end">
             <div className="flex rounded-xl overflow-hidden bg-white dark:bg-ink-800 shadow-card border border-ink-200 dark:border-ink-700">
-              {layerButton('streets', 'Ramani', <Layers className="w-3.5 h-3.5" />, layer === 'streets')}
-              {layerButton('satellite', 'Anga', <Satellite className="w-3.5 h-3.5" />, layer === 'satellite')}
+              {layerButton('streets', t('map',lang), <Layers className="w-3.5 h-3.5" />, layer === 'streets')}
+              {layerButton('satellite', words('Satellite','Picha ya satelaiti'), <Satellite className="w-3.5 h-3.5" />, layer === 'satellite')}
             </div>
 
             <div className="flex rounded-xl overflow-hidden bg-white dark:bg-ink-800 shadow-card border border-ink-200 dark:border-ink-700">
               <button
                 type="button"
                 onClick={resetView}
-                title="Onyesha Zanzibar yote"
-                aria-label="Onyesha Zanzibar yote"
+                title={words("Show all of Zanzibar","Onyesha Zanzibar yote")}
+                aria-label={words("Show all of Zanzibar","Onyesha Zanzibar yote")}
                 className="grid size-11 place-items-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
               >
                 <Home className="w-4 h-4" />
@@ -303,8 +308,8 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
               <button
                 type="button"
                 onClick={locateMe}
-                title="Onyesha eneo langu"
-                aria-label="Onyesha eneo langu"
+                title={words("Show my location","Onyesha eneo langu")}
+                aria-label={words("Show my location","Onyesha eneo langu")}
                 className="grid size-11 place-items-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
               >
                 <MapPin className="w-4 h-4" />
@@ -312,8 +317,8 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                title={isFullscreen || expanded ? 'Ondoka kwenye skrini kamili' : 'Skrini kamili'}
-                aria-label={isFullscreen || expanded ? 'Ondoka kwenye skrini kamili' : 'Skrini kamili'}
+                title={isFullscreen || expanded ? words('Exit fullscreen','Ondoka kwenye skrini kamili') : words('Fullscreen','Skrini kamili')}
+                aria-label={isFullscreen || expanded ? words('Exit fullscreen','Ondoka kwenye skrini kamili') : words('Fullscreen','Skrini kamili')}
                 className="grid size-11 place-items-center text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-700 transition-colors"
               >
                 {isFullscreen || expanded ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
@@ -326,7 +331,7 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
             <div className="absolute top-2 left-1/2 -translate-x-1/2 z-[500]">
               <p className="flex items-center gap-2 text-xs font-semibold text-ink-700 dark:text-ink-100 bg-white/95 dark:bg-ink-800/95 backdrop-blur-sm border border-ink-200 dark:border-ink-700 rounded-full px-3.5 py-1.5 shadow-card">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-teal-600" />
-                Inapakia ramani ya Zanzibar...
+                {words("Loading Zanzibar map…","Inapakia ramani ya Zanzibar…")}
               </p>
             </div>
           )}
@@ -335,7 +340,7 @@ const LeafletMarketplaceMap = forwardRef<LeafletMapHandle, { pins: SellerPin[]; 
           {notice && (
             <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[600] max-w-[90%]">
               <p className="text-xs text-white bg-teal-600 dark:bg-teal-700 rounded-full px-4 py-1.5 shadow-card text-center">
-                {notice}{notice.startsWith('Ramani haijapakia') && <button type="button" className="ms-2 min-h-9 underline font-bold" onClick={() => { setNotice(null); (layer === 'streets' ? streetsLayerRef.current : satelliteLayerRef.current)?.redraw() }}>Jaribu tena</button>}
+                {notice==='tiles'?words('Map failed to load.','Ramani haijapakiwa.'):notice==='outside'?words('Your location is outside the Zanzibar map.','Eneo lako liko nje ya ramani ya Zanzibar.'):notice==='located'?words('You are shown on the map','Eneo lako limeonyeshwa kwenye ramani'):words('We could not find your location','Imeshindikana kupata eneo lako')}{notice==='tiles' && <button type="button" className="ms-2 min-h-9 underline font-bold" onClick={() => { setNotice(null); (layer === 'streets' ? streetsLayerRef.current : satelliteLayerRef.current)?.redraw() }}>{t("retry",lang)}</button>}
               </p>
             </div>
           )}

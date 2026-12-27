@@ -55,6 +55,6 @@ describe('admin seller queue',()=>{
     mocks.read.mockResolvedValue({data:null,error:{message:'network unavailable'}})
     render(<StoresProvider><AdminSellersPage/></StoresProvider>)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.queryByText('Hakuna wauuzaji')).not.toBeInTheDocument()
+    expect(screen.queryByText('Hakuna wauzaji')).not.toBeInTheDocument()
   })
 })

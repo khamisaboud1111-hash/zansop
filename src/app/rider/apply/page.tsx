@@ -1,5 +1,7 @@
 'use client'
 
+import { riderCopy, riderT, riderErrorKey, payoutName, type RiderCopyKey } from '@/i18n/rider-copy'
+
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -9,7 +11,6 @@ import { useUser } from '@/hooks/useUser'
 import { PageLoader } from '@/components/ui'
 import RiderDocumentUploader from '@/components/rider/RiderDocumentUploader'
 import { useLangStore } from '@/store'
-import { t, type Language } from '@/i18n/translations'
 
 interface FormState {
   full_name: string
@@ -38,7 +39,7 @@ export default function RiderApplyPage() {
   const [step, setStep] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
-  const [validationError, setValidationError] = useState<string | null>(null)
+  const [validationError, setValidationError] = useState<RiderCopyKey | null>(null)
   const [form, setForm] = useState<FormState>({
     full_name: '',
     phone_number: '',
@@ -58,14 +59,14 @@ export default function RiderApplyPage() {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center p-4">
         <div className="bg-neutral-900 rounded-2xl p-8 text-center max-w-sm border border-neutral-800">
-          <p className="text-neutral-300 mb-4">Tafadhali ingia kwanza kabla ya kujiunga kama dereva.</p>
-          <button onClick={() => router.push('/login?redirect=/rider/apply')} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm hover:bg-neutral-200 transition-colors">Ingia</button>
+          <p className="text-neutral-300 mb-4">{riderCopy(lang,'Please sign in before applying as a rider.')}</p>
+          <button onClick={() => router.push('/login?redirect=/rider/apply')} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm hover:bg-neutral-200 transition-colors">{riderCopy(lang,'Sign in')}</button>
         </div>
       </div>
     )
   }
 
-  if (profile.role === 'seller' || profile.role === 'admin') return <div className="min-h-screen bg-black flex items-center justify-center p-4"><div className="rounded-2xl bg-neutral-900 border border-neutral-800 p-6 max-w-sm text-white"><h1 className="text-xl font-bold mb-2">{t('joinAsRider',lang)}</h1><p className="text-neutral-300">{lang==='sw'?'Tumia akaunti tofauti ya mnunuzi kuomba kuwa dereva.':'Use a separate buyer account to apply as a rider.'}</p><Link href="/" className="inline-flex mt-4 items-center min-h-11 px-5 bg-white text-black font-semibold rounded-xl">{lang==='sw'?'Rudi dukani':'Back to shop'}</Link></div></div>
+  if (profile.role === 'seller' || profile.role === 'admin') return <div className="min-h-screen bg-black flex items-center justify-center p-4"><div className="rounded-2xl bg-neutral-900 border border-neutral-800 p-6 max-w-sm text-white"><h1 className="text-xl font-bold mb-2">{riderT('joinAsRider',lang)}</h1><p className="text-neutral-300">{riderCopy(lang,'Use a separate buyer account to apply as a rider.')}</p><Link href="/" className="inline-flex mt-4 items-center min-h-11 px-5 bg-white text-black font-semibold rounded-xl">{riderCopy(lang,'Back to shop')}</Link></div></div>
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }))
@@ -84,24 +85,24 @@ export default function RiderApplyPage() {
     return v.trim().replace(/[\s-]/g, '')
   }
 
-  function validateStep(): string | null {
+  function validateStep(): RiderCopyKey | null {
     if (step === 0) {
-      if (form.full_name.trim().length < 3) return 'Jina kamili linahitajika'
-      if (!phonePattern.test(cleanPhone(form.phone_number))) return 'Namba ya simu si sahihi'
-      if (!phonePattern.test(cleanPhone(form.emergency_contact))) return 'Namba ya dharura si sahihi'
+      if (form.full_name.trim().length < 3) return 'Full name is required'
+      if (!phonePattern.test(cleanPhone(form.phone_number))) return 'Invalid phone number'
+      if (!phonePattern.test(cleanPhone(form.emergency_contact))) return 'Invalid emergency contact number'
     }
 
     if (step === 1) {
-      if (form.national_id.trim().length < 5) return 'Namba ya kitambulisho inahitajika'
-      if (form.driving_license.trim().length < 3) return 'Namba ya leseni inahitajika'
-      if (form.motorcycle_registration.trim().length < 3) return 'Namba ya usajili wa pikipiki inahitajika'
-      if (!form.selfie_url) return 'Picha ya selfie inahitajika'
-      if (!form.license_scan_url) return 'Picha ya leseni inahitajika'
+      if (form.national_id.trim().length < 5) return 'ID number is required'
+      if (form.driving_license.trim().length < 3) return 'License number is required'
+      if (form.motorcycle_registration.trim().length < 3) return 'Motorcycle registration is required'
+      if (!form.selfie_url) return 'Selfie is required'
+      if (!form.license_scan_url) return 'License image is required'
     }
 
     if (step === 2) {
       if (!phonePattern.test(cleanPhone(form.payout_account_number))) {
-        return 'Namba ya akaunti ya malipo si sahihi'
+        return 'Invalid payout account number'
       }
     }
 
@@ -133,16 +134,16 @@ export default function RiderApplyPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
-      const json = await res.json()
       if (!res.ok) {
-        setValidationError(json.error ?? 'Imeshindikana kutuma maombi')
+        const json = await res.json().catch(()=>({}))
+        setValidationError(riderErrorKey(res.status,json.error,'Could not submit application'))
         setSubmitting(false)
         return
       }
       setSubmitted(true)
       setSubmitting(false)
     } catch {
-      setValidationError(lang==='sw'?'Hitilafu ya mtandao. Jaribu tena.':'Network error. Try again.')
+      setValidationError('Network error. Try again.')
       setSubmitting(false)
     }
   }
@@ -154,12 +155,11 @@ export default function RiderApplyPage() {
           <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 flex items-center justify-center mb-5">
             <CheckCircle2 className="w-8 h-8 text-emerald-400" />
           </div>
-          <h1 className="font-display font-bold text-2xl text-white mb-2">Maombi Yamepokelewa!</h1>
+          <h1 className="font-display font-bold text-2xl text-white mb-2">{riderCopy(lang,'Application received!')}</h1>
           <p className="text-neutral-400 text-sm mb-6">
-            Asante kwa kujiunga na Zanshop kama dereva. Msimamizi atahakiki vyeti vyako.
-            Utapokea taarifa pindi utakapothibitishwa.
+            {riderCopy(lang,'Thank you for joining Zanshop as a rider. An administrator will review your documents. You will be notified once verified.')}
           </p>
-          <button onClick={() => window.location.assign('/rider/dashboard')} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm hover:bg-neutral-200 transition-colors">Fungua Dashibodi</button>
+          <button onClick={() => window.location.assign('/rider/dashboard')} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm hover:bg-neutral-200 transition-colors">{riderCopy(lang,'Open dashboard')}</button>
         </div>
       </div>
     )
@@ -169,9 +169,9 @@ export default function RiderApplyPage() {
     <div className="min-h-screen bg-black">
       <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-xl border-b border-neutral-800">
         <div className="max-w-lg mx-auto px-4 py-4">
-          <Link href="/" className="text-sm text-neutral-300 min-h-11 inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4"/>{lang === 'sw' ? 'Rudi dukani' : 'Back to shop'}</Link>
-          <h1 className="font-display font-bold text-xl text-white text-center">{t('joinAsRider', lang)}</h1>
-          <p className="text-sm text-neutral-500 text-center mt-1">Pata kipato kwa kusafirisha bidhaa Zanzibar</p>
+          <Link href="/" className="text-sm text-neutral-300 min-h-11 inline-flex items-center gap-1"><ChevronLeft className="w-4 h-4"/>{riderCopy(lang,'Back to shop')}</Link>
+          <h1 className="font-display font-bold text-xl text-white text-center">{riderT('joinAsRider',lang)}</h1>
+          <p className="text-sm text-neutral-500 text-center mt-1">{riderCopy(lang,'Earn income by delivering goods in Zanzibar')}</p>
           <div className="flex items-center justify-center gap-2 mt-4">
             {STEPS.map((s, i) => (
               <div key={s.key} aria-current={i===step ? "step" : undefined} className="flex items-center">
@@ -189,7 +189,7 @@ export default function RiderApplyPage() {
             ))}
           </div>
           <p className="text-center text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mt-2">
-            {lang === 'sw' ? ['Taarifa binafsi','Nyaraka','Malipo','Hakiki'][step] : STEPS[step].label} · {step+1}/{STEPS.length}
+            {riderCopy(lang,STEPS[step].label)} · {step+1}/{STEPS.length}
           </p>
         </div>
       </header>
@@ -197,32 +197,32 @@ export default function RiderApplyPage() {
       <div className="max-w-lg mx-auto px-4 py-4">
         {/* Validation Error Alert */}
         {validationError && (
-          <div role="alert" className="mb-4 rounded-xl border border-red-500/50 bg-red-950 p-4 text-sm text-white">{validationError}</div>
+          <div role="alert" className="mb-4 rounded-xl border border-red-500/50 bg-red-950 p-4 text-sm text-white">{riderCopy(lang,validationError)}</div>
         )}
 
         <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4 space-y-3">
           {step === 0 && (
             <>
-              <FormInput label="Jina Kamili" value={form.full_name} onChange={(v) => update('full_name', v)} placeholder="Juma Hassan Ali" />
-              <FormInput label="Namba ya Simu" value={form.phone_number} onChange={(v) => updatePhone('phone_number', v)} placeholder="0712 345 678" />
-              <FormInput label="Namba ya Dharura" value={form.emergency_contact} onChange={(v) => updatePhone('emergency_contact', v)} placeholder="Namba ya jamaa/rafiki" hint="Tutawasiliana naye tu wakati wa dharura" />
+              <FormInput label={riderCopy(lang,'Full name')} value={form.full_name} onChange={(v) => update('full_name', v)} placeholder="Juma Hassan Ali" />
+              <FormInput label={riderCopy(lang,'Phone number')} value={form.phone_number} onChange={(v) => updatePhone('phone_number', v)} placeholder="0712 345 678" />
+              <FormInput label={riderCopy(lang,'Emergency contact')} value={form.emergency_contact} onChange={(v) => updatePhone('emergency_contact', v)} placeholder={riderCopy(lang,'Family or friend’s number')} hint={riderCopy(lang,'We will contact them only in an emergency')} />
             </>
           )}
           {step === 1 && (
             <>
-              <FormInput label="Namba ya Kitambulisho" value={form.national_id} onChange={(v) => update('national_id', v)} />
-              <FormInput label="Namba ya Leseni" value={form.driving_license} onChange={(v) => update('driving_license', v)} />
-              <FormInput label="Namba ya Usajili wa Pikipiki" value={form.motorcycle_registration} onChange={(v) => update('motorcycle_registration', v)} placeholder="T123 ABC" />
+              <FormInput label={riderCopy(lang,'ID number')} value={form.national_id} onChange={(v) => update('national_id', v)} />
+              <FormInput label={riderCopy(lang,'License number')} value={form.driving_license} onChange={(v) => update('driving_license', v)} />
+              <FormInput label={riderCopy(lang,'Motorcycle registration number')} value={form.motorcycle_registration} onChange={(v) => update('motorcycle_registration', v)} placeholder="T123 ABC" />
               <div className="grid grid-cols-2 gap-3 pt-1">
-                <RiderDocumentUploader userId={profile.id} docType="selfie" value={form.selfie_url} onChange={(path) => update('selfie_url', path)} label="Selfie" />
-                <RiderDocumentUploader userId={profile.id} docType="license" value={form.license_scan_url} onChange={(path) => update('license_scan_url', path)} label="License" />
+                <RiderDocumentUploader userId={profile.id} docType="selfie" value={form.selfie_url} onChange={(path) => update('selfie_url', path)} label={riderCopy(lang,'Selfie')} />
+                <RiderDocumentUploader userId={profile.id} docType="license" value={form.license_scan_url} onChange={(path) => update('license_scan_url', path)} label={riderCopy(lang,'License')} />
               </div>
             </>
           )}
           {step === 2 && (
             <>
               <div>
-                <label htmlFor="rider-payout-method" className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider mb-1.5 block">Njia ya Malipo</label>
+                <label htmlFor="rider-payout-method" className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider mb-1.5 block">{riderCopy(lang,'Payout method')}</label>
                 <select id="rider-payout-method" value={form.payout_method} onChange={(e) => update('payout_method', e.target.value as FormState['payout_method'])} className="bg-neutral-800 border border-neutral-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-brand-500 w-full">
                   <option value="mpesa">M-Pesa</option>
                   <option value="tigo_pesa">Tigo Pesa</option>
@@ -230,19 +230,19 @@ export default function RiderApplyPage() {
                   <option value="halopesa">Halopesa</option>
                 </select>
               </div>
-              <FormInput label="Namba ya Akaunti" value={form.payout_account_number} onChange={(v) => updatePhone('payout_account_number', v)} placeholder="0712 345 678" hint="Mapato yako yatatumwa hapa" />
+              <FormInput label={riderCopy(lang,'Account number')} value={form.payout_account_number} onChange={(v) => updatePhone('payout_account_number', v)} placeholder="0712 345 678" hint={riderCopy(lang,'Your earnings will be sent here')} />
             </>
           )}
           {step === 3 && (
             <div className="space-y-3 text-sm">
-              <ReviewRow label="Jina" value={form.full_name} />
-              <ReviewRow label="Simu" value={form.phone_number} />
-              <ReviewRow label="Kitambulisho" value={form.national_id} />
-              <ReviewRow label="Leseni" value={form.driving_license} />
-              <ReviewRow label="Pikipiki" value={form.motorcycle_registration} />
-              <ReviewRow label="Malipo" value={`${form.payout_method.replace('_', ' ')} — ${form.payout_account_number}`} />
+              <ReviewRow label={riderCopy(lang,'Name')} value={form.full_name} />
+              <ReviewRow label={riderCopy(lang,'Phone')} value={form.phone_number} />
+              <ReviewRow label={riderCopy(lang,'ID')} value={form.national_id} />
+              <ReviewRow label={riderCopy(lang,'License')} value={form.driving_license} />
+              <ReviewRow label={riderCopy(lang,'Motorcycle')} value={form.motorcycle_registration} />
+              <ReviewRow label={riderCopy(lang,'Payout')} value={`${payoutName(form.payout_method)} — ${form.payout_account_number}`} />
               <p className="text-xs text-neutral-500 pt-2">
-                Kwa kutuma, unakubali vyeti vyako vitahakikiwa na msimamizi kabla ya kuanza kupokea safari.
+                {riderCopy(lang,'By submitting, you agree that an administrator will verify your documents before you start receiving deliveries.')}
               </p>
             </div>
           )}
@@ -251,16 +251,16 @@ export default function RiderApplyPage() {
         <div className="flex gap-3 mt-4 sticky bottom-0 py-4 bg-black/95">
           {step > 0 && (
             <button onClick={back} disabled={submitting} className="bg-neutral-800 text-neutral-300 font-semibold flex-1 min-h-12 rounded-xl text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-700 transition-colors disabled:opacity-60">
-              <ChevronLeft className="w-4 h-4" /> Rudi
+              <ChevronLeft className="w-4 h-4" /> {riderCopy(lang,'Back')}
             </button>
           )}
           {step < STEPS.length - 1 ? (
             <button onClick={next} className="bg-white text-black font-semibold flex-1 min-h-12 rounded-xl text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-200 transition-colors">
-              Endelea <ChevronRight className="w-4 h-4" />
+              {riderCopy(lang,'Continue')} <ChevronRight className="w-4 h-4" />
             </button>
           ) : (
             <button onClick={submit} disabled={submitting} className="bg-white text-black font-semibold flex-1 min-h-12 rounded-xl text-sm inline-flex items-center justify-center gap-2 hover:bg-neutral-200 transition-colors disabled:opacity-60">
-              {submitting ? 'Inatuma...' : 'Tuma Maombi'}
+              {riderCopy(lang,submitting ? 'Submitting…' : 'Submit application')}
             </button>
           )}
         </div>

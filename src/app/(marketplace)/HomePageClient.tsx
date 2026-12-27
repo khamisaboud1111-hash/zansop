@@ -1,4 +1,7 @@
 'use client'
+
+import { categoryLabel } from '@/i18n/category-label'
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -56,7 +59,7 @@ export function HomePageClient({
   hasNext,
   failed,
 }: Props) {
-  const sw = useLangStore((s) => s.lang) === 'sw'
+  const lang = useLangStore((s) => s.lang); const sw = lang === "sw"
   const [grid, setGrid] = useState(false)
   const router = useRouter()
   function href(a = area, c = category, n = 1) {
@@ -72,7 +75,7 @@ export function HomePageClient({
       <main className="page-container pb-10">
         <div className="flex items-center justify-between gap-3 pt-3 sm:pt-6">
           <h1 className="font-display text-[26px] font-extrabold tracking-[-.025em] sm:text-4xl">
-            {sw ? 'Sokoni' : 'Discover'}
+            {marketplaceCopy(lang,"Discover","Sokoni")}
           </h1>
           <Sheet>
             <SheetTrigger className="flex min-h-11 min-w-0 items-center gap-1.5 text-sm font-bold text-[#0b6253] dark:text-brand-300">
@@ -84,11 +87,9 @@ export function HomePageClient({
               side="bottom"
               className="mx-auto max-h-[80dvh] max-w-lg overflow-auto rounded-t-3xl p-6 pb-10"
             >
-              <SheetTitle>{sw ? 'Maduka ya eneo gani?' : 'Shop by area'}</SheetTitle>
+              <SheetTitle>{marketplaceCopy(lang,"Shop by area","Chagua eneo la maduka")}</SheetTitle>
               <SheetDescription className="mb-4 mt-1">
-                {sw
-                  ? 'Chagua eneo la duka. Utaweka anwani ya kupokea wakati wa kuagiza.'
-                  : 'Filter by store location. Choose your delivery address at checkout.'}
+                {marketplaceCopy(lang,"Filter by store location. Choose your delivery address at checkout.","Chagua eneo la duka. Utaweka anwani ya kupokea wakati wa kuagiza.")}
               </SheetDescription>
               <SheetClose asChild>
                 <Link
@@ -96,7 +97,7 @@ export function HomePageClient({
                   className="flex min-h-14 items-center gap-2 border-b border-border font-semibold"
                 >
                   <MapPin className="size-5" />
-                  {sw ? 'Tazama maduka kwenye ramani' : 'Explore stores on the map'}
+                  {marketplaceCopy(lang,"Explore stores on the map","Tazama maduka kwenye ramani")}
                 </Link>
               </SheetClose>
               {['', ...areas].map((a) => (
@@ -105,7 +106,7 @@ export function HomePageClient({
                     href={href(a)}
                     className="flex min-h-14 items-center justify-between border-b border-border font-semibold"
                   >
-                    {a || (sw ? 'Zanzibar yote' : 'All Zanzibar')}
+                    {a || (marketplaceCopy(lang,"All Zanzibar","Zanzibar yote"))}
                     {a === area && <Check className="size-5" />}
                   </Link>
                 </SheetClose>
@@ -115,7 +116,7 @@ export function HomePageClient({
         </div>
         <div className="mb-2 mt-1 flex items-center gap-2 sm:mb-5 sm:mt-4">
           <nav
-            aria-label={sw ? 'Aina za bidhaa' : 'Categories'}
+            aria-label={marketplaceCopy(lang,"Categories","Aina za bidhaa")}
             className="scrollbar-hide flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1"
           >
             {all.map((c) => (
@@ -130,13 +131,13 @@ export function HomePageClient({
                     : 'border border-border bg-card hover:border-primary',
                 )}
               >
-                {sw ? c.name_sw : c.name_en}
+                {categoryLabel(c,lang)}
               </Link>
             ))}
           </nav>
           <button
             type="button"
-            aria-label={grid ? (sw ? 'Onyesha machapisho' : 'Show feed') : sw ? 'Onyesha gridi' : 'Show grid'}
+            aria-label={grid ? (marketplaceCopy(lang,"Show feed","Onyesha machapisho")) : marketplaceCopy(lang,"Show grid","Onyesha gridi")}
             onClick={() => setGrid(!grid)}
             className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-muted"
           >
@@ -145,25 +146,21 @@ export function HomePageClient({
         </div>
         {failed ? (
           <section role="alert" className="py-16 text-center">
-            <p>{sw ? 'Bidhaa hazikupakia.' : 'Could not load products.'}</p>
+            <p>{marketplaceCopy(lang,"Could not load products.","Imeshindikana kupakia bidhaa.")}</p>
             <button className="btn-primary mt-3" onClick={() => router.refresh()}>
-              {sw ? 'Jaribu tena' : 'Retry'}
+              {marketplaceCopy(lang,"Retry","Jaribu tena")}
             </button>
           </section>
         ) : !products.length ? (
           <section className="py-16 text-center">
             <Package className="mx-auto mb-4 size-9 text-muted-foreground" />
             <h2 className="text-xl">
-              {sw ? 'Hakuna bidhaa zinazopatikana hapa kwa sasa.' : 'No items available here right now.'}
+              {marketplaceCopy(lang,"No items available here right now.","Hakuna bidhaa zinazopatikana hapa kwa sasa.")}
             </h2>
             <Link className="btn-primary mt-5" href={area || category || page > 1 ? '/' : '/sellers'}>
               {area || category || page > 1
-                ? sw
-                  ? 'Futa vichujio'
-                  : 'Clear filters'
-                : sw
-                  ? 'Maduka'
-                  : 'Stores'}
+                ? marketplaceCopy(lang,"Clear filters","Futa vichujio")
+                : marketplaceCopy(lang,"Stores","Maduka")}
             </Link>
           </section>
         ) : (
@@ -183,21 +180,21 @@ export function HomePageClient({
           {page > 1 && (
             <Link className="btn-secondary" href={href(area, category, page - 1)}>
               <ChevronLeft className="size-4" />
-              {sw ? 'Nyuma' : 'Previous'}
+              {marketplaceCopy(lang,"Previous","Nyuma")}
             </Link>
           )}
           {hasNext && (
             <Link className="btn-primary" href={href(area, category, page + 1)}>
-              {sw ? 'Bidhaa zaidi' : 'More products'}
+              {marketplaceCopy(lang,"More products","Bidhaa zaidi")}
               <ArrowRight className="size-4" />
             </Link>
           )}
           <Link href="/sellers" className="flex min-h-11 items-center gap-2 px-3">
             <Store className="size-4" />
-            {sw ? 'Maduka' : 'Stores'}
+            {marketplaceCopy(lang,"Stores","Maduka")}
           </Link>
           <Link href="/register?type=seller" className="flex min-h-11 items-center gap-2">
-            {sw ? 'Uza hapa' : 'Start selling'}
+            {marketplaceCopy(lang,"Start selling","Uza hapa")}
             <ArrowRight className="size-4" />
           </Link>
         </div>
@@ -282,12 +279,8 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
                 key={d}
                 aria-label={
                   d === 1
-                    ? sw
-                      ? 'Picha inayofuata'
-                      : 'Next photo'
-                    : sw
-                      ? 'Picha iliyopita'
-                      : 'Previous photo'
+                    ? marketplaceCopy(lang,"Next photo","Picha inayofuata")
+                    : marketplaceCopy(lang,"Previous photo","Picha iliyopita")
                 }
                 onClick={() => change(index + d)}
                 className={cn(
@@ -349,7 +342,7 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
             }}
             className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#09493f] px-2 text-[15px] font-bold text-white hover:bg-[#07362e] motion-safe:active:scale-[.98]"
           >
-            {quantity ? (sw ? 'Kagua agizo' : 'Review order') : sw ? 'Nunua sasa' : 'Buy now'}
+            {quantity ? (marketplaceCopy(lang,"Review order","Kagua agizo")) : marketplaceCopy(lang,"Buy now","Nunua sasa")}
             <ArrowRight className="size-4" />
           </button>
         </div>

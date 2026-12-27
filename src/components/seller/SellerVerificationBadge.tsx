@@ -1,5 +1,7 @@
 'use client'
 
+
+import { sellerCopy } from '@/i18n/seller-copy'
 import { ShieldCheck, Award, Star, TrendingUp } from 'lucide-react'
 import { cn } from '@/utils'
 import type { Seller } from '@/types'
@@ -46,7 +48,7 @@ export function SellerVerificationBadge({
           'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400'
         )}>
           <ShieldCheck className={cn(s.icon, 'flex-shrink-0')} />
-          <span className={s.text}>{displayLang === 'sw' ? 'Imehakikishwa' : 'Verified'}</span>
+          <span className={s.text}>{sellerCopy(displayLang,"Verified","Imehakikishwa")}</span>
         </span>
       )}
 
@@ -58,7 +60,7 @@ export function SellerVerificationBadge({
           'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400'
         )}>
           <Award className={cn(s.icon, 'flex-shrink-0')} />
-          <span className={s.text}>{displayLang === 'sw' ? 'Kipekee' : 'Featured'}</span>
+          <span className={s.text}>{sellerCopy(displayLang,"Featured","Kipekee")}</span>
         </span>
       )}
 
@@ -71,7 +73,7 @@ export function SellerVerificationBadge({
         )}>
           <Star className={cn(s.icon, 'flex-shrink-0 fill-current')} />
           <span className={s.text}>
-            {displayLang === 'sw' ? 'Ulisemewa' : 'Top Rated'}
+            {sellerCopy(displayLang,"Top Rated","Ulisemewa")}
             {seller.average_rating > 0 && ` ${seller.average_rating.toFixed(1)}`}
           </span>
         </span>
@@ -86,7 +88,7 @@ export function SellerVerificationBadge({
         )}>
           <TrendingUp className={cn(s.icon, 'flex-shrink-0')} />
           <span className={s.text}>
-            {displayLang === 'sw' ? 'Muuzaji Bora' : 'Top Seller'}
+            {sellerCopy(displayLang,"Top Seller","Muuzaji Bora")}
           </span>
         </span>
       )}
@@ -96,11 +98,11 @@ export function SellerVerificationBadge({
         <div className="flex flex-wrap items-center gap-3 text-sm text-ink-600 dark:text-ink-400 mt-2 pt-2 border-t border-ink-100 dark:border-ink-800">
           <span className="flex items-center gap-1">
             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-            {seller.average_rating.toFixed(1)} · {seller.review_count} {displayLang === 'sw' ? 'maoni' : 'reviews'}
+            {seller.average_rating.toFixed(1)} · {seller.review_count} {sellerCopy(displayLang,"reviews","maoni")}
           </span>
           <span className="flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5" />
-            {seller.total_sales} {displayLang === 'sw' ? 'mauzo' : 'sales'}
+            {seller.total_sales} {sellerCopy(displayLang,"sales","mauzo")}
           </span>
         </div>
       )}
@@ -129,7 +131,7 @@ export function SellerVerificationInline({
       {isVerified && (
         <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold border border-emerald-200 dark:border-emerald-800">
           <ShieldCheck className="w-2.5 h-2.5 mr-0.5" />
-          {displayLang === 'sw' ? '✓' : '✓'}
+          {'✓'}
         </span>
       )}
       {isFeatured && (

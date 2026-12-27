@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import OnboardingCard from './OnboardingCard'
 
 const mocks=vi.hoisted(()=>({
-  signUp:vi.fn(),signIn:vi.fn(),resend:vi.fn(),signOut:vi.fn(),single:vi.fn(),replace:vi.fn(),refresh:vi.fn(),fetch:vi.fn(),finishSignIn:vi.fn()
+  lang:'en',signUp:vi.fn(),signIn:vi.fn(),resend:vi.fn(),signOut:vi.fn(),single:vi.fn(),replace:vi.fn(),refresh:vi.fn(),fetch:vi.fn(),finishSignIn:vi.fn()
 }))
 vi.mock('@/lib/auth/finishSignIn',()=>({finishSignIn:mocks.finishSignIn}))
 vi.mock('next/navigation',()=>({useRouter:()=>({replace:mocks.replace,refresh:mocks.refresh})}))
-vi.mock('@/store',()=>({useLangStore:(selector:Function)=>selector({lang:'en'})}))
+vi.mock('@/store',()=>({useLangStore:(selector:Function)=>selector({lang:mocks.lang})}))
 vi.mock('@/lib/supabase/client',()=>({createClient:()=>({
   auth:{signUp:mocks.signUp,signInWithPassword:mocks.signIn,resend:mocks.resend,signOut:mocks.signOut},
   from:()=>({select:()=>({eq:()=>({single:mocks.single})})})
@@ -22,7 +22,7 @@ function completeDetails(){
   fireEvent.change(screen.getByLabelText('Password',{exact:true}),{target:{value:'testpass123'}})
 }
 describe('onboarding flows',()=>{
-  beforeEach(()=>{vi.clearAllMocks();vi.stubGlobal('fetch',mocks.fetch)})
+  beforeEach(()=>{mocks.lang='en';vi.clearAllMocks();vi.stubGlobal('fetch',mocks.fetch)})
   afterEach(()=>vi.unstubAllGlobals())
   it('respects seller deep link and preserves entered details on back',()=>{
     render(<OnboardingCard initialMode="signup" initialType="seller"/>)
@@ -88,5 +88,37 @@ describe('onboarding flows',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
     expect(await screen.findByRole('alert')).toHaveTextContent(/password was accepted/i)
     expect(mocks.finishSignIn).not.toHaveBeenCalled()
+  })
+  it('retains typed credentials and translates an already visible error on locale changes',async()=>{
+    mocks.fetch.mockResolvedValue({ok:false,status:401,json:async()=>({code:'invalid_credentials'})})
+    const {rerender}=render(<OnboardingCard initialMode="signin"/>)
+    fireEvent.change(screen.getByLabelText('Email'),{target:{value:'buyer@example.com'}})
+    fireEvent.change(screen.getByLabelText('Password',{exact:true}),{target:{value:'wrong-password'}})
+    fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/incorrect/)
+    mocks.lang='sw'
+    rerender(<OnboardingCard initialMode="signin"/>)
+    expect(screen.getByRole('alert')).toHaveTextContent(/si sahihi/)
+    expect(screen.getByLabelText('Barua pepe')).toHaveValue('buyer@example.com')
+    mocks.lang='fr'
+    rerender(<OnboardingCard initialMode="signin"/>)
+    expect(screen.getByRole('alert')).toHaveTextContent(/incorrect/)
+    expect(screen.getByLabelText('Adresse e-mail')).toHaveValue('buyer@example.com')
+    mocks.lang='ar'
+    rerender(<OnboardingCard initialMode="signin"/>)
+    expect(screen.getByRole('alert')).toHaveTextContent('غير صحيحة')
+    expect(screen.getByRole('button',{name:'إظهار كلمة المرور'})).toBeInTheDocument()
+  })
+  it('translates registration roles and field errors without losing the selected step',()=>{
+    mocks.lang='fr'
+    const {rerender}=render(<OnboardingCard initialMode="signup" initialType="seller"/>)
+    expect(screen.getByRole('radio',{name:/vendeur/i})).toBeChecked()
+    fireEvent.click(screen.getByRole('button',{name:'Continuer'}))
+    fireEvent.click(screen.getByRole('button',{name:'Continuer'}))
+    expect(screen.getByText('Saisissez votre nom complet.')).toBeInTheDocument()
+    mocks.lang='ar'
+    rerender(<OnboardingCard initialMode="signup" initialType="seller"/>)
+    expect(screen.getByLabelText('الاسم الكامل')).toBeInTheDocument()
+    expect(screen.getByText('أدخل اسمك الكامل.')).toBeInTheDocument()
   })
 })

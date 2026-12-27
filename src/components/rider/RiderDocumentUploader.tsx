@@ -1,5 +1,8 @@
 'use client'
 
+import { riderCopy } from '@/i18n/rider-copy'
+import { useLangStore } from '@/store'
+
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { Upload, X, Loader2, ShieldCheck } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -31,6 +34,7 @@ export default function RiderDocumentUploader({
   label,
   maxSizeMB = 8,
 }: RiderDocumentUploaderProps) {
+  const lang = useLangStore(s=>s.lang)
   const inputRef = useRef<HTMLInputElement>(null)
   const supabase = useMemo(() => createClient(), [])
   const [uploading, setUploading] = useState(false)
@@ -45,11 +49,11 @@ export default function RiderDocumentUploader({
   async function uploadFile(file: File) {
     const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
     if (!allowed.includes(file.type)) {
-      toast.error('Tuma picha (JPG/PNG) au PDF tu')
+      toast.error(riderCopy(lang,'Upload a JPG, PNG, WebP image or PDF only'))
       return
     }
     if (file.size > maxSizeMB * 1024 * 1024) {
-      toast.error(`Faili lazima liwe chini ya MB ${maxSizeMB}`)
+      toast.error(riderCopy(lang,'File must be under {size} MB',{size:maxSizeMB}))
       return
     }
 
@@ -65,7 +69,7 @@ export default function RiderDocumentUploader({
       .upload(path, file, { upsert: false, contentType: file.type })
 
     if (error) {
-      toast.error('Imeshindikana kupakia: ' + error.message)
+      toast.error(riderCopy(lang,'Upload failed. Try again.'))
       setUploading(false)
       return
     }
@@ -76,8 +80,8 @@ export default function RiderDocumentUploader({
       setPreviewUrl(URL.createObjectURL(file))
     }
     setUploading(false)
-    toast.success('Imepakiwa')
-    } catch { toast.error('Imeshindikana kupakia. Jaribu tena.') } finally { setUploading(false) }
+    toast.success(riderCopy(lang,'Uploaded'))
+    } catch { toast.error(riderCopy(lang,'Upload failed. Try again.')) } finally { setUploading(false) }
   }
 
   function handleFiles(files: FileList | null) {
@@ -104,10 +108,10 @@ export default function RiderDocumentUploader({
               <ShieldCheck className="w-8 h-8 text-emerald-500" />
             )}
             <span className="relative z-10 text-xs font-semibold text-emerald-700 bg-white/90 px-2 py-1 rounded-full">
-              Imepakiwa kwa usalama
+              {riderCopy(lang,'Uploaded securely')}
             </span>
             <button
-              type="button" aria-label={`Remove ${label}`}
+              type="button" aria-label={riderCopy(lang,'Remove {label}',{label})}
               onClick={(e) => { e.stopPropagation(); onChange(''); if (previewUrl) URL.revokeObjectURL(previewUrl); setPreviewUrl(null) }}
               className="absolute top-2 right-2 w-11 h-11 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 shadow-sm z-10"
             >
@@ -117,13 +121,13 @@ export default function RiderDocumentUploader({
         ) : uploading ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
             <Loader2 className="w-6 h-6 text-brand-500 motion-safe:animate-spin" />
-            <span className="text-xs text-ink-500">Inapakia...</span>
+            <span className="text-xs text-ink-500">{riderCopy(lang,'Uploading…')}</span>
           </div>
         ) : (
           <button type="button" className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 w-full" onClick={e => { e.stopPropagation(); inputRef.current?.click() }}>
             <Upload className="w-6 h-6 text-ink-400" />
-            <p className="text-xs font-medium text-ink-600 text-center">Bonyeza kupakia picha au PDF</p>
-            <p className="text-xs text-ink-400">Hadi MB {maxSizeMB} • Faragha imehifadhiwa</p>
+            <p className="text-xs font-medium text-ink-600 text-center">{riderCopy(lang,'Tap to upload a photo or PDF')}</p>
+            <p className="text-xs text-ink-400">{riderCopy(lang,'Up to {size} MB · Private',{size:maxSizeMB})}</p>
           </button>
         )}
       </div>

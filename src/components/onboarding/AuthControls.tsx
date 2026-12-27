@@ -1,4 +1,7 @@
 'use client'
+
+import { authT } from '@/i18n/auth-copy'
+import type { Language } from '@/i18n/translations'
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { cn } from '@/utils'
@@ -19,13 +22,13 @@ export function AuthField({ label, id, error, hint, trailing, className, ...prop
   </div>
 }
 
-export function PasswordField({ label, id, sw, error, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; id: string; sw: boolean; error?: string; hint?: string }) {
+export function PasswordField({ label, id, lang, error, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; id: string; lang: Language; error?: string; hint?: string }) {
   const [visible,setVisible] = useState(false)
   return <div>
     <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
     <div className="relative">
       <input {...props} id={id} type={visible ? 'text' : 'password'} aria-invalid={!!error} aria-describedby={error ? id+'-error' : hint ? id+'-hint' : undefined} className={cn(fieldClass, 'pe-14', error && 'border-red-500')}/>
-      <button type="button" onClick={()=>setVisible(x=>!x)} className="absolute end-0 top-0 grid size-12 place-items-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 rounded-lg" aria-label={visible ? (sw ? 'Ficha nywila' : 'Hide password') : (sw ? 'Onyesha nywila' : 'Show password')} aria-pressed={visible} disabled={props.disabled}>{visible ? <EyeOff className="size-5" aria-hidden/> : <Eye className="size-5" aria-hidden/>}</button>
+      <button type="button" onClick={()=>setVisible(x=>!x)} className="absolute end-0 top-0 grid size-12 place-items-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 rounded-lg" aria-label={visible ? (authT(lang,'hidePassword')) : (authT(lang,'showPassword'))} aria-pressed={visible} disabled={props.disabled}>{visible ? <EyeOff className="size-5" aria-hidden/> : <Eye className="size-5" aria-hidden/>}</button>
     </div>
     {error ? <p role="alert" id={id+'-error'} className="mt-1.5 text-sm text-red-700 dark:text-red-300">{error}</p> : hint && <p id={id+'-hint'} className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
   </div>

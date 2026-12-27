@@ -1,5 +1,8 @@
 'use client'
 
+import { useLangStore } from '@/store'
+import { sellerCopy, sellerText } from '@/i18n/seller-copy'
+
 import { useEffect, useMemo, useState } from 'react'
 import { ShieldCheck, Loader2, Clock, CheckCircle2, XCircle, Upload } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -15,6 +18,7 @@ const DOC_TYPES: { id: VerificationDocType; label: string; hint: string }[] = [
 ]
 
 export default function SellerVerificationPage() {
+  const lang = useLangStore(state => state.lang)
   const supabase = useMemo(() => createClient(), [])
   const { seller, loading: sellerLoading, refetch } = useSeller()
   const [docs, setDocs] = useState<SellerVerificationDocument[]>([])
@@ -39,8 +43,8 @@ export default function SellerVerificationPage() {
 
   async function handleUpload(docType: VerificationDocType, file: File) {
     if (!seller || uploadingType) return
-    if (!(file.type.startsWith('image/')||file.type==='application/pdf')) {toast.error('Pakia picha au PDF');return}
-    if (file.size > 10 * 1024 * 1024) { toast.error('Faili lazima liwe chini ya 10MB'); return }
+    if (!(file.type.startsWith('image/')||file.type==='application/pdf')) {toast.error(sellerText(lang,"Pakia picha au PDF"));return}
+    if (file.size > 10 * 1024 * 1024) { toast.error(sellerText(lang,"Faili lazima liwe chini ya 10MB")); return }
 
     setUploadingType(docType)
     const ext = file.name.split('.').pop() ?? 'jpg'
@@ -51,7 +55,7 @@ export default function SellerVerificationPage() {
       .upload(path, file, { contentType: file.type })
 
     if (error) {
-      toast.error('Upload imeshindwa: ' + error.message)
+      toast.error(sellerText(lang,'Upload imeshindwa:'))
       setUploadingType(null)
       return
     }
@@ -64,9 +68,9 @@ export default function SellerVerificationPage() {
     })
 
     if (insertError) {
-      toast.error('Hati haikuhifadhiwa. Jaribu tena.')
+      toast.error(sellerText(lang,"Hati haikuhifadhiwa. Jaribu tena."))
     } else {
-      toast.success('Hati imepakiwa, inasubiri ukaguzi')
+      toast.success(sellerText(lang,"Hati imepakiwa, inasubiri ukaguzi"))
       loadDocs()
     }
     setUploadingType(null)
@@ -74,7 +78,7 @@ export default function SellerVerificationPage() {
 
   if (sellerLoading || loading) return <PageLoader />
   if (!seller) return null
-  if(error)return <div role="alert" className="p-5"><p>Hati hazijapakiwa.</p><button className="btn-secondary mt-3" onClick={loadDocs}>Jaribu tena</button></div>
+  if(error)return <div role="alert" className="p-5"><p>{sellerText(lang,"Hati hazijapakiwa.")}</p><button className="btn-secondary mt-3" onClick={loadDocs}>{sellerText(lang,"Jaribu tena")}</button></div>
 
   const isVerified = seller.national_id_verified || docs.some(d => d.doc_type === 'national_id' && d.status === 'approved')
 
@@ -87,12 +91,12 @@ export default function SellerVerificationPage() {
           </div>
           <div>
             <h1 className="font-display font-black text-lg text-ink-900">
-              {isVerified ? 'Duka lako limethibitishwa ✓' : 'Thibitisha duka lako'}
+              {isVerified ? sellerText(lang,"Duka lako limethibitishwa ✓") : sellerText(lang,"Thibitisha duka lako")}
             </h1>
             <p className="text-xs text-ink-500">
               {isVerified
-                ? 'Wateja wataona alama ya "Muuzaji Aliyethibitishwa" kwenye duka lako'
-                : 'Pakia hati zako ili kupata alama ya uthibitisho na kuongeza imani ya wateja'}
+                ? sellerText(lang,"Wateja wataona alama ya \"Muuzaji Aliyethibitishwa\" kwenye duka lako")
+                : sellerText(lang,"Pakia hati zako ili kupata alama ya uthibitisho na kuongeza imani ya wateja")}
             </p>
           </div>
         </div>
@@ -104,8 +108,8 @@ export default function SellerVerificationPage() {
           <div key={dt.id} className="card p-5">
             <div className="flex items-start justify-between mb-3">
               <div>
-                <h2 className="font-semibold text-ink-800 text-sm">{dt.label}</h2>
-                <p className="text-xs text-ink-500 mt-0.5">{dt.hint}</p>
+                <h2 className="font-semibold text-ink-800 text-sm">{sellerText(lang,dt.label)}</h2>
+                <p className="text-xs text-ink-500 mt-0.5">{sellerText(lang,dt.hint)}</p>
               </div>
               {existing && <StatusBadge status={existing.status} />}
             </div>
@@ -118,7 +122,7 @@ export default function SellerVerificationPage() {
                   <Upload className="w-4 h-4 text-ink-400" />
                 )}
                 <span className="text-sm text-ink-600">
-                  {uploadingType === dt.id ? 'Inapakia...' : existing ? 'Pakia tena' : 'Pakia faili'}
+                  {uploadingType === dt.id ? sellerText(lang,"Inapakia...") : existing ? sellerText(lang,"Pakia tena") : sellerText(lang,"Pakia faili")}
                 </span>
                 <input
                   type="file"
@@ -130,11 +134,11 @@ export default function SellerVerificationPage() {
               </label>
             ) : (
               <p className="text-xs text-ink-400">
-                {existing.status === 'pending' ? 'Hati yako iko chini ya ukaguzi.' : 'Hati imethibitishwa.'}
+                {existing.status === 'pending' ? sellerText(lang,"Hati yako iko chini ya ukaguzi.") : sellerText(lang,"Hati imethibitishwa.")}
               </p>
             )}
             {existing?.status === 'rejected' && existing.reviewer_note && (
-              <p className="text-xs text-red-500 mt-2">Sababu: {existing.reviewer_note}</p>
+              <p className="text-xs text-red-500 mt-2">{sellerText(lang,"Sababu:")} {existing.reviewer_note}</p>
             )}
           </div>
         )
@@ -144,19 +148,20 @@ export default function SellerVerificationPage() {
 }
 
 function StatusBadge({ status }: { status: string }) {
+  const lang = useLangStore(state => state.lang)
   if (status === 'approved') return (
     <span className="flex items-center gap-1 text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
-      <CheckCircle2 className="w-3 h-3" /> Imethibitishwa
+      <CheckCircle2 className="w-3 h-3" /> {sellerText(lang,"Imethibitishwa")}
     </span>
   )
   if (status === 'rejected') return (
     <span className="flex items-center gap-1 text-xs font-medium text-red-600 bg-red-50 px-2 py-1 rounded-full">
-      <XCircle className="w-3 h-3" /> Imekataliwa
+      <XCircle className="w-3 h-3" /> {sellerText(lang,"Imekataliwa")}
     </span>
   )
   return (
     <span className="flex items-center gap-1 text-xs font-medium text-amber-600 bg-amber-50 px-2 py-1 rounded-full">
-      <Clock className="w-3 h-3" /> Inasubiri
+      <Clock className="w-3 h-3" /> {sellerText(lang,"Inasubiri")}
     </span>
   )
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
+
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Heart, MessageCircle, Share2, ShoppingBag, MoreHorizontal, Loader2, Play, Pause, Volume2, VolumeX, CheckCircle } from 'lucide-react'
 import { cn } from '@/utils'
@@ -345,7 +347,7 @@ export default function ReelsFeed({ initialReels = [], hashtag, sellerId, lang }
                   <div className="flex items-center gap-1 ml-10 text-white/70 text-xs">
                     <span>{formatCount(reel.view_count)} {t('views', lang)}</span>
                     <span>•</span>
-                    <span>{new Date(reel.created_at).toLocaleDateString(lang === 'sw' ? 'sw-TZ' : 'en', { month: 'short', day: 'numeric' })}</span>
+                    <span>{new Date(reel.created_at).toLocaleDateString(lang === "sw" ? "sw-TZ" : lang, { month: 'short', day: 'numeric' })}</span>
                   </div>
                 </div>
 

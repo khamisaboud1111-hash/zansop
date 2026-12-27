@@ -1,5 +1,7 @@
 'use client'
 
+import { useAdminCopy } from '@/i18n/admin-copy'
+
 import { useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { Store, Package, ShoppingBag, ArrowUpRight, ShieldCheck, Bike, RefreshCw, Wallet, ChevronRight } from 'lucide-react'
@@ -23,6 +25,7 @@ type Dashboard = {
 }
 
 export default function AdminDashboardPage() {
+  const { lang, c: copy } = useAdminCopy()
   const supabase = useMemo(() => createClient(), [])
   const query = useCallback(async () => {
     const [sellers, pendingSellerCount, products, pendingProductCount, orders,
@@ -55,23 +58,23 @@ export default function AdminDashboardPage() {
   const { rows, error, loading, load } = useAdminQuery(query)
   const stats = rows[0]
   const queue = stats ? [
-    { label:'Maombi ya maduka', count:stats.pendingSellers, href:'/admin/sellers', icon:Store },
-    { label:'Bidhaa za rasimu', count:stats.pendingProducts, href:'/admin/products', icon:Package },
-    { label:'Hati zinazosubiri', count:stats.pendingDocs, href:'/admin/verification', icon:ShieldCheck },
-    { label:'Maombi ya madereva', count:stats.pendingRiders, href:'/admin/riders', icon:Bike },
+    { label:copy("Maombi ya maduka"), count:stats.pendingSellers, href:'/admin/sellers', icon:Store },
+    { label:copy("Bidhaa za rasimu"), count:stats.pendingProducts, href:'/admin/products', icon:Package },
+    { label:copy("Hati zinazosubiri"), count:stats.pendingDocs, href:'/admin/verification', icon:ShieldCheck },
+    { label:copy("Maombi ya madereva"), count:stats.pendingRiders, href:'/admin/riders', icon:Bike },
   ] : []
 
-  return <AdminPage title="Dashibodi" description="Muhtasari wa soko na kazi zinazohitaji ukaguzi."
-    action={<button onClick={load} disabled={loading} className="btn-secondary min-h-11 gap-2 px-3 text-sm"><RefreshCw className={`size-4 ${loading?'motion-safe:animate-spin':''}`} aria-hidden /> Onyesha upya</button>}>
-    {loading ? <div role="status" aria-label="Inapakia" className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({length:4},(_,i)=><div key={i} className="h-32 rounded-xl border border-border bg-muted/60 motion-safe:animate-pulse" />)}</div>
-      : error || !stats ? <AdminLoadError retry={load} message="Takwimu hazijathibitishwa. Hakuna makadirio yaliyoonyeshwa." />
+  return <AdminPage title={copy("Dashibodi")} description={copy("Muhtasari wa soko na kazi zinazohitaji ukaguzi.")}
+    action={<button onClick={load} disabled={loading} className="btn-secondary min-h-11 gap-2 px-3 text-sm"><RefreshCw className={`size-4 ${loading?'motion-safe:animate-spin':''}`} aria-hidden />{copy("Onyesha upya")}</button>}>
+    {loading ? <div role="status" aria-label={copy("Inapakia")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({length:4},(_,i)=><div key={i} className="h-32 rounded-xl border border-border bg-muted/60 motion-safe:animate-pulse" />)}</div>
+      : error || !stats ? <AdminLoadError retry={load} message={copy("Takwimu hazijathibitishwa. Hakuna makadirio yaliyoonyeshwa.")} />
       : <>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-7">
           {[
-            {label:'Wauzaji wote', value:stats.totalSellers, icon:Store, href:'/admin/sellers'},
-            {label:'Bidhaa zote', value:stats.totalProducts, icon:Package, href:'/admin/products'},
-            {label:'Maagizo yote', value:stats.totalOrders, icon:ShoppingBag, href:'/admin/orders'},
-            {label:'Malipo yaliyothibitishwa', value:formatTZS(stats.paidGross), icon:Wallet, href:'/admin/orders'},
+            {label:copy("Wauzaji wote"), value:stats.totalSellers, icon:Store, href:'/admin/sellers'},
+            {label:copy("Bidhaa zote"), value:stats.totalProducts, icon:Package, href:'/admin/products'},
+            {label:copy("Maagizo yote"), value:stats.totalOrders, icon:ShoppingBag, href:'/admin/orders'},
+            {label:copy("Malipo yaliyothibitishwa"), value:formatTZS(stats.paidGross, lang), icon:Wallet, href:'/admin/orders'},
           ].map(({label,value,icon:Icon,href})=><Link key={label} href={href} className="group min-w-0 rounded-xl border border-border bg-card p-3.5 sm:p-4 hover:border-brand-400 motion-safe:transition-colors focus-visible:ring-2 focus-visible:ring-brand-500">
             <div className="flex items-center justify-between gap-2 text-muted-foreground"><Icon className="w-4 h-4" aria-hidden/><ArrowUpRight className="w-3.5 h-3.5" aria-hidden/></div>
             <p className="mt-3 text-xs font-medium text-muted-foreground">{label}</p>
@@ -80,7 +83,7 @@ export default function AdminDashboardPage() {
         </div>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] mb-5">
           <section className="rounded-xl border border-border bg-card">
-            <div className="p-4 border-b border-border"><h2 className="font-semibold text-foreground">Kazi za ukaguzi</h2><p className="text-xs mt-1 text-muted-foreground">Fungua kundi linalohitaji hatua.</p></div>
+            <div className="p-4 border-b border-border"><h2 className="font-semibold text-foreground">{copy("Kazi za ukaguzi")}</h2><p className="text-xs mt-1 text-muted-foreground">{copy("Fungua kundi linalohitaji hatua.")}</p></div>
             <div className="divide-y divide-border">
               {queue.map(({label, count, href, icon:Icon})=><Link key={href} href={href} className="flex items-center gap-3 px-4 py-3 min-h-14 hover:bg-muted/50 motion-safe:transition-colors">
                 <Icon className="size-4 text-muted-foreground" aria-hidden/><span className="flex-1 text-sm font-medium">{label}</span>
@@ -89,22 +92,22 @@ export default function AdminDashboardPage() {
               </Link>)}
             </div>
             <Link href="/admin/commissions" className="border-t border-border flex flex-wrap items-center gap-3 p-4 min-h-14 hover:bg-muted/50">
-              <Wallet className="size-4 text-muted-foreground" aria-hidden/><span className="flex-1 text-sm font-medium">Kamisheni isiyolipwa</span><strong className="text-sm">{formatTZS(stats.unpaidCommissions)}</strong><ChevronRight className="size-4 text-muted-foreground" aria-hidden/>
+              <Wallet className="size-4 text-muted-foreground" aria-hidden/><span className="flex-1 text-sm font-medium">{copy("Kamisheni isiyolipwa")}</span><strong className="text-sm">{formatTZS(stats.unpaidCommissions, lang)}</strong><ChevronRight className="size-4 text-muted-foreground" aria-hidden/>
             </Link>
           </section>
           <section className="rounded-xl border border-border bg-card">
-            <div className="p-4 border-b border-border flex items-center justify-between gap-2"><h2 className="font-semibold text-foreground">Maagizo ya hivi karibuni</h2><Link href="/admin/orders" className="text-sm font-semibold text-brand-600 dark:text-brand-300">Yote →</Link></div>
-            {stats.recentOrders.length === 0 ? <p className="p-5 text-sm text-muted-foreground">Bado hakuna maagizo.</p> :
+            <div className="p-4 border-b border-border flex items-center justify-between gap-2"><h2 className="font-semibold text-foreground">{copy("Maagizo ya hivi karibuni")}</h2><Link href="/admin/orders" className="text-sm font-semibold text-brand-600 dark:text-brand-300">{copy("Yote →")}</Link></div>
+            {stats.recentOrders.length === 0 ? <p className="p-5 text-sm text-muted-foreground">{copy("Bado hakuna maagizo.")}</p> :
               <div className="divide-y divide-border">{stats.recentOrders.map(order=><Link key={order.id} href="/admin/orders" className="flex flex-wrap justify-between gap-3 p-4 min-h-16 hover:bg-muted/50">
-                <div className="min-w-0"><p className="font-semibold text-sm">#{order.id.slice(-8).toUpperCase()}</p><p className="text-xs text-muted-foreground mt-1">{order.buyer?.full_name || 'Mteja'} · {formatDate(order.created_at)}</p></div>
-                <div className="text-right"><p className="mb-1 text-sm font-semibold tabular-nums">{formatTZS(order.total_amount)}</p><OrderStatusBadge status={order.status}/></div>
+                <div className="min-w-0"><p className="font-semibold text-sm">#{order.id.slice(-8).toUpperCase()}</p><p className="text-xs text-muted-foreground mt-1">{order.buyer?.full_name || copy("Mteja")} · {formatDate(order.created_at, lang)}</p></div>
+                <div className="text-end"><p className="mb-1 text-sm font-semibold tabular-nums">{formatTZS(order.total_amount, lang)}</p><OrderStatusBadge status={order.status}/></div>
               </Link>)}</div>}
           </section>
         </div>
         <section className="rounded-xl border border-border bg-card">
-          <div className="p-4 border-b border-border flex items-center justify-between"><h2 className="font-semibold">Wauzaji wanaosubiri</h2><Link href="/admin/sellers" className="text-sm font-semibold text-brand-600 dark:text-brand-300">Wote →</Link></div>
-          {stats.pendingSellerRows.length === 0 ? <p className="p-5 text-sm text-muted-foreground">Hakuna maombi mapya.</p> : <div className="divide-y divide-border">{stats.pendingSellerRows.map(s=><Link key={s.id} href="/admin/sellers" className="flex flex-wrap justify-between items-center gap-3 p-4 min-h-14 hover:bg-muted/50">
-            <div><p className="text-sm font-medium">{s.store_name}</p><p className="text-xs text-muted-foreground">{formatDate(s.created_at)}</p></div><SellerStatusBadge status={s.status}/>
+          <div className="p-4 border-b border-border flex items-center justify-between"><h2 className="font-semibold">{copy("Wauzaji wanaosubiri")}</h2><Link href="/admin/sellers" className="text-sm font-semibold text-brand-600 dark:text-brand-300">{copy("Wote →")}</Link></div>
+          {stats.pendingSellerRows.length === 0 ? <p className="p-5 text-sm text-muted-foreground">{copy("Hakuna maombi mapya.")}</p> : <div className="divide-y divide-border">{stats.pendingSellerRows.map(s=><Link key={s.id} href="/admin/sellers" className="flex flex-wrap justify-between items-center gap-3 p-4 min-h-14 hover:bg-muted/50">
+            <div><p className="text-sm font-medium">{s.store_name}</p><p className="text-xs text-muted-foreground">{formatDate(s.created_at, lang)}</p></div><SellerStatusBadge status={s.status}/>
           </Link>)}</div>}
         </section>
       </>}

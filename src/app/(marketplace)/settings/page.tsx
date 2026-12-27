@@ -1,5 +1,7 @@
 'use client'
 
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
+
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -57,7 +59,7 @@ export default function SettingsPage() {
   async function uploadAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file || !profile) return
-    if (!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024) {toast.error(lang==='sw'?'Chagua JPG, PNG au WebP (hadi MB 5)':'Choose JPG, PNG or WebP up to 5 MB');return}
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024) {toast.error(marketplaceCopy(lang,"Choose JPG, PNG or WebP up to 5 MB","Chagua JPG, PNG au WebP isiyozidi MB 5"));return}
     setUploading(true)
     const ext = file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg'
     const path = `${profile.id}/avatar.${ext}`
@@ -89,8 +91,8 @@ export default function SettingsPage() {
     if (!profile || !editField) return
     setSaving(true)
     const update: Record<string, string | null> = { updated_at: new Date().toISOString() }
-    if (editField === 'full_name') {if(fieldValue.trim().length<2){toast.error(lang==='sw'?'Weka jina halali':'Enter a valid name');setSaving(false);return};update.full_name=fieldValue.trim()}
-    else if (editField === 'phone') {if(fieldValue&&!/^(?:\+?255|0)[67]\d{8}$/.test(fieldValue.trim())){toast.error(lang==='sw'?'Nambari halali ya Tanzania inahitajika':'Enter a valid Tanzanian phone number');setSaving(false);return};update.phone=fieldValue.trim()||null}
+    if (editField === 'full_name') {if(fieldValue.trim().length<2){toast.error(marketplaceCopy(lang,"Enter a valid name","Weka jina halali"));setSaving(false);return};update.full_name=fieldValue.trim()}
+    else if (editField === 'phone') {if(fieldValue&&!/^(?:\+?255|0)[67]\d{8}$/.test(fieldValue.trim())){toast.error(marketplaceCopy(lang,"Enter a valid Tanzanian phone number","Weka namba halali ya simu ya Tanzania"));setSaving(false);return};update.phone=fieldValue.trim()||null}
     else if (editField === 'delivery_zone') update.delivery_zone = (fieldValue || null) as DeliveryZone | null
     else if (editField === 'delivery_address') update.delivery_address = fieldValue || null
     const { error } = await supabase.from('profiles').update(update).eq('id', profile.id)
@@ -99,15 +101,15 @@ export default function SettingsPage() {
   }
 
   async function handleChangePassword() {
-    if (!passwordForm.current) { toast.error(lang==='sw'?'Weka nywila ya sasa':'Enter your current password'); return }
-    if (passwordForm.password.length < 8) { toast.error(lang==='sw'?'Tumia angalau vibambo 8':'Use at least 8 characters'); return }
+    if (!passwordForm.current) { toast.error(marketplaceCopy(lang,"Enter your current password","Weka nywila ya sasa")); return }
+    if (passwordForm.password.length < 8) { toast.error(marketplaceCopy(lang,"Use at least 8 characters","Tumia angalau vibambo 8")); return }
     if (passwordForm.password !== passwordForm.confirm) { toast.error(t('passwordsDontMatch', lang)); return }
     setPasswordBusy(true)
     try {
       const {data:{user}}=await supabase.auth.getUser()
-      if(!user?.email)throw new Error(lang==='sw'?'Ingia tena ili kubadilisha nywila':'Sign in again to change your password')
+      if(!user?.email)throw new Error(marketplaceCopy(lang,"Sign in again to change your password","Ingia tena ili kubadilisha nywila"))
       const {error:verification}=await supabase.auth.signInWithPassword({email:user.email,password:passwordForm.current})
-      if(verification)throw new Error(lang==='sw'?'Nywila ya sasa si sahihi':'Current password could not be verified')
+      if(verification)throw new Error(marketplaceCopy(lang,"Current password could not be verified","Nywila ya sasa si sahihi"))
       const {error}=await supabase.auth.updateUser({password:passwordForm.password})
       if(error)throw error
       toast.success(t('passwordUpdated',lang))
@@ -174,7 +176,7 @@ export default function SettingsPage() {
               )}
             </div>
             <button
-              aria-label={lang==='sw'?'Badili picha':'Change profile photo'}
+              aria-label={marketplaceCopy(lang,"Change profile photo","Badili picha")}
               onClick={() => fileRef.current?.click()}
               disabled={uploading}
               className="absolute -bottom-1 -right-1 w-9 h-9 rounded-full bg-brand-500 hover:bg-brand-600 flex items-center justify-center shadow-lg transition-all hover:scale-105 active:scale-95 border-2 border-white dark:border-ink-900"
@@ -285,7 +287,7 @@ export default function SettingsPage() {
             onToggle={() => setChangingPassword(!changingPassword)}
           >
             <div className="px-4 pb-4 space-y-3">
-              <label className="block text-sm font-medium">{lang==='sw'?'Nywila ya sasa':'Current password'}<input value={passwordForm.current} onChange={e=>setPasswordForm(p=>({...p,current:e.target.value}))} type="password" autoComplete="current-password" className="input mt-1"/></label>
+              <label className="block text-sm font-medium">{marketplaceCopy(lang,"Current password","Nywila ya sasa")}<input value={passwordForm.current} onChange={e=>setPasswordForm(p=>({...p,current:e.target.value}))} type="password" autoComplete="current-password" className="input mt-1"/></label>
               <input aria-label={t('newPassword',lang)} autoComplete="new-password" value={passwordForm.password} onChange={(e) => setPasswordForm(p => ({ ...p, password: e.target.value }))} type="password" placeholder={t('newPassword', lang)} className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
               <input aria-label={t('confirmPassword',lang)} autoComplete="new-password" value={passwordForm.confirm} onChange={(e) => setPasswordForm(p => ({ ...p, confirm: e.target.value }))} type="password" placeholder={t('confirmPassword', lang)} className="input dark:bg-ink-800 dark:border-ink-700 dark:text-white text-sm" />
               <button onClick={handleChangePassword} disabled={passwordBusy} className="btn-primary w-full justify-center py-2.5 text-sm">
@@ -413,7 +415,7 @@ function AccountTypeCard({ profile, router }: { profile: any; router: any }) {
   ]
 
   if (loading) return null
-  if(profile.role==='admin')return <a href='/admin/dashboard' className='block rounded-xl border border-border bg-card p-4 font-semibold text-primary'>Admin dashboard →</a>
+  if(profile.role==='admin')return <a href='/admin/dashboard' className='block rounded-xl border border-border bg-card p-4 font-semibold text-primary'>{t("adminDashboard",lang)} →</a>
 
   return (
     <div className="bg-white dark:bg-ink-900 rounded-2xl shadow-sm border border-ink-100 dark:border-ink-800 overflow-hidden divide-y divide-ink-100 dark:divide-ink-800">

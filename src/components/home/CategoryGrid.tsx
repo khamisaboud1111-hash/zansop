@@ -1,5 +1,6 @@
 'use client'
 
+import { categoryLabel } from '@/i18n/category-label'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { useLangStore } from '@/store'
@@ -96,7 +97,7 @@ export default function CategoryGrid({ categories }: { categories: Category[] })
                     <Icon className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                   </div>
                   <span className="text-xs sm:text-sm font-semibold text-ink-800 dark:text-ink-100 text-center leading-tight">
-                    {lang === 'sw' ? cat.name_sw : cat.name_en}
+                    {categoryLabel(cat,lang)}
                   </span>
                 </Link>
               </motion.div>

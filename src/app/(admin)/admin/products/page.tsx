@@ -1,5 +1,8 @@
 'use client'
 
+import { useAdminCopy } from '@/i18n/admin-copy'
+import { categoryLabel } from '@/i18n/category-label'
+
 import { useCallback, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { Check, X, Package } from 'lucide-react'
@@ -13,6 +16,7 @@ import type { Product, ProductStatus } from '@/types'
 import toast from 'react-hot-toast'
 
 export default function AdminProductsPage() {
+  const { lang, c: copy } = useAdminCopy()
   const supabase = useMemo(() => createClient(), [])
   const [processing, setProcessing] = useState(false)
   const [selection, setSelection] = useState<{ product: Product; status: ProductStatus } | null>(null)
@@ -21,7 +25,7 @@ export default function AdminProductsPage() {
   const query = useCallback(() => readAdminPages<Product>((from,to) => {
     let q = supabase
       .from('products')
-      .select(`*, seller:sellers(store_name, user_id), category:categories(name_sw), images:product_images(*)`)
+      .select(`*, seller:sellers(store_name, user_id), category:categories(slug,name_sw,name_en), images:product_images(*)`)
       .order('created_at', { ascending: false }).order('id', { ascending: false })
     if (filter !== 'all') q = q.eq('status', filter)
     return q.range(from,to)
@@ -45,20 +49,20 @@ export default function AdminProductsPage() {
         body_sw: `Bidhaa yako "${product.name}" ${status === 'active' ? 'imeidhinishwa na inaonekana dukani' : 'imekataliwa'}.`,
         link: '/seller/products',
       })
-      if (notifyError) toast.error('Hali imebadilishwa lakini taarifa haikutumwa.')
+      if (notifyError) toast.error(copy("Hali imebadilishwa lakini taarifa haikutumwa."))
     }
 
-    toast.success('Hali ya bidhaa imebadilishwa')
-    } catch { toast.error('Hali haikubadilishwa. Hakiki rekodi na ujaribu tena.') }
+    toast.success(copy("Hali ya bidhaa imebadilishwa"))
+    } catch { toast.error(copy("Hali haikubadilishwa. Hakiki rekodi na ujaribu tena.")) }
     finally { setProcessing(false); setSelection(null); void load() }
   }
 
 
   return (
-    <AdminPage title="Ukaguzi wa bidhaa" description="Pitia bidhaa kabla hazijaonekana dukani.">
-      <AdminFilter value={filter} onChange={setFilter} options={[{value: 'draft', label: 'Rasimu'}, {value: 'active', label: 'Zinazouzwa'}, {value: 'out_of_stock', label: 'Zimeisha'}, {value: 'rejected', label: 'Zilizokataliwa'}, {value: 'all', label: 'Zote'}]} />
-      {loading ? <AdminListLoading /> : error ? <AdminLoadError message="Hakuna rekodi zilizothibitishwa. Jaribu tena." retry={load} /> : products.length === 0 ? (
-        <EmptyState icon={<Package className="w-10 h-10" />} title="Hakuna bidhaa" description={`Hakuna bidhaa za hali "${filter}"`} />
+    <AdminPage title={copy("Ukaguzi wa bidhaa")} description={copy("Pitia bidhaa kabla hazijaonekana dukani.")}>
+      <AdminFilter value={filter} onChange={setFilter} options={[{value: 'draft', label: copy("Rasimu")}, {value: 'active', label: copy("Zinazouzwa")}, {value: 'out_of_stock', label: copy("Zimeisha")}, {value: 'rejected', label: copy("Zilizokataliwa")}, {value: 'all', label: copy("Zote")}]} />
+      {loading ? <AdminListLoading /> : error ? <AdminLoadError message={copy("Hakuna rekodi zilizothibitishwa. Jaribu tena.")} retry={load} /> : products.length === 0 ? (
+        <EmptyState icon={<Package className="w-10 h-10" />} title={copy("Hakuna bidhaa")} description={copy("noProductsInGroup")} />
       ) : (
         <div className="space-y-3">
           {products.map((p: any) => {
@@ -73,19 +77,17 @@ export default function AdminProductsPage() {
                     <p className="font-semibold text-foreground">{p.name}</p>
                     <ProductStatusBadge status={p.status} />
                   </div>
-                  <p className="text-xs text-muted-foreground">{p.seller?.store_name} · {p.category?.name_sw}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{formatTZS(p.price)} · Hisa: {p.stock_quantity} · {formatDate(p.created_at)}</p>
+                  <p className="text-xs text-muted-foreground">{p.seller?.store_name} · {categoryLabel(p.category, lang) || "—"}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{formatTZS(p.price, lang)} {copy("· Hisa:")} {p.stock_quantity} · {formatDate(p.created_at, lang)}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   {p.status !== 'active' && (
                     <button disabled={processing} onClick={() => setSelection({ product: p, status: 'active' })} className="btn-primary text-xs py-2 px-3 gap-1">
-                      <Check className="w-3.5 h-3.5" /> Idhinisha
-                    </button>
+                      <Check className="w-3.5 h-3.5" />{copy("Idhinisha")}</button>
                   )}
                   {p.status !== 'rejected' && (
                     <button disabled={processing} onClick={() => setSelection({ product: p, status: 'rejected' })} className="btn-danger text-xs py-2 px-3 gap-1">
-                      <X className="w-3.5 h-3.5" /> Kataa
-                    </button>
+                      <X className="w-3.5 h-3.5" />{copy("Kataa")}</button>
                   )}
                 </div>
               </div>
@@ -93,7 +95,7 @@ export default function AdminProductsPage() {
           })}
         </div>
       )}
-      <AdminConfirm open={!!selection} onClose={() => setSelection(null)} onConfirm={setStatus} title="Thibitisha hali ya bidhaa" description={selection ? `Badilisha hali ya bidhaa "${selection.product.name}" kuwa ${selection.status === 'active' ? 'inaonekana dukani' : 'imekataliwa'}?` : ''} danger={selection?.status === 'rejected'} busy={processing} confirmLabel={selection?.status === 'active' ? 'Idhinisha' : 'Kataa'} />
+      <AdminConfirm open={!!selection} onClose={() => setSelection(null)} onConfirm={setStatus} title={copy("Thibitisha hali ya bidhaa")} description={selection ? copy(selection.status === "active" ? "productApproveConfirm" : "productRejectConfirm", { name: selection.product.name }) : ""} danger={selection?.status === 'rejected'} busy={processing} confirmLabel={selection?.status === 'active' ? copy("Idhinisha") : copy("Kataa")} />
     </AdminPage>
   )
 }

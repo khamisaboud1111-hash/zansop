@@ -1,4 +1,6 @@
 'use client'
+
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { Share2 } from 'lucide-react'
 import { useLangStore } from '@/store'
 import { getSiteUrl } from '@/lib/site'
@@ -13,8 +15,8 @@ export default function ShareButton({
   title: string
   label?: boolean
 }) {
-  const sw = useLangStore((s) => s.lang) === 'sw'
-  const text = sw ? 'Shiriki' : 'Share'
+  const lang = useLangStore((s) => s.lang); const sw = lang === "sw"
+  const text = marketplaceCopy(lang,"Share","Shiriki")
   async function share() {
     const url = getSiteUrl(path)
     try {
@@ -23,10 +25,10 @@ export default function ShareButton({
         return
       }
       await navigator.clipboard.writeText(url)
-      toast.success(sw ? 'Kiungo kimenakiliwa' : 'Link copied')
+      toast.success(marketplaceCopy(lang,"Link copied","Kiungo kimenakiliwa"))
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return
-      window.prompt(sw ? 'Nakili kiungo' : 'Copy link', url)
+      window.prompt(marketplaceCopy(lang,"Copy link","Nakili kiungo"), url)
     }
   }
   return (

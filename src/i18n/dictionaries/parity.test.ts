@@ -40,3 +40,55 @@ describe('i18n dictionaries are in sync across locales', () => {
   }
 })
 
+
+describe('translation values are readable and preserve interpolation tokens', () => {
+  const entries = Object.entries(en) as [keyof typeof en, string][]
+  const dictionaries = [
+    ['en', en],
+    ['sw', sw],
+    ['ar', ar],
+    ['fr', fr],
+  ] as const
+  const placeholders = (value: string) => (value.match(/\{[A-Za-z_][A-Za-z0-9_]*\}/g) ?? []).sort()
+
+  for (const [name, dict] of dictionaries) {
+    it(`${name} has no empty or visibly corrupted translations`, () => {
+      const corrupted = Object.entries(dict).filter(([, text]) =>
+        text.trim() === '' || text.trim() === '?' || /\?{2,}|\uFFFD|Ã[\u0080-\u00BF]|Â[\u0080-\u00BF]/u.test(text),
+      )
+      expect(corrupted).toEqual([])
+    })
+
+    it(`${name} retains every English interpolation token`, () => {
+      const missing = entries.filter(([key, text]) =>
+        JSON.stringify(placeholders(dict[key])) !== JSON.stringify(placeholders(text)),
+      ).map(([key]) => key)
+      expect(missing).toEqual([])
+    })
+  }
+
+  it('uses readable Arabic for text formerly replaced by question marks', () => {
+    expect(ar.settings).toBe('الإعدادات')
+    expect(ar.deliveryHistory).toBe('سجل التوصيل')
+    expect(ar.typeMessage).toBe('اكتب رسالة...')
+    expect(ar.minutes).toBe('د')
+    expect(ar.accountPendingVerificationDesc).toMatch(/[\u0600-\u06FF]/u)
+  })
+
+  it('keeps corrected French spelling and Tanzanian Kiswahili in critical UI labels', () => {
+    expect(fr.settings).toBe('Paramètres')
+    expect(fr.tripCompleted).toContain('succès')
+    expect(fr.updateStatus).toContain('à jour')
+    expect(sw.videoRequirements).toContain('Hadi MB 50')
+    expect(sw.walletHint).toContain('kamisheni')
+    expect(sw.language).toBe('Lugha')
+    expect(sw.languageRegion).toBe('Lugha na eneo')
+  })
+
+  it('describes the same delivery fee rule in each language', () => {
+    expect(en.freeShippingNote).not.toContain('5,000')
+    expect(fr.freeShippingNote).not.toContain('5 000')
+    expect(ar.freeShippingNote).not.toContain('5000')
+    expect(sw.freeShippingNote).toContain('kabla ya kuthibitisha agizo')
+  })
+})

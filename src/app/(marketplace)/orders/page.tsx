@@ -1,5 +1,7 @@
 'use client'
 
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
+
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -33,7 +35,7 @@ export default function OrdersPage() {
           <div className="space-y-3">
             {[1, 2, 3].map(i => <OrderSkeleton key={i} />)}
           </div>
-        ) : error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p className="font-semibold">{lang==='sw'?'Imeshindwa kupakia maagizo':'Unable to load orders'}</p><button onClick={refetch} className="btn-primary mt-4">{lang==='sw'?'Jaribu tena':'Retry'}</button></div>) : orders.length === 0 ? (
+        ) : error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p className="font-semibold">{marketplaceCopy(lang,"Unable to load orders","Imeshindwa kupakia maagizo")}</p><button onClick={refetch} className="btn-primary mt-4">{marketplaceCopy(lang,"Retry","Jaribu tena")}</button></div>) : orders.length === 0 ? (
           <EmptyState
             icon={<Package className="w-12 h-12" />}
             title={t('noOrders', lang)}

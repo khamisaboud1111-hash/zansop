@@ -26,7 +26,7 @@ export const viewport: Viewport = {
   ],
 }
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   metadataBase: new URL(getSiteOrigin()),
   applicationName: 'Zanshop',
   manifest: '/manifest.json',
@@ -74,6 +74,24 @@ export const metadata: Metadata = {
     statusBarStyle: 'default',
     title: 'Zanshop',
   },
+}
+
+export function generateMetadata(): Metadata {
+  const preference = cookies().get('lang')?.value
+  const lang = preference === 'en' || preference === 'fr' || preference === 'ar' ? preference : 'sw'
+  const copy = {
+    sw: { title: 'Zanshop – Soko la mtandaoni Zanzibar', description: 'Nunua na uuze bidhaa za maduka ya karibu Zanzibar. Agiza, lipa na fuatilia usafirishaji wako.', locale: 'sw_TZ' },
+    en: { title: 'Zanshop – Zanzibar marketplace', description: 'Buy and sell from local shops in Zanzibar. Order, pay and track your delivery.', locale: 'en_TZ' },
+    fr: { title: 'Zanshop – Marché de Zanzibar', description: 'Achetez et vendez dans les magasins de Zanzibar. Commandez, payez et suivez votre livraison.', locale: 'fr_TZ' },
+    ar: { title: 'زانشوب – سوق زنجبار', description: 'اشترِ وبِع من متاجر زنجبار المحلية. اطلب وادفع وتابع توصيل طلبك.', locale: 'ar_TZ' },
+  }[lang]
+  return {
+    ...baseMetadata,
+    title: { default: copy.title, template: '%s | Zanshop' },
+    description: copy.description,
+    openGraph: { ...baseMetadata.openGraph, title: copy.title, description: copy.description, locale: copy.locale },
+    twitter: { ...baseMetadata.twitter, title: copy.title, description: copy.description },
+  }
 }
 
 interface RootLayoutProps {

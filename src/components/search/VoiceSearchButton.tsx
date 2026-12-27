@@ -1,5 +1,7 @@
 'use client'
 
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
+
 import { Mic, MicOff, Loader2, AlertCircle, HelpCircle } from 'lucide-react'
 import { useVoiceSearch } from '@/hooks/useVoiceSearch'
 import { useLangStore } from '@/store'
@@ -28,14 +30,14 @@ export function VoiceSearchButton({ onTranscript, className, size = 'md' }: Voic
       <button
         type="button"
         disabled
-        aria-label={lang === 'sw' ? 'Tafuta kwa sauti haipatikani kwenye kivinjari hiki' : 'Voice search not supported in this browser'}
+        aria-label={marketplaceCopy(lang,"Voice search not supported in this browser","Utafutaji kwa sauti haupatikani kwenye kivinjari hiki")}
         className={cn(
           'flex items-center justify-center rounded-xl border-2 bg-ink-100 dark:bg-ink-800 border-ink-200 dark:border-ink-700 text-ink-400 dark:text-ink-500 cursor-not-allowed opacity-50',
           'min-w-[44px] min-h-[44px]',
           sizeClasses[size],
           className
         )}
-        title={lang === 'sw' ? 'Tafuta kwa sauti haipatikani kwenye kivinjari hiki' : 'Voice search not supported in this browser'}
+        title={marketplaceCopy(lang,"Voice search not supported in this browser","Utafutaji kwa sauti haupatikani kwenye kivinjari hiki")}
       >
         <MicOff className="w-4 h-4" />
       </button>
@@ -48,7 +50,7 @@ export function VoiceSearchButton({ onTranscript, className, size = 'md' }: Voic
       <button
         type="button"
         onClick={startListening} // Allow retry
-        aria-label={lang === 'sw' ? 'Ruhusa ya sauti imekataliwa. Bonyeza kurejesha' : 'Microphone permission denied. Click to retry'}
+        aria-label={marketplaceCopy(lang,"Microphone permission denied. Click to retry","Ruhusa ya kutumia maikrofoni imekataliwa. Bonyeza kujaribu tena")}
         className={cn(
           'flex items-center justify-center rounded-xl border-2 transition-all',
           'min-w-[44px] min-h-[44px]',
@@ -56,9 +58,7 @@ export function VoiceSearchButton({ onTranscript, className, size = 'md' }: Voic
           className,
           'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/50'
         )}
-        title={lang === 'sw' 
-          ? 'Ruhusa ya sauti imekataliwa. Bonyeza ikoni ya sauti kwenye anwani ya kivinjari kurekebisha, kisha bonyeza tena.' 
-          : 'Microphone permission denied. Click the microphone icon in your browser address bar to allow access, then click again.'}
+        title={marketplaceCopy(lang,"Microphone permission denied. Click the microphone icon in your browser address bar to allow access, then click again.","Ruhusa ya kutumia maikrofoni imekataliwa. Ruhusu maikrofoni kwenye kivinjari, kisha ujaribu tena.")}
       >
         <AlertCircle className="w-4 h-4" />
       </button>
@@ -72,7 +72,7 @@ export function VoiceSearchButton({ onTranscript, className, size = 'md' }: Voic
     <button
       type="button"
       onClick={isListening ? stopListening : startListening}
-      aria-label={isListening ? (lang === 'sw' ? 'Acha kusikiliza' : 'Stop listening') : (lang === 'sw' ? 'Tafuta kwa sauti' : 'Voice search')}
+      aria-label={isListening ? (marketplaceCopy(lang,"Stop listening","Acha kusikiliza")) : (marketplaceCopy(lang,"Voice search","Tafuta kwa sauti"))}
       aria-pressed={isListening}
       className={cn(
         'flex items-center justify-center rounded-xl border-2 transition-all',
@@ -88,7 +88,7 @@ export function VoiceSearchButton({ onTranscript, className, size = 'md' }: Voic
         className
       )}
       title={error || isPrompting 
-        ? (lang === 'sw' ? 'Inaomba ruhusa ya sauti...' : 'Requesting microphone permission...')
+        ? (marketplaceCopy(lang,"Requesting microphone permission...","Inaomba ruhusa ya kutumia maikrofoni…"))
         : undefined}
     >
       {isListening ? <MicOff className="w-4 h-4" /> : error ? <AlertCircle className="w-4 h-4" /> : isPrompting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
@@ -108,13 +108,13 @@ export function VoiceSearchInline({ onTranscript, className }: { onTranscript: (
       <button
         type="button"
         disabled
-        aria-label={lang === 'sw' ? 'Tafuta kwa sauti haipatikani kwenye kivinjari hiki' : 'Voice search not supported in this browser'}
+        aria-label={marketplaceCopy(lang,"Voice search not supported in this browser","Utafutaji kwa sauti haupatikani kwenye kivinjari hiki")}
         className={cn(
           'p-2 rounded-xl transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center',
           'bg-ink-100 dark:bg-ink-800 text-ink-400 dark:text-ink-500 cursor-not-allowed opacity-50',
           className
         )}
-        title={lang === 'sw' ? 'Tafuta kwa sauti haipatikani kwenye kivinjari hiki' : 'Voice search not supported in this browser'}
+        title={marketplaceCopy(lang,"Voice search not supported in this browser","Utafutaji kwa sauti haupatikani kwenye kivinjari hiki")}
       >
         <MicOff className="w-4 h-4" />
       </button>
@@ -126,15 +126,13 @@ export function VoiceSearchInline({ onTranscript, className }: { onTranscript: (
       <button
         type="button"
         onClick={startListening}
-        aria-label={lang === 'sw' ? 'Ruhusa ya sauti imekataliwa. Bonyeza kurejesha' : 'Microphone permission denied. Click to retry'}
+        aria-label={marketplaceCopy(lang,"Microphone permission denied. Click to retry","Ruhusa ya kutumia maikrofoni imekataliwa. Bonyeza kujaribu tena")}
         className={cn(
           'p-2 rounded-xl transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center',
           'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/50',
           className
         )}
-        title={lang === 'sw' 
-          ? 'Ruhusa ya sauti imekataliwa. Bonyeza ikoni ya sauti kwenye anwani ya kivinjari kurekebisha, kisha bonyeza tena.' 
-          : 'Microphone permission denied. Click the microphone icon in your browser address bar to allow access, then click again.'}
+        title={marketplaceCopy(lang,"Microphone permission denied. Click the microphone icon in your browser address bar to allow access, then click again.","Ruhusa ya kutumia maikrofoni imekataliwa. Ruhusu maikrofoni kwenye kivinjari, kisha ujaribu tena.")}
       >
         <AlertCircle className="w-4 h-4" />
       </button>
@@ -155,9 +153,9 @@ export function VoiceSearchInline({ onTranscript, className }: { onTranscript: (
           : 'text-ink-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-950/20',
         className
       )}
-      aria-label={lang === 'sw' ? 'Sauti' : 'Voice'}
+      aria-label={marketplaceCopy(lang,"Voice","Sauti")}
       title={error || isPrompting 
-        ? (lang === 'sw' ? 'Inaomba ruhusa ya sauti...' : 'Requesting microphone permission...')
+        ? (marketplaceCopy(lang,"Requesting microphone permission...","Inaomba ruhusa ya kutumia maikrofoni…"))
         : undefined}
     >
       {isListening ? <Loader2 className="w-4 h-4 animate-spin" /> : error ? <AlertCircle className="w-4 h-4" /> : isPrompting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}

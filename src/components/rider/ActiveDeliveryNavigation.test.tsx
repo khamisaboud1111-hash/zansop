@@ -35,7 +35,7 @@ beforeEach(()=>{
   })
 })
 function fixture(overrides:Partial<Parameters<typeof ActiveDeliveryNavigation>[0]>={}) {
-  const props={delivery,sw:false,sharingLocation:true,togglingOnline:false,onGoOnline:vi.fn(),onPrimaryAction:vi.fn(),confirmDelivery:false,onCancelConfirmation:vi.fn(),updating:false,...overrides}
+  const props={delivery,lang:'en' as const,sharingLocation:true,togglingOnline:false,onGoOnline:vi.fn(),onPrimaryAction:vi.fn(),confirmDelivery:false,onCancelConfirmation:vi.fn(),updating:false,...overrides}
   return {props,...render(<ActiveDeliveryNavigation {...props}/>)}
 }
 function gpsFix(accuracy=10) {
@@ -90,6 +90,12 @@ describe('active rider full-screen trip',()=>{
     expect(mapCapture.props?.riderLocation).toEqual({lat:-6.16,lng:39.19})
     expect(mapCapture.props?.routeOrigin).toBeNull()
     expect(screen.getByText(/Waiting for accurate GPS/)).toBeVisible()
+  })
+  it('renders Arabic route actions without changing active delivery destination',()=>{
+    fixture({lang:'ar',delivery:{...delivery,status:'picked_up'},confirmDelivery:true})
+    expect(screen.getByRole('button',{name:'تأكيد التسليم'})).toBeEnabled()
+    expect(screen.getByRole('region',{name:'خريطة المسار بملء الشاشة'})).toContainElement(screen.getByTestId('map-fixture'))
+    expect(mapCapture.props?.destination).toEqual({lat:-6.17,lng:39.21})
   })
   it('keeps explicit handover confirmation and disables status changes offline',async()=>{
     const {props}=fixture({delivery:{...delivery,status:'picked_up'},confirmDelivery:true})

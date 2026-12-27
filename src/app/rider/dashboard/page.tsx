@@ -1,5 +1,7 @@
 'use client'
 
+import { riderCopy, riderT } from '@/i18n/rider-copy'
+
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -12,7 +14,6 @@ import { PageLoader } from '@/components/ui'
 import ActiveJobOverlay from '@/components/rider/ActiveJobOverlay'
 import { formatTZS } from '@/utils'
 import { useLangStore } from '@/store'
-import { t, type Language } from '@/i18n/translations'
 
 import ActiveDeliveryNavigation from '@/components/rider/ActiveDeliveryNavigation'
 
@@ -117,8 +118,8 @@ export default function RiderDashboardPage() {
       }
     } catch (err: any) {
       if (isMounted) {
-        setLoadError(err.message || t('riderProfileLoadFailed', lang))
-        toast.error(t('networkErrorOccurred', lang))
+        setLoadError(err.message || riderT('riderProfileLoadFailed',lang))
+        toast.error(riderT('networkErrorOccurred',lang))
       }
     } finally {
       if (isMounted) setLoadingData(false)
@@ -179,8 +180,8 @@ export default function RiderDashboardPage() {
 
   const handleToggle = useCallback(async () => {
     if (!riderProfile) return
-    if (activeDelivery && isOnline) { toast.error(lang === 'sw' ? 'Maliza safari kwanza.' : 'Finish your active delivery first.'); return }
-    if (!riderProfile.is_verified || riderProfile.account_status !== 'active') { toast.error(t('accountPendingVerification', lang)); return }
+    if (activeDelivery && isOnline) { toast.error(riderCopy(lang,'Finish your active delivery first.')); return }
+    if (!riderProfile.is_verified || riderProfile.account_status !== 'active') { toast.error(riderT('accountPendingVerification',lang)); return }
     const previousState = isOnline
     setTogglingOnline(true)
     setIsOnline(!previousState)
@@ -189,7 +190,7 @@ export default function RiderDashboardPage() {
     if (!ok) {
       setIsOnline(previousState)
       setRiderProfile((prev) => prev ? { ...prev, is_online: previousState } : null)
-      toast.error(t('onlineStatusFailed', lang))
+      toast.error(riderT('onlineStatusFailed',lang))
     }
     setTogglingOnline(false)
   }, [riderProfile, activeDelivery, isOnline, toggleOnline, setIsOnline, lang])
@@ -210,17 +211,17 @@ export default function RiderDashboardPage() {
         if (nextStatus === DeliveryStatus.Delivered) {
           setLastCompletedId(activeDelivery.delivery_id)
           setActiveDelivery(null)
-          toast.success(t('tripCompleted', lang))
+          toast.success(riderT('tripCompleted',lang))
           loadRiderData()
         } else {
           setActiveDelivery({ ...activeDelivery, status: DeliveryStatus.PickedUp })
-          toast.success(t('itemsPickedUp', lang))
+          toast.success(riderT('itemsPickedUp',lang))
         }
       } else {
-        toast.error(json.error || json.message || t('statusUpdateFailed', lang))
+        toast.error(riderT('statusUpdateFailed',lang))
       }
     } catch {
-      toast.error(t('networkErrorOccurred', lang))
+      toast.error(riderT('networkErrorOccurred',lang))
     } finally {
       setUpdatingDeliveryStatus(false)
     }
@@ -244,9 +245,9 @@ export default function RiderDashboardPage() {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center p-4">
         <div className="bg-neutral-900 rounded-2xl p-8 text-center max-w-md border border-neutral-800">
-          <p className="text-red-400 font-medium mb-4">{t('loadDashboardFailed', lang)}</p>
+          <p className="text-red-400 font-medium mb-4">{riderT('loadDashboardFailed',lang)}</p>
           <button onClick={loadRiderData} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm inline-flex items-center gap-2 hover:bg-neutral-200 transition-colors">
-            <RefreshCw className="w-4 h-4" /> {t('retry', lang)}
+            <RefreshCw className="w-4 h-4" /> {riderT('retry',lang)}
           </button>
         </div>
       </div>
@@ -257,9 +258,9 @@ export default function RiderDashboardPage() {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center p-4">
         <div className="bg-neutral-900 rounded-2xl p-8 text-center max-w-sm border border-neutral-800">
-          <p className="text-neutral-300 mb-4">{t('riderOnlyPage', lang)}</p>
+          <p className="text-neutral-300 mb-4">{riderT('riderOnlyPage',lang)}</p>
           <button onClick={() => router.replace('/rider/apply')} className="bg-white text-black font-semibold px-6 py-3 rounded-full text-sm inline-flex items-center gap-2 hover:bg-neutral-200 transition-colors">
-            {t('joinAsRider', lang)}
+            {riderT('joinAsRider',lang)}
           </button>
         </div>
       </div>
@@ -275,8 +276,8 @@ export default function RiderDashboardPage() {
           <div className="w-16 h-16 rounded-full bg-red-900/30 flex items-center justify-center mx-auto mb-4">
             <ShieldAlert className="w-8 h-8 text-red-400" />
           </div>
-          <h1 className="font-display font-bold text-xl text-white mb-2">{t('accountSuspended', lang)}</h1>
-          <p className="text-neutral-400 text-sm">{t('contactAdmin', lang)}</p>
+          <h1 className="font-display font-bold text-xl text-white mb-2">{riderT('accountSuspended',lang)}</h1>
+          <p className="text-neutral-400 text-sm">{riderT('contactAdmin',lang)}</p>
         </div>
       </div>
     )
@@ -289,8 +290,8 @@ export default function RiderDashboardPage() {
           <div className="w-16 h-16 rounded-full bg-amber-900/30 flex items-center justify-center mx-auto mb-4">
             <ShieldAlert className="w-8 h-8 text-amber-400" />
           </div>
-          <h1 className="font-display font-bold text-xl text-white mb-2">{t('verificationPending', lang)}</h1>
-          <p className="text-neutral-400 text-sm">{t('accountPendingVerificationDesc', lang)}</p>
+          <h1 className="font-display font-bold text-xl text-white mb-2">{riderT('verificationPending',lang)}</h1>
+          <p className="text-neutral-400 text-sm">{riderT('accountPendingVerificationDesc',lang)}</p>
         </div>
       </div>
     )
@@ -299,7 +300,7 @@ export default function RiderDashboardPage() {
   if (activeDelivery && (activeDelivery.status===DeliveryStatus.Accepted || activeDelivery.status===DeliveryStatus.PickedUp)) {
     return <ActiveDeliveryNavigation
       delivery={{...activeDelivery,status:activeDelivery.status}}
-      sw={lang==='sw'}
+      lang={lang}
       sharingLocation={isOnline}
       togglingOnline={togglingOnline}
       onGoOnline={handleToggle}
@@ -313,8 +314,8 @@ export default function RiderDashboardPage() {
   if (activeDeliveryId && activeDeliveryId!==lastCompletedId) {
     return <div className="min-h-[60vh] grid place-items-center px-5 text-center">
       <div role="status" className="text-neutral-200">
-        <p>{deliveryLoadError?(lang==='sw'?'Imeshindikana kupakia safari.':'Unable to load the active delivery.'):(lang==='sw'?'Inapakia safari…':'Loading your active delivery…')}</p>
-        {deliveryLoadError && <button type="button" onClick={()=>setDeliveryRetry(n=>n+1)} className="bg-white text-black rounded-xl min-h-12 px-5 mt-4 font-semibold">{t('retry',lang)}</button>}
+        <p>{deliveryLoadError?(riderCopy(lang,'Unable to load the active delivery.')):(riderCopy(lang,'Loading your active delivery…'))}</p>
+        {deliveryLoadError && <button type="button" onClick={()=>setDeliveryRetry(n=>n+1)} className="bg-white text-black rounded-xl min-h-12 px-5 mt-4 font-semibold">{riderT('retry',lang)}</button>}
       </div>
     </div>
   }
@@ -325,12 +326,12 @@ export default function RiderDashboardPage() {
       <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-xl border-b border-neutral-800">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-500">{t('riderDashboard', lang)}</p>
-            <p className="font-display font-bold text-lg text-white">{profile.full_name ?? 'Dereva'}</p>
+            <p className="text-xs text-neutral-500">{riderT('riderDashboard',lang)}</p>
+            <p className="font-display font-bold text-lg text-white">{profile.full_name ?? riderCopy(lang,'Driver')}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-400 motion-safe:animate-pulse' : 'bg-neutral-600'}`} />
-            <span className="text-xs text-neutral-400">{isOnline ? t('online', lang) : t('offline', lang)}</span>
+            <span className="text-xs text-neutral-400">{isOnline ? riderT('online',lang) : riderT('offline',lang)}</span>
           </div>
         </div>
       </header>
@@ -341,14 +342,14 @@ export default function RiderDashboardPage() {
           <div className="flex items-center gap-3">
             <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-emerald-400 motion-safe:animate-pulse' : 'bg-neutral-600'}`} />
             <div>
-              <p className="font-display font-bold text-white">{isOnline ? t('online', lang) : t('offline', lang)}</p>
-              <p className="text-xs text-neutral-500">{activeDelivery ? (lang === 'sw' ? 'Safari inaendelea' : 'Delivery in progress') : isOnline ? t('receivingNewTrips', lang) : t('goOnlineToStart', lang)}</p>
+              <p className="font-display font-bold text-white">{isOnline ? riderT('online',lang) : riderT('offline',lang)}</p>
+              <p className="text-xs text-neutral-500">{activeDelivery ? (riderCopy(lang,'Delivery in progress')) : isOnline ? riderT('receivingNewTrips',lang) : riderT('goOnlineToStart',lang)}</p>
             </div>
           </div>
           <button
             onClick={handleToggle}
             disabled={togglingOnline || Boolean(activeDeliveryId && isOnline)}
-            role="switch" aria-label={lang === 'sw' ? 'Badili hali ya kupokea safari' : 'Accept new deliveries'} aria-checked={isOnline}
+            role="switch" aria-label={riderCopy(lang,'Accept new deliveries')} aria-checked={isOnline}
             className={`w-14 h-8 rounded-full relative transition-colors flex-shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-neutral-700'} disabled:opacity-60 cursor-pointer`}
           >
             <span className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-white shadow-sm flex items-center justify-center transition-transform ${isOnline ? 'translate-x-6' : ''}`}>
@@ -363,9 +364,9 @@ export default function RiderDashboardPage() {
             <div className="w-16 h-16 rounded-full bg-brand-500/20 flex items-center justify-center mx-auto mb-4">
               <Zap className="w-8 h-8 text-brand-400 motion-safe:animate-pulse" />
             </div>
-            <p className="font-semibold text-white mb-1">{t('searchingForTrips', lang)}</p>
-            <p className="text-sm text-neutral-300">{lang === 'sw' ? 'Safari mpya itaonekana hapa.' : 'New offers will appear here.'}</p>
-            <Link href="/rider/available" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-white text-black px-5 mt-5 font-semibold">{t('availableDeliveries', lang)}</Link>
+            <p className="font-semibold text-white mb-1">{riderT('searchingForTrips',lang)}</p>
+            <p className="text-sm text-neutral-300">{riderCopy(lang,'New offers will appear here.')}</p>
+            <Link href="/rider/available" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-white text-black px-5 mt-5 font-semibold">{riderT('availableDeliveries',lang)}</Link>
           </div>
         )}
 
@@ -374,8 +375,8 @@ export default function RiderDashboardPage() {
             <div className="w-16 h-16 rounded-full bg-neutral-800 flex items-center justify-center mx-auto mb-4">
               <Power className="w-8 h-8 text-neutral-500" />
             </div>
-            <p className="font-semibold text-white mb-1">{t('offline', lang)}</p>
-            <p className="text-sm text-neutral-500">{t('switchOnlineDesc', lang)}</p>
+            <p className="font-semibold text-white mb-1">{riderT('offline',lang)}</p>
+            <p className="text-sm text-neutral-500">{riderT('switchOnlineDesc',lang)}</p>
           </div>
         )}
 
@@ -384,31 +385,31 @@ export default function RiderDashboardPage() {
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <Wallet className="w-4 h-4 text-brand-400" />
-              <span className="text-xs text-neutral-500">{t('todayEarnings', lang)}</span>
+              <span className="text-xs text-neutral-500">{riderT('todayEarnings',lang)}</span>
             </div>
-            <p className="font-display font-bold text-xl text-white">{formatTZS(metrics.todayEarnings)}</p>
+            <p className="font-display font-bold text-xl text-white">{formatTZS(metrics.todayEarnings,lang)}</p>
           </div>
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <TrendingUp className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs text-neutral-500">{t('weekEarnings', lang)}</span>
+              <span className="text-xs text-neutral-500">{riderT('weekEarnings',lang)}</span>
             </div>
-            <p className="font-display font-bold text-xl text-white">{formatTZS(metrics.weekEarnings)}</p>
+            <p className="font-display font-bold text-xl text-white">{formatTZS(metrics.weekEarnings,lang)}</p>
           </div>
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <Banknote className="w-4 h-4 text-amber-400" />
-              <span className="text-xs text-neutral-500">{t('walletBalance', lang)}</span>
+              <span className="text-xs text-neutral-500">{riderT('walletBalance',lang)}</span>
             </div>
-            <p className="font-display font-bold text-xl text-white">{formatTZS(riderProfile.wallet_balance)}</p>
+            <p className="font-display font-bold text-xl text-white">{formatTZS(riderProfile.wallet_balance,lang)}</p>
           </div>
           <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
             <div className="flex items-center gap-2 mb-2">
               <Star className="w-4 h-4 text-amber-400" />
-              <span className="text-xs text-neutral-500">{t('rating', lang)}</span>
+              <span className="text-xs text-neutral-500">{riderT('rating',lang)}</span>
             </div>
             <p className="font-display font-bold text-xl text-white">{Number(riderProfile.rating_average ?? 0).toFixed(1)}</p>
-            <p className="text-[10px] text-neutral-500">{riderProfile.total_ratings} {t('ratingCount', lang)}</p>
+            <p className="text-[10px] text-neutral-500">{riderProfile.total_ratings} {riderT('ratingCount',lang)}</p>
           </div>
         </div>
 
@@ -416,15 +417,15 @@ export default function RiderDashboardPage() {
         <div className="grid grid-cols-3 gap-3">
           <div className="bg-neutral-900 rounded-xl border border-neutral-800 p-3 text-center">
             <p className="font-display font-bold text-lg text-white">{riderProfile.total_deliveries}</p>
-            <p className="text-[10px] text-neutral-500">{t('totalDeliveries', lang)}</p>
+            <p className="text-[10px] text-neutral-500">{riderT('totalDeliveries',lang)}</p>
           </div>
           <div className="bg-neutral-900 rounded-xl border border-neutral-800 p-3 text-center">
             <p className="font-display font-bold text-lg text-emerald-400">{metrics.completedToday}</p>
-            <p className="text-[10px] text-neutral-500">{t('today', lang)}</p>
+            <p className="text-[10px] text-neutral-500">{riderT('today',lang)}</p>
           </div>
           <div className="bg-neutral-900 rounded-xl border border-neutral-800 p-3 text-center">
             <p className="font-display font-bold text-lg text-brand-400">{metrics.completedWeek}</p>
-            <p className="text-[10px] text-neutral-500">{t('week', lang)}</p>
+            <p className="text-[10px] text-neutral-500">{riderT('week',lang)}</p>
           </div>
         </div>
 

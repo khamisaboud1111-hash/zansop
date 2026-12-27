@@ -1,5 +1,8 @@
 'use client'
 
+import { useLangStore } from '@/store'
+import { sellerCopy, sellerText } from '@/i18n/seller-copy'
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { TrendingUp, TrendingDown, ShoppingBag, Star, DollarSign, Package, Users, Download, Calendar, BarChart2, Activity, Target, Zap, ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -19,7 +22,7 @@ interface OrderItemAnalytics {
   product_id: string
   order_id: string
   order: {buyer_id:string;status:string}
-  product: { name: string; category: { name_sw: string } }
+  product: { name: string; category: { name_sw: string; name_en: string } }
 }
 
 interface PrevOrderItem {
@@ -36,6 +39,7 @@ interface ReviewRow {
 }
 
 export default function SellerAnalyticsPage() {
+  const lang = useLangStore(state => state.lang)
   const supabase = useMemo(() => createClient(), [])
   const { seller, loading: sellerLoading } = useSeller()
 
@@ -72,7 +76,7 @@ export default function SellerAnalyticsPage() {
     const [itemsRes, prevItemsRes, reviewsRes] = await Promise.all([
       supabase
         .from('order_items')
-        .select('order_id,total_price, quantity, created_at, product_id, order:orders!inner(buyer_id,status), product:products(name, category:categories(name_sw))')
+        .select('order_id,total_price, quantity, created_at, product_id, order:orders!inner(buyer_id,status), product:products(name, category:categories(name_sw,name_en))')
         .eq('order.status', 'delivered')
         .eq('seller_id', seller!.id)
         .gte('created_at', since),
@@ -124,7 +128,7 @@ export default function SellerAnalyticsPage() {
     // Category breakdown
     const catMap: Record<string, CategoryBreakdown> = {}
     items.forEach((item: OrderItemAnalytics) => {
-      const cat = item.product?.category?.name_sw ?? 'Nyingine'
+      const cat = item.product?.category ? sellerCopy(lang,item.product.category.name_en,item.product.category.name_sw) : sellerText(lang,"Nyingine")
       if (!catMap[cat]) catMap[cat] = { name: cat, revenue: 0, count: 0, avgPrice: 0 }
       catMap[cat].revenue += item.total_price
       catMap[cat].count += item.quantity
@@ -135,7 +139,7 @@ export default function SellerAnalyticsPage() {
     // Top products
     const prodMap: Record<string, TopProduct> = {}
     items.forEach((item: OrderItemAnalytics) => {
-      const name = item.product?.name ?? 'Unknown'
+      const name = item.product?.name ?? sellerText(lang,"Unknown")
       if (!prodMap[name]) prodMap[name] = { name, revenue: 0, quantity: 0, avgRating: 0 }
       prodMap[name].revenue += item.total_price
       prodMap[name].quantity += item.quantity
@@ -170,19 +174,19 @@ export default function SellerAnalyticsPage() {
       newCustomers: buyerOrders.size-repeatBuyers,
     })
     } catch (err) { console.error('Seller analytics request failed',err); setError(true) } finally { setLoading(false) }
-  }, [supabase, seller, period])
+  }, [supabase, seller, period, lang])
 
   useEffect(() => { load() }, [load])
 
   function exportCSV() {
-    const header = 'Date,Revenue,Orders,Units\n'
+    const header = [sellerCopy(lang,"Date","Tarehe"),sellerCopy(lang,"Revenue","Mapato"),sellerCopy(lang,"Orders","Maagizo"),sellerCopy(lang,"units","vipande")].join(",")+"\n"
     const rows = daily.map(d => `${d.date},${d.revenue},${d.orders},${d.units}`).join('\n')
     const blob = new Blob([header + rows], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url; a.download = `takwimu-${period}.csv`; a.click()
     URL.revokeObjectURL(url)
-    toast.success('CSV imetolewa')
+    toast.success(sellerText(lang,"CSV imetolewa"))
   }
 
   // Fill in missing days for chart continuity
@@ -209,25 +213,25 @@ export default function SellerAnalyticsPage() {
       {/* Header */}
       <div className="flex flex-wrap gap-3 items-center justify-between mb-6">
         <div>
-          <h1 className="font-display font-black text-2xl text-ink-900">Takwimu</h1>
-          <p className="text-sm text-ink-500 mt-0.5">Muhtasari wa biashara yako</p>
+          <h1 className="font-display font-black text-2xl text-ink-900">{sellerText(lang,"Takwimu")}</h1>
+          <p className="text-sm text-ink-500 mt-0.5">{sellerText(lang,"Muhtasari wa biashara yako")}</p>
         </div>
         <div className="flex items-center gap-2">
           <button disabled={loading||error} onClick={exportCSV} className="btn-secondary text-sm gap-1.5">
-            <Download className="w-4 h-4" /> Pakua
+            <Download className="w-4 h-4" /> {sellerText(lang,"Pakua")}
           </button>
           <div className="flex bg-ink-100 rounded-xl p-1 gap-1">
             {(['7d', '30d', '90d'] as const).map(p => (
               <button key={p} aria-pressed={period===p} onClick={() => setPeriod(p)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${period === p ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-700'}`}>
-                {p === '7d' ? '7 siku' : p === '30d' ? '30 siku' : '90 siku'}
+                {p === '7d' ? sellerText(lang,"7 siku") : p === '30d' ? sellerText(lang,"30 siku") : sellerText(lang,"90 siku")}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {error ? <div role="alert" className="card p-5"><p>Imeshindwa kupakia takwimu.</p><button className="btn-secondary mt-3" onClick={load}>Jaribu tena</button></div> : loading ? (
+      {error ? <div role="alert" className="card p-5"><p>{sellerText(lang,"Imeshindwa kupakia takwimu.")}</p><button className="btn-secondary mt-3" onClick={load}>{sellerText(lang,"Jaribu tena")}</button></div> : loading ? (
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[1,2,3,4].map(i => <div key={i} className="card h-24 animate-pulse rounded-2xl" />)}
@@ -239,52 +243,52 @@ export default function SellerAnalyticsPage() {
           {/* Summary Cards with Trends */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
             <StatCard
-              label="Mauzo yaliyofikishwa"
-              value={formatTZS(summary.revenue)}
+              label={sellerText(lang,"Mauzo yaliyofikishwa")}
+              value={formatTZS(summary.revenue,lang)}
               icon={<TrendingUp className="w-5 h-5" />}
               accent="brand"
               trend={{ value: `${Math.abs(revenueChange).toFixed(0)}%`, up: revenueChange >= 0 }}
-              subtitle={summary.prevRevenue > 0 ? `Mwisho: ${formatTZS(summary.prevRevenue)}` : undefined}
+              subtitle={summary.prevRevenue > 0 ? sellerText(lang,"Mwisho:")+" "+formatTZS(summary.prevRevenue,lang) : undefined}
             />
             <StatCard
-              label="Maagizo yaliyofikishwa"
+              label={sellerText(lang,"Maagizo yaliyofikishwa")}
               value={summary.orders}
               icon={<ShoppingBag className="w-5 h-5" />}
               accent="spice"
               trend={{ value: `${Math.abs(ordersChange).toFixed(0)}%`, up: ordersChange >= 0 }}
             />
             <StatCard
-              label="Wastani wa Agizo"
-              value={formatTZS(summary.avgOrder)}
+              label={sellerText(lang,"Wastani wa Agizo")}
+              value={formatTZS(summary.avgOrder,lang)}
               icon={<Target className="w-5 h-5" />}
               accent="green"
-              subtitle={`${summary.units} vipande`}
+              subtitle={String(summary.units)+" "+sellerText(lang,"vipande")}
             />
             <StatCard
-              label="Ukadiriaji"
+              label={sellerText(lang,"Ukadiriaji")}
               value={`${summary.avgRating.toFixed(1)} ★`}
               icon={<Star className="w-5 h-5" />}
               accent="gold"
-              subtitle={`${summary.reviewCount} maoni`}
+              subtitle={String(summary.reviewCount)+" "+sellerText(lang,"maoni")}
             />
           </div>
 
           {/* Secondary Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             <div className="card p-3 rounded-xl text-center">
-              <p className="text-xs text-ink-500 mb-1">Vipande Viliyouzwa</p>
+              <p className="text-xs text-ink-500 mb-1">{sellerText(lang,"Vipande Viliyouzwa")}</p>
               <p className="font-display font-bold text-lg text-ink-900">{summary.units}</p>
             </div>
             <div className="card p-3 rounded-xl text-center">
-              <p className="text-xs text-ink-500 mb-1">Wateja katika kipindi</p>
+              <p className="text-xs text-ink-500 mb-1">{sellerText(lang,"Wateja katika kipindi")}</p>
               <p className="font-display font-bold text-lg text-ink-900">{summary.newCustomers+summary.returningCustomers}</p>
             </div>
             <div className="card p-3 rounded-xl text-center">
-              <p className="text-xs text-ink-500 mb-1">Agizo moja kwa mteja</p>
+              <p className="text-xs text-ink-500 mb-1">{sellerText(lang,"Agizo moja kwa mteja")}</p>
               <p className="font-display font-bold text-lg text-emerald-600">{summary.newCustomers}</p>
             </div>
             <div className="card p-3 rounded-xl text-center">
-              <p className="text-xs text-ink-500 mb-1">Wateja wenye maagizo mengi</p>
+              <p className="text-xs text-ink-500 mb-1">{sellerText(lang,"Wateja wenye maagizo mengi")}</p>
               <p className="font-display font-bold text-lg text-brand-600">{summary.returningCustomers}</p>
             </div>
           </div>
@@ -292,15 +296,15 @@ export default function SellerAnalyticsPage() {
           {/* Revenue Chart */}
           <div className="card p-5 mb-4 rounded-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-ink-800">Mapato kwa Siku</h2>
+              <h2 className="font-semibold text-ink-800">{sellerText(lang,"Mapato kwa Siku")}</h2>
               <div className="flex items-center gap-3 text-xs">
                 <span className="flex items-center gap-1 text-ink-500">
-                  <span className="w-2 h-2 rounded-full bg-brand-400" /> Sasa
+                  <span className="w-2 h-2 rounded-full bg-brand-400" /> {sellerText(lang,"Sasa")}
                 </span>
               </div>
             </div>
             {chartData.length === 0 ? (
-              <p className="text-sm text-ink-400 text-center py-8">Hakuna data katika kipindi hiki</p>
+              <p className="text-sm text-ink-400 text-center py-8">{sellerText(lang,"Hakuna data katika kipindi hiki")}</p>
             ) : (
               <div className="overflow-x-auto">
                 <div className="flex items-end gap-px h-48 min-w-max pb-2 relative">
@@ -315,8 +319,8 @@ export default function SellerAnalyticsPage() {
                         {/* Tooltip */}
                         {isHovered && (
                           <div className="absolute -top-16 bg-ink-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg z-10 whitespace-nowrap">
-                            <p className="font-semibold">{formatTZS(d.revenue)}</p>
-                            <p className="text-ink-300">{d.orders} maagizo &middot; {d.date.slice(5)}</p>
+                            <p className="font-semibold">{formatTZS(d.revenue,lang)}</p>
+                            <p className="text-ink-300">{d.orders} {sellerText(lang,"maagizo")} &middot; {d.date.slice(5)}</p>
                             <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 rotate-45 w-2 h-2 bg-ink-900" />
                           </div>
                         )}
@@ -339,8 +343,8 @@ export default function SellerAnalyticsPage() {
                 </div>
                 {/* Y-axis labels */}
                 <div className="flex justify-between text-[10px] text-ink-400 mt-1 px-1">
-                  <span>{formatTZS(0)}</span>
-                  <span>{formatTZS(maxRevenue)}</span>
+                  <span>{formatTZS(0,lang)}</span>
+                  <span>{formatTZS(maxRevenue,lang)}</span>
                 </div>
               </div>
             )}
@@ -350,7 +354,7 @@ export default function SellerAnalyticsPage() {
             {/* Category Breakdown */}
             {categories.length > 0 && (
               <div className="card p-5 rounded-2xl">
-                <h2 className="font-semibold text-ink-800 mb-4">Mapato kwa Aina</h2>
+                <h2 className="font-semibold text-ink-800 mb-4">{sellerText(lang,"Mapato kwa Aina")}</h2>
                 <div className="space-y-3">
                   {categories.slice(0, 6).map((cat, i) => {
                     const pct = Math.round((cat.revenue / summary.revenue) * 100)
@@ -362,7 +366,7 @@ export default function SellerAnalyticsPage() {
                             <span className={`w-2 h-2 rounded-full ${colors[i % colors.length]}`} />
                             <span className="font-medium text-ink-700">{cat.name}</span>
                           </div>
-                          <span className="text-ink-500 text-xs">{formatTZS(cat.revenue)} ({pct}%)</span>
+                          <span className="text-ink-500 text-xs">{formatTZS(cat.revenue,lang)} ({pct}%)</span>
                         </div>
                         <div className="h-2 bg-ink-100 rounded-full overflow-hidden">
                           <div className={`h-full rounded-full transition-all ${colors[i % colors.length]}`} style={{ width: `${pct}%` }} />
@@ -377,7 +381,7 @@ export default function SellerAnalyticsPage() {
             {/* Top Products */}
             {topProducts.length > 0 && (
               <div className="card p-5 rounded-2xl">
-                <h2 className="font-semibold text-ink-800 mb-4">Bidhaa Bora</h2>
+                <h2 className="font-semibold text-ink-800 mb-4">{sellerText(lang,"Bidhaa Bora")}</h2>
                 <div className="space-y-3">
                   {topProducts.map((prod, i) => (
                     <div key={prod.name} className="flex items-center gap-3">
@@ -386,7 +390,7 @@ export default function SellerAnalyticsPage() {
                       </span>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-ink-800 truncate">{prod.name}</p>
-                        <p className="text-xs text-ink-500">{prod.quantity} vilivyouzwa &middot; {formatTZS(prod.revenue)}</p>
+                        <p className="text-xs text-ink-500">{prod.quantity} {sellerText(lang,"vilivyouzwa")} &middot; {formatTZS(prod.revenue,lang)}</p>
                       </div>
                     </div>
                   ))}
@@ -398,7 +402,7 @@ export default function SellerAnalyticsPage() {
           {/* Daily Orders Trend */}
           {chartData.length > 0 && (
             <div className="card p-5 rounded-2xl">
-              <h2 className="font-semibold text-ink-800 mb-4">Maagizo kwa Siku</h2>
+              <h2 className="font-semibold text-ink-800 mb-4">{sellerText(lang,"Maagizo kwa Siku")}</h2>
               <div className="overflow-x-auto">
                 <div className="flex items-end gap-px h-24 min-w-max pb-2">
                   {chartData.map(d => {
@@ -411,7 +415,7 @@ export default function SellerAnalyticsPage() {
                           <div
                             style={{ height: `${Math.max(height, 2)}%` }}
                             className="w-full bg-spice-300 hover:bg-spice-400 rounded-t transition-colors cursor-pointer"
-                            title={`${d.date}: ${d.orders} maagizo`}
+                            title={d.date+": "+d.orders+" "+sellerText(lang,"maagizo")}
                           />
                         </div>
                       </div>

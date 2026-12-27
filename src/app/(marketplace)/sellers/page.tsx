@@ -1,5 +1,8 @@
 'use client';
 
+import { categoryLabel } from '@/i18n/category-label'
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
+
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useRef, useState, useEffect, useMemo } from 'react';
 import { SlidersHorizontal, X, Search, TrendingUp, Store, MapPin, Star, Truck, Shield } from 'lucide-react';
@@ -84,54 +87,54 @@ export default function SellersPage() {
       <div className="page-container py-4 sm:py-6">
         <div className="mb-6">
           <h1 className="font-display font-semibold text-2xl sm:text-3xl text-ink-900 dark:text-white mb-2">
-            {lang === 'sw' ? 'Wauzaji Wote' : 'All Sellers'}
+            {marketplaceCopy(lang,"All Sellers","Wauzaji wote")}
           </h1>
           <p className="text-ink-500 dark:text-ink-400">
-            {lang === 'sw' ? 'Vinjari maduka yaliyokubaliwa kwenye Zanshop' : 'Browse approved shops on Zanshop'}
+            {marketplaceCopy(lang,"Browse approved shops on Zanshop","Vinjari maduka yaliyoidhinishwa kwenye Zanshop")}
           </p>
         </div>
 
         <div className="flex items-center gap-3 mb-4 relative" ref={searchWrapRef}>
           <form onSubmit={(e) => { e.preventDefault(); runSearch(inputValue) }} className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-400 dark:text-ink-500 z-10" />
-            <input name="q" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onFocus={() => setSuggestOpen(true)} placeholder={lang === 'sw' ? 'Tafuta duka...' : 'Search sellers...'} className="input pl-9 w-full" autoComplete="off" />
+            <input name="q" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onFocus={() => setSuggestOpen(true)} placeholder={marketplaceCopy(lang,"Search sellers...","Tafuta duka...")} className="input pl-9 w-full" autoComplete="off" />
             {inputValue && <button type="button" onClick={() => { setInputValue(''); setParam('q', null) }} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 dark:text-ink-500 hover:text-ink-600 dark:hover:text-ink-300"><X className="w-4 h-4" /></button>}
           </form>
           <button onClick={() => setFiltersOpen(!filtersOpen)} className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors ${filtersOpen ? 'bg-brand-500 text-white border-brand-500' : 'bg-white dark:bg-ink-900 border-ink-200 dark:border-ink-700 text-ink-700 dark:text-ink-200 hover:border-brand-300'}`}>
             <SlidersHorizontal className="w-4 h-4" />
-            <span className="inline">{lang === 'sw' ? 'Vichujio' : 'Filters'}</span>
+            <span className="inline">{marketplaceCopy(lang,"Filters","Vichujio")}</span>
           </button>
         </div>
 
-        {hasFilters && <div className="flex flex-wrap gap-2 mb-4"><button onClick={clearAll} className="text-xs text-red-500 dark:text-red-400 font-medium hover:underline px-1">{lang === 'sw' ? 'Futa chujio zote' : 'Clear all filters'}</button></div>}
+        {hasFilters && <div className="flex flex-wrap gap-2 mb-4"><button onClick={clearAll} className="text-xs text-red-500 dark:text-red-400 font-medium hover:underline px-1">{marketplaceCopy(lang,"Clear all filters","Futa chujio zote")}</button></div>}
 
         {filtersOpen && (
           <div className="card dark:bg-ink-900 dark:border-ink-800 p-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-up">
             <div>
-              <p className="text-xs font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide mb-2">{lang === 'sw' ? 'Aina' : 'Category'}</p>
+              <p className="text-xs font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide mb-2">{marketplaceCopy(lang,"Category","Aina")}</p>
               <div className="flex flex-wrap gap-1.5">
-                {categories.map((cat) => <button key={cat.id} onClick={() => setParam('category', category === cat.slug ? null : cat.slug)} className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${category === cat.slug ? 'bg-brand-500 text-white border-brand-500' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{lang==='sw'?cat.name_sw:cat.name_en}</button>)}
+                {categories.map((cat) => <button key={cat.id} onClick={() => setParam('category', category === cat.slug ? null : cat.slug)} className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${category === cat.slug ? 'bg-brand-500 text-white border-brand-500' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{categoryLabel(cat,lang)}</button>)}
               </div>
             </div>
             <div>
-              <p className="text-xs font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide mb-2">{lang === 'sw' ? 'Panga kwa' : 'Sort by'}</p>
+              <p className="text-xs font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide mb-2">{marketplaceCopy(lang,"Sort by","Panga kwa")}</p>
               <div className="flex flex-col gap-1.5">
-                {[['rating', lang === 'sw' ? 'Rating: Juu' : 'Rating: High'], ['sales', lang === 'sw' ? 'Mauzo: Zaidi' : 'Most Sales'], ['newest', lang === 'sw' ? 'Mpya zaidi' : 'Newest']].map(([v, label]) => <button key={v} onClick={() => setParam('sort', v)} className={`text-xs text-left px-3 py-1.5 rounded-lg border transition-colors ${sort === v ? 'bg-brand-50 dark:bg-brand-500/15 border-brand-400 text-brand-700 dark:text-brand-300 font-semibold' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{label}</button>)}
+                {[['rating', marketplaceCopy(lang,"Rating: High","Tathmini: ya juu")], ['sales', marketplaceCopy(lang,"Most Sales","Mauzo mengi zaidi")], ['newest', marketplaceCopy(lang,"Newest","Mpya zaidi")]].map(([v, label]) => <button key={v} onClick={() => setParam('sort', v)} className={`text-xs text-left px-3 py-1.5 rounded-lg border transition-colors ${sort === v ? 'bg-brand-50 dark:bg-brand-500/15 border-brand-400 text-brand-700 dark:text-brand-300 font-semibold' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{label}</button>)}
               </div>
             </div>
           </div>
         )}
         
         <div className="flex items-center justify-between mb-4">
-          <p className="text-sm text-ink-500 dark:text-ink-400">{loading ? 'Inapakia...' : `${lang === 'sw' ? 'Wauzaji' : 'Sellers'} ${count.toLocaleString()}`}</p>
+          <p className="text-sm text-ink-500 dark:text-ink-400">{loading ? 'Inapakia...' : `${marketplaceCopy(lang,"Sellers","Wauzaji")} ${count.toLocaleString()}`}</p>
         </div>
 
         {loading ? (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: 6 }).map((_, i) => <SellerCardSkeleton key={i} />)}
           </div>
-        ) : error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p>{lang==='sw'?'Maduka hayajapakia':'Unable to load stores'}</p><button onClick={refetch} className="btn-primary mt-3">{lang==='sw'?'Jaribu tena':'Retry'}</button></div>) : sellers.length === 0 ? (
-          <EmptyState icon={<Store className="w-10 h-10" />} title={lang === 'sw' ? 'Hakuna wauzaji waliyopatikana' : 'No sellers found'} description={q ? `${lang === 'sw' ? 'Hakuna matokeo kwa' : 'No results for'} "${q}"` : lang === 'sw' ? 'Jaribu kubadilisha vichujio' : 'Try adjusting your filters'} />
+        ) : error ? (<div role="alert" className="rounded-xl border border-border bg-card p-6 text-center"><p>{marketplaceCopy(lang,"Unable to load stores","Imeshindikana kupakia maduka")}</p><button onClick={refetch} className="btn-primary mt-3">{marketplaceCopy(lang,"Retry","Jaribu tena")}</button></div>) : sellers.length === 0 ? (
+          <EmptyState icon={<Store className="w-10 h-10" />} title={marketplaceCopy(lang,"No sellers found","Hakuna wauzaji waliopatikana")} description={q ? `${marketplaceCopy(lang,"No results for","Hakuna matokeo kwa")} "${q}"` : marketplaceCopy(lang,"Try adjusting your filters","Jaribu kubadilisha vichujio")} />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {sellers.map((s) => <SellerCard key={s.id} seller={s} />)}
@@ -140,9 +143,9 @@ export default function SellersPage() {
 
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 mt-8">
-            <button onClick={() => setParam('page', String(page - 1))} disabled={page <= 1} className="btn-secondary py-2 px-3 text-sm disabled:opacity-40">← {lang === 'sw' ? 'Nyuma' : 'Prev'}</button>
-            <span className="text-sm text-ink-600 dark:text-ink-300 px-2">{lang === 'sw' ? 'Ukurasa' : 'Page'} {page} / {totalPages}</span>
-            <button onClick={() => setParam('page', String(page + 1))} disabled={page >= totalPages} className="btn-secondary py-2 px-3 text-sm disabled:opacity-40">{lang === 'sw' ? 'Mbele' : 'Next'} →</button>
+            <button onClick={() => setParam('page', String(page - 1))} disabled={page <= 1} className="btn-secondary py-2 px-3 text-sm disabled:opacity-40">← {marketplaceCopy(lang,"Prev","Nyuma")}</button>
+            <span className="text-sm text-ink-600 dark:text-ink-300 px-2">{marketplaceCopy(lang,"Page","Ukurasa")} {page} / {totalPages}</span>
+            <button onClick={() => setParam('page', String(page + 1))} disabled={page >= totalPages} className="btn-secondary py-2 px-3 text-sm disabled:opacity-40">{marketplaceCopy(lang,"Next","Mbele")} →</button>
           </div>
         )}
       </div>

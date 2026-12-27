@@ -24,4 +24,14 @@ describe('welcome account access', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/onboarding?mode=signin')
     expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/onboarding?mode=signup')
   })
+  it.each([
+    ['fr','Se connecter','Créer un compte','Parcourir sans compte'],
+    ['ar','تسجيل الدخول','إنشاء حساب','تصفح دون حساب'],
+  ])('localizes the %s welcome choices without changing their destinations',(lang,signin,signup,guest)=>{
+    language.value=lang
+    render(<WelcomePage />)
+    expect(screen.getByRole('link',{name:signin})).toHaveAttribute('href','/onboarding?mode=signin')
+    expect(screen.getByRole('link',{name:signup})).toHaveAttribute('href','/onboarding?mode=signup')
+    expect(screen.getByRole('link',{name:guest})).toHaveAttribute('href','/?browse=1')
+  })
 })

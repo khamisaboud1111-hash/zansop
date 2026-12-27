@@ -1,3 +1,5 @@
+import { cookies } from 'next/headers'
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import type { Metadata } from 'next'
 import FullPageMap from '@/components/home/FullPageMap'
 import { createServerClient } from '@/lib/supabase/server'
@@ -5,9 +7,13 @@ import type { SellerPin } from '@/components/home/LeafletMarketplaceMap'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Ramani ya Soko',
-  description: 'Tafuta maduka yaliyothibitishwa kwenye ramani halisi ya Zanzibar.',
+export function generateMetadata(): Metadata {
+  const preferred=cookies().get('lang')?.value
+  const lang=preferred==='en'||preferred==='fr'||preferred==='ar'?preferred:'sw'
+  return {
+    title:marketplaceCopy(lang,'Marketplace map','Ramani ya soko'),
+    description:marketplaceCopy(lang,'Find approved stores across Zanzibar','Tafuta maduka yaliyoidhinishwa kote Zanzibar'),
+  }
 }
 
 async function getSellerPins(): Promise<SellerPin[]> {

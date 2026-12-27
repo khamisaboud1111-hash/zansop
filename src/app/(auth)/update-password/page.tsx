@@ -1,5 +1,7 @@
 'use client'
 
+import { authT, type AuthCopyKey } from '@/i18n/auth-copy'
+
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -10,15 +12,15 @@ import { AuthAction, InlineAuthError, PasswordField, secondaryClass } from '@/co
 import { PageLoader } from '@/components/ui'
 
 function UpdatePasswordForm(){
-  const sw=useLangStore(s=>s.lang)==='sw'
+  const lang = useLangStore(s=>s.lang)
   const redirect=safeReturnPath(useSearchParams().get('redirect'))
   const router=useRouter()
   const [password,setPassword]=useState('')
   const [confirm,setConfirm]=useState('')
   const [loading,setLoading]=useState(false)
-  const [problem,setProblem]=useState('')
+  const [problem,setProblem]=useState<AuthCopyKey | ''>('')
   const [ready,setReady]=useState<'checking'|'valid'|'invalid'>('checking')
-  const [confirmError,setConfirmError]=useState('')
+  const [confirmError,setConfirmError]=useState<AuthCopyKey | ''>('')
   const busy=useRef(false)
   useEffect(()=>{
     let live=true
@@ -35,32 +37,32 @@ function UpdatePasswordForm(){
     e.preventDefault()
     if(busy.current || password.length<8)return
     setConfirmError('');setProblem('')
-    if(password!==confirm){setConfirmError(sw?'Nywila hazifanani.':'Passwords do not match.');return}
+    if(password!==confirm){setConfirmError('mismatch');return}
     busy.current=true;setLoading(true)
     try{
       const supabase=createClient()
       const {data,error}=await supabase.auth.updateUser({password})
-      if(error||!data.user){setProblem(sw?'Nywila haikubadilishwa. Omba kiungo kipya ikiwa kimeisha.':'Password could not be changed. Request another link if it has expired.');return}
+      if(error||!data.user){setProblem('changePasswordFailed');return}
       const {data:profile}=await supabase.from('profiles').select('role').eq('id',data.user.id).maybeSingle()
       setPassword('');setConfirm('')
       router.replace(profile&&isAccountRole(profile.role)?accountDestination(profile.role,redirect):'/')
       router.refresh()
-    }catch{setProblem(sw?'Hitilafu ya mtandao. Jaribu tena.':'A network error occurred. Please try again.')}
+    }catch{setProblem('resetNetworkError')}
     finally{busy.current=false;setLoading(false)}
   }
-  if(ready==='checking')return <p role="status" className="text-sm text-muted-foreground">{sw?'Inakagua kiungo…':'Checking your link…'}</p>
+  if(ready==='checking')return <p role="status" className="text-sm text-muted-foreground">{authT(lang,'checkingLink')}</p>
   if(ready==='invalid')return <div className="space-y-4">
-    <h1 className="text-3xl font-semibold">{sw?'Kiungo hakifanyi kazi.':'This link is no longer valid.'}</h1>
-    <p className="text-sm text-muted-foreground">{sw?'Omba kiungo kipya cha nywila au ingia tena.':'Request a new reset link or sign in again.'}</p>
-    <Link className={secondaryClass+' w-full'} href={'/forgot-password'+(redirect?'?redirect='+encodeURIComponent(redirect):'')}>{sw?'Omba kiungo kipya':'Request a new link'}</Link>
-    <Link className="block text-center text-sm font-semibold text-teal-700 dark:text-teal-300 hover:underline" href={onboardingHref('signin',{redirect})}>{sw?'Ingia':'Sign in'}</Link>
+    <h1 className="text-3xl font-semibold">{authT(lang,'expiredLink')}</h1>
+    <p className="text-sm text-muted-foreground">{authT(lang,'requestResetLink')}</p>
+    <Link className={secondaryClass+' w-full'} href={'/forgot-password'+(redirect?'?redirect='+encodeURIComponent(redirect):'')}>{authT(lang,'requestNewLink')}</Link>
+    <Link className="block text-center text-sm font-semibold text-teal-700 dark:text-teal-300 hover:underline" href={onboardingHref('signin',{redirect})}>{authT(lang,'signIn')}</Link>
   </div>
-  return <div className="space-y-5"><div><h1 className="text-3xl font-semibold">{sw?'Weka nywila mpya.':'Set a new password.'}</h1><p className="mt-2 text-sm text-muted-foreground">{sw?'Tumia herufi 8 au zaidi.':'Use at least 8 characters.'}</p></div>
+  return <div className="space-y-5"><div><h1 className="text-3xl font-semibold">{authT(lang,'newPasswordTitle')}</h1><p className="mt-2 text-sm text-muted-foreground">{authT(lang,'minimumPassword')}</p></div>
     <form onSubmit={handleSubmit} className="space-y-4">
-      {problem&&<InlineAuthError>{problem}</InlineAuthError>}
-      <PasswordField id="new-password" label={sw?'Nywila mpya':'New password'} sw={sw} autoComplete="new-password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} disabled={loading} required/>
-      <PasswordField id="confirm-password" label={sw?'Thibitisha nywila':'Confirm password'} sw={sw} autoComplete="new-password" minLength={8} value={confirm} onChange={e=>setConfirm(e.target.value)} error={confirmError} disabled={loading} required/>
-      <AuthAction type="submit" loading={loading}>{loading?(sw?'Inasasisha…':'Updating…'):(sw?'Sasisha nywila':'Update password')}</AuthAction>
+      {problem&&<InlineAuthError>{problem && authT(lang,problem)}</InlineAuthError>}
+      <PasswordField id="new-password" label={authT(lang,'newPassword')} lang={lang} autoComplete="new-password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)} disabled={loading} required/>
+      <PasswordField id="confirm-password" label={authT(lang,'confirmPassword')} lang={lang} autoComplete="new-password" minLength={8} value={confirm} onChange={e=>setConfirm(e.target.value)} error={confirmError && authT(lang,confirmError)} disabled={loading} required/>
+      <AuthAction type="submit" loading={loading}>{loading?(authT(lang,'updating')):(authT(lang,'updatePassword'))}</AuthAction>
     </form>
   </div>
 }

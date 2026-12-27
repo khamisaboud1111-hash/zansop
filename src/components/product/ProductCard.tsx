@@ -1,4 +1,6 @@
 'use client'
+
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import Link from 'next/link'
 import Image from 'next/image'
 import { BadgeCheck, Heart, Package, ShoppingCart, Star, Check } from 'lucide-react'
@@ -63,7 +65,7 @@ export default function ProductCard({
         )}
         {product.delivery_available === false && inStock && (
           <span className="absolute bottom-2 left-2 rounded-lg bg-card px-2 py-1 text-xs font-semibold">
-            {lang === 'sw' ? 'Hakuna usafirishaji' : 'Delivery unavailable'}
+            {marketplaceCopy(lang,"Delivery unavailable","Hakuna usafirishaji")}
           </span>
         )}
         {!inStock && (

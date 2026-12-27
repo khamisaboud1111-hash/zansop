@@ -1,5 +1,7 @@
 "use client"
 
+import { useLangStore } from '@/store'
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import * as React from "react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { cva, type VariantProps } from "class-variance-authority"
@@ -66,7 +68,7 @@ const SheetContent = React.forwardRef<
     >
       <SheetPrimitive.Close className="absolute right-3 top-3 grid size-11 place-items-center rounded-full opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
+        <span className="sr-only"><LocalizedClose /></span>
       </SheetPrimitive.Close>
       {children}
     </SheetPrimitive.Content>
@@ -139,3 +141,5 @@ export {
   SheetDescription,
 }
 
+
+function LocalizedClose(){const lang=useLangStore(s=>s.lang);return <>{marketplaceCopy(lang,"Close","Funga")}</>}

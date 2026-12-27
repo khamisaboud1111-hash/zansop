@@ -1,4 +1,6 @@
 'use client'
+
+import { marketplaceCopy } from '@/i18n/marketplace-copy'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -81,7 +83,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
           <BrandLogo href="/" size="md" />
           <div className="hidden sm:flex items-center gap-2 text-sm font-semibold text-muted-foreground">
             <ShoppingBag className="size-4" />
-            {sw ? 'Thibitisha agizo' : 'Confirm order'}
+            {marketplaceCopy(lang,"Confirm order","Thibitisha agizo")}
           </div>
           <LanguageSwitcher variant="icon" />
         </div>
@@ -100,8 +102,8 @@ export default function Navbar(_props: { categories?: Category[] }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label={sw ? 'Tafuta bidhaa' : 'Search products'}
-            placeholder={sw ? 'Tafuta bidhaa au @duka' : 'Search products or @store'}
+            aria-label={marketplaceCopy(lang,"Search products","Tafuta bidhaa")}
+            placeholder={marketplaceCopy(lang,"Search products or @store","Tafuta bidhaa au @duka")}
             className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
           <button
@@ -109,7 +111,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
             className="grid h-9 w-9 -mr-2 place-items-center rounded-full bg-[#09493f] text-white"
           >
             <ArrowRight className="size-4" />
-            <span className="sr-only">{sw ? 'Tafuta' : 'Search'}</span>
+            <span className="sr-only">{marketplaceCopy(lang,"Search","Tafuta")}</span>
           </button>
         </form>
         <div className="ms-auto flex shrink-0 items-center sm:gap-1">
@@ -118,13 +120,13 @@ export default function Navbar(_props: { categories?: Category[] }) {
             href="/sellers"
           >
             <Store className="size-4" />
-            {sw ? 'Maduka' : 'Stores'}
+            {marketplaceCopy(lang,"Stores","Maduka")}
           </Link>
           <div>
             <LanguageSwitcher variant="icon" />
           </div>
           <button
-            aria-label={sw ? 'Badili mwonekano' : 'Toggle theme'}
+            aria-label={marketplaceCopy(lang,"Toggle theme","Badili mwonekano")}
             onClick={toggleTheme}
             className={cn(iconClass, 'hidden lg:inline-flex')}
           >
@@ -197,17 +199,17 @@ export default function Navbar(_props: { categories?: Category[] }) {
                 </DropdownMenuItem>
                 {isSeller && (
                   <DropdownMenuItem asChild>
-                    <Link href="/seller/dashboard">{sw ? 'Dashibodi ya muuzaji' : 'Seller dashboard'}</Link>
+                    <Link href="/seller/dashboard">{marketplaceCopy(lang,"Seller dashboard","Dashibodi ya muuzaji")}</Link>
                   </DropdownMenuItem>
                 )}
                 {profile.role === 'rider' && (
                   <DropdownMenuItem asChild>
-                    <Link href="/rider/dashboard">{sw ? 'Dashibodi ya dereva' : 'Rider dashboard'}</Link>
+                    <Link href="/rider/dashboard">{marketplaceCopy(lang,"Rider dashboard","Dashibodi ya dereva")}</Link>
                   </DropdownMenuItem>
                 )}
                 {isAdmin && (
                   <DropdownMenuItem asChild>
-                    <Link href="/admin/dashboard">Admin dashboard</Link>
+                    <Link href="/admin/dashboard">{t("adminDashboard",lang)}</Link>
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem asChild>
@@ -229,7 +231,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
               className="inline-flex min-h-10 items-center gap-1 rounded-full bg-muted px-2.5 text-sm font-semibold text-foreground hover:bg-muted"
             >
               <UserRound className="hidden sm:block size-4" />
-              <span>{sw ? 'Ingia' : 'Sign in'}</span>
+              <span>{marketplaceCopy(lang,"Sign in","Ingia")}</span>
             </Link>
           )}
         </div>
