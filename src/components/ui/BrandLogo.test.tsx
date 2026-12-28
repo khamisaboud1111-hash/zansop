@@ -9,11 +9,12 @@ describe('Zanshop brand lockup', () => {
     expect(screen.getByRole('img', { name: 'Zanshop' })).toHaveAttribute('viewBox', '0 0 302 64')
     expect(container.querySelectorAll('.brand-wordmark path')).toHaveLength(7)
     expect(container.querySelector('.brand-handle')).not.toBeNull()
+    expect(container.querySelector('.brand-z')).toBeNull()
   })
   it('isolates the glass gradient IDs when two animated brand marks coexist', () => {
     const { container } = render(<><BrandLogo animated/><BrandLogo animated/></>)
     const paints = [...container.querySelectorAll('linearGradient')].map(gradient => gradient.id)
-    expect(paints).toHaveLength(10)
+    expect(paints).toHaveLength(8)
     expect(new Set(paints).size).toBe(paints.length)
     for (const rect of container.querySelectorAll('.brand-icon-bg > path:first-child')) {
       expect(paints).toContain(rect.getAttribute('fill')?.slice(5, -1))

@@ -20,25 +20,24 @@ export function AnimatedBrandLogo({ className, layout = 'horizontal' }: {
       className={cn('brand-arrival w-auto shrink-0', stacked && 'brand-launch', className)}
     >
       <defs>
-<linearGradient id={gradientId+"-base"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#86DDFF"/><stop offset=".28" stopColor="#278FE4"/><stop offset=".66" stopColor="#1268C6"/><stop offset="1" stopColor="#073476"/></linearGradient>
+<linearGradient id={gradientId+"-base"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#B7EDFF"/><stop offset=".24" stopColor="#55B6ED"/><stop offset=".57" stopColor="#217DCE"/><stop offset="1" stopColor="#10458D"/></linearGradient>
 <linearGradient id={gradientId+"-rim"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#CFF5FF"/><stop offset=".5" stopColor="#79C5FF"/><stop offset="1" stopColor="#1458A6"/></linearGradient>
 <linearGradient id={gradientId+"-shine"} x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#FFFFFF" stopOpacity=".6"/><stop offset=".65" stopColor="#FFFFFF" stopOpacity=".08"/><stop offset="1" stopColor="#FFFFFF" stopOpacity="0"/></linearGradient>
 <linearGradient id={gradientId+"-handle"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#F8FDFF"/><stop offset=".62" stopColor="#D7F0FF"/><stop offset="1" stopColor="#77BCF9"/></linearGradient>
-<linearGradient id={gradientId+"-z"} x1="0" y1="0" x2=".5" y2="1"><stop stopColor="#FFFFFF"/><stop offset="1" stopColor="#E6F5FF"/></linearGradient>
 </defs>
       <g transform={stacked ? "translate(76 2) scale(1.3125)" : undefined}>
         <g className="brand-icon-bg">
 <path d="M13 18H51Q54 18 54.7 21L59 53Q60 61 52 61H12Q4 61 5 53L9.3 21Q10 18 13 18Z" fill={paint("base")} stroke={paint("rim")} strokeWidth="1.2"/>
-<path d="M14 19.5H50Q53 19.5 53.5 23L54.8 33C38 29 21 36 8.7 40L10.9 23Q11.3 19.5 14 19.5Z" fill={paint("shine")}/>
+<path d="M14 19.5H50Q53 19.5 53.5 23L54.8 33C38 27 22 34 8.7 43L10.9 23Q11.3 19.5 14 19.5Z" fill={paint("shine")}/>
 <path d="M8 51Q7 58 13 58.5H51Q57 58 56 51" fill="none" stroke="#C3EBFF" strokeOpacity=".48" strokeWidth=".9" strokeLinecap="round"/>
-<circle cx="22" cy="24" r="2.7" fill="#0B59B0" stroke="#B8E6FF" strokeWidth=".65"/>
+<path d="M14 26L10.5 51Q10 56 16 56" fill="none" stroke="#E4F9FF" strokeOpacity=".5" strokeWidth=".9" strokeLinecap="round"/><path d="M50 26L53.5 51Q54 56 48 56" fill="none" stroke="#073D84" strokeOpacity=".22" strokeWidth="1.2" strokeLinecap="round"/><circle cx="22" cy="24" r="2.7" fill="#0B59B0" stroke="#B8E6FF" strokeWidth=".65"/>
 <circle cx="42" cy="24" r="2.7" fill="#0B59B0" stroke="#B8E6FF" strokeWidth=".65"/>
 </g>
 <g className="brand-handle" fill="none" strokeLinecap="round">
 <path d="M22 24V14C22 7.4 26.1 3.5 32 3.5S42 7.4 42 14V24" stroke="#1462B1" strokeWidth="5.3"/>
 <path d="M22 24V14C22 7.4 26.1 3.5 32 3.5S42 7.4 42 14V24" stroke={paint("handle")} strokeWidth="3.25"/>
 </g>
-<path className="brand-z" d="M22 32H42Q43 32 43 33V36L29 50H42Q43 50 43 51V54Q43 55 42 55H22Q21 55 21 54V51L35 37H22Q21 37 21 36V33Q21 32 22 32Z" fill={paint("z")}/>
+
       </g>
       <g transform={stacked ? "translate(-72 87)" : undefined}>
         <g className={cn("brand-wordmark", stacked ? "fill-[#B9E4FA]" : "fill-[#075985] dark:fill-[#BAE6FD]")}>
