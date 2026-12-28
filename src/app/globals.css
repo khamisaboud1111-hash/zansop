@@ -368,7 +368,7 @@ html:not([data-hydrated]) [data-reveal] {
 /* Welcome only: lift the bag, ride A to B, confirm delivery, then rise.
    Direct login/deep links remain immediate; no timers or animation library. */
 .welcome-shell {
-  --welcome-stage-height: clamp(216px, 31svh, 266px);
+  --welcome-stage-height: clamp(224px, 32svh, 278px);
   --welcome-lift: 600ms;
   --welcome-ride: 1450ms;
   --welcome-arrival: calc(var(--welcome-lift) + var(--welcome-ride));
@@ -376,7 +376,7 @@ html:not([data-hydrated]) [data-reveal] {
   --welcome-dock: 420ms;
   --welcome-center-x: 0px;
   --welcome-center-y: calc(50svh - var(--welcome-stage-height) / 2);
-  --welcome-hero-scale: 1;
+  --welcome-hero-scale: 1.06;
   background: radial-gradient(ellipse at 50% 36%, #1d5b90 0%, #102d51 37%, #071a32 80%);
 }
 .welcome-stage { height: var(--welcome-stage-height); }
@@ -399,7 +399,7 @@ html:not([data-hydrated]) [data-reveal] {
   font-family: var(--font-display), system-ui, sans-serif;
 }
 /* Final pose is also the static reduced-motion / no-animation state. */
-.journey-rider { transform: translate(334px,112px); }
+.journey-rider { transform: translate(312.2px,170.08px); }
 .journey-bag { transform: translate(0,0); }
 .journey-wheel, .journey-arrival { transform-box: fill-box; transform-origin: center; }
 @keyframes journey-lift {
@@ -410,12 +410,17 @@ html:not([data-hydrated]) [data-reveal] {
 /* Waypoints share the exact coordinates and proportional distances of the map route.
    A continuous linear interpolation keeps the scooter aligned with the drawn progress. */
 @keyframes journey-ride {
-  0% { transform: translate(68px,190px); }
-  19% { transform: translate(126px,190px); }
-  33.4% { transform: translate(150px,153px); }
-  52.3% { transform: translate(208px,153px); }
-  68.7% { transform: translate(238px,112px); }
-  100% { transform: translate(334px,112px); }
+  0% { transform: translate(75.26px,93.54px); }
+  10.99% { transform: translate(99.99px,111.33px); }
+  26.30% { transform: translate(142.4px,110.67px); }
+  28.59% { transform: translate(147.86px,113.89px); }
+  32.60% { transform: translate(148.26px,125px); }
+  44.41% { transform: translate(180.5px,119.5px); }
+  49.02% { transform: translate(182.8px,132.08px); }
+  54.04% { transform: translate(196px,136.4px); }
+  73.10% { transform: translate(248.01px,145.69px); }
+  87.04% { transform: translate(276.34px,171.93px); }
+  100% { transform: translate(312.2px,170.08px); }
 }
 @keyframes journey-wheel-turn { from { transform: rotate(0); } to { transform: rotate(720deg); } }
 @keyframes journey-route { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
