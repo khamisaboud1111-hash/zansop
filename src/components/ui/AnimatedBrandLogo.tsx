@@ -12,9 +12,9 @@ export function AnimatedBrandLogo({ className, layout = 'horizontal' }: {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox={stacked ? "0 0 236 154" : "0 0 302 64"}
+      viewBox={stacked ? "0 0 236 174" : "0 0 302 64"}
       width={stacked ? 236 : 302}
-      height={stacked ? 154 : 64}
+      height={stacked ? 174 : 64}
       role="img"
       aria-label="Zanshop"
       className={cn('brand-arrival w-auto shrink-0', stacked && 'brand-launch', className)}
@@ -25,8 +25,9 @@ export function AnimatedBrandLogo({ className, layout = 'horizontal' }: {
 <linearGradient id={gradientId+"-shine"} x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#FFFFFF" stopOpacity=".6"/><stop offset=".65" stopColor="#FFFFFF" stopOpacity=".08"/><stop offset="1" stopColor="#FFFFFF" stopOpacity="0"/></linearGradient>
 <linearGradient id={gradientId+"-handle"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#F8FDFF"/><stop offset=".62" stopColor="#D7F0FF"/><stop offset="1" stopColor="#77BCF9"/></linearGradient>
 </defs>
-      <g transform={stacked ? "translate(76 2) scale(1.3125)" : undefined}>
+      <g transform={stacked ? "translate(67 1) scale(1.59)" : undefined}>
         <g className="brand-bag-turn">
+          {stacked ? <image className="brand-bag-photo" href="/zanshop-bag-photo.webp" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid meet" /> : <>
         <g className="brand-icon-bg">
 <path d="M13 18H51Q54 18 54.7 21L59 53Q60 61 52 61H12Q4 61 5 53L9.3 21Q10 18 13 18Z" fill={paint("base")} stroke={paint("rim")} strokeWidth="1.2"/>
 <path d="M14 19.5H50Q53 19.5 53.5 23L54.8 33C38 27 22 34 8.7 43L10.9 23Q11.3 19.5 14 19.5Z" fill={paint("shine")}/>
@@ -38,9 +39,10 @@ export function AnimatedBrandLogo({ className, layout = 'horizontal' }: {
 <path d="M22 24V14C22 7.4 26.1 3.5 32 3.5S42 7.4 42 14V24" stroke="#1462B1" strokeWidth="5.3"/>
 <path d="M22 24V14C22 7.4 26.1 3.5 32 3.5S42 7.4 42 14V24" stroke={paint("handle")} strokeWidth="3.25"/>
 </g>
+          </>}
         </g>
       </g>
-      <g transform={stacked ? "translate(-72 87)" : undefined}>
+      <g transform={stacked ? "translate(-72 105)" : undefined}>
         <g className={cn("brand-wordmark", stacked ? "fill-[#B9E4FA]" : "fill-[#075985] dark:fill-[#BAE6FD]")}>
         <path transform="translate(77.00 47) scale(0.028 -0.028)" d="M40 0V34L570 844H100V1080H990V1046L462 236H970V0Z" />
         <path transform="translate(105.06 47) scale(0.028 -0.028)" d="M440 -30Q324 -30 243.5 14.5Q163 59 121.5 133.5Q80 208 80 298Q80 373 103.0 435.0Q126 497 177.5 544.5Q229 592 316 624Q376 646 459.0 663.0Q542 680 647.0 695.5Q752 711 878 730L780 676Q780 772 734.0 817.0Q688 862 580 862Q520 862 455.0 833.0Q390 804 364 730L118 808Q159 942 272.0 1026.0Q385 1110 580 1110Q723 1110 834.0 1066.0Q945 1022 1002 914Q1034 854 1040.0 794.0Q1046 734 1046 660V0H808V222L842 176Q763 67 671.5 18.5Q580 -30 440 -30ZM498 184Q573 184 624.5 210.5Q676 237 706.5 271.0Q737 305 748 328Q769 372 772.5 430.5Q776 489 776 528L856 508Q735 488 660.0 474.5Q585 461 539.0 450.0Q493 439 458 426Q418 410 393.5 391.5Q369 373 357.5 351.0Q346 329 346 302Q346 265 364.5 238.5Q383 212 417.0 198.0Q451 184 498 184Z" />
