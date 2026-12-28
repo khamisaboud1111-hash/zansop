@@ -15,6 +15,8 @@ import RecentlyViewedRow from './RecentlyViewedRow'
 import AddToCartSection from './AddToCartSection'
 import ContactSellerButtons from './ContactSellerButtons'
 import ProductImageGallery from './ProductImageGallery'
+import ProductDetailHeader from './ProductDetailHeader'
+import FavouriteButton from './FavouriteButton'
 import { formatTZS, formatDate } from '@/utils'
 import type { Metadata } from 'next'
 
@@ -85,11 +87,12 @@ export default async function ProductPage({ params }: Props) {
   const isVerifiedSeller = seller?.national_id_verified ?? false
 
   return (
-    <section className="pb-32 lg:pb-8 min-h-screen">
+    <section className="product-detail-page pb-32 lg:pb-8 min-h-screen bg-white dark:bg-slate-950 lg:bg-transparent lg:dark:bg-transparent">
+      <ProductDetailHeader name={product.name} slug={product.slug}/>
       <TrackView productId={product.id} />
-      <div className="page-container py-4 sm:py-6">
+      <div className="page-container !px-3 py-3 sm:!px-6 sm:py-6">
         {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-xs text-muted-foreground mb-4">
+        <nav className="hidden items-center gap-2 text-xs text-muted-foreground mb-4 lg:flex">
           <Link href="/" className="hover:text-brand-600 dark:hover:text-brand-300"><LText k="home" /></Link>
           <span>/</span>
           <Link href={`/search?category=${product.category?.slug}`} className="hover:text-brand-600 dark:hover:text-brand-300">{categoryLabel(product.category,lang)}</Link>
@@ -97,17 +100,17 @@ export default async function ProductPage({ params }: Props) {
           <span className="text-foreground line-clamp-1">{product.name}</span>
         </nav>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10">
-          <ProductImageGallery images={images} product={product} />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-10">
+          <ProductImageGallery key={product.id} images={images} product={product} />
 
           {/* Product info */}
-          <div className="space-y-4 market-surface rounded-[24px] p-5 sm:p-7">
+          <div className="min-w-0 space-y-5 px-1 lg:px-7 lg:py-5 lg:rounded-[24px] lg:border lg:border-border lg:bg-white/80 lg:dark:bg-slate-900/80">
             <div>
               <div className="flex items-center justify-between"><Link href={`/sellers/${seller?.store_slug}`} className="text-sm text-[#0758A7] dark:text-sky-300 font-medium hover:underline flex items-center gap-1">
                 {seller?.store_name}
                 {isVerifiedSeller && <BadgeCheck className="w-3.5 h-3.5" />}
-              </Link><ShareButton path={'/products/'+product.slug} title={product.name}/></div>
-              <h1 className="market-title text-[30px] sm:text-[40px] text-foreground mt-1 leading-tight">
+              </Link><span className="hidden lg:inline-flex"><ShareButton path={'/products/'+product.slug} title={product.name}/></span></div>
+              <h1 className="font-display font-extrabold tracking-tight text-[27px] sm:text-[38px] text-foreground mt-1 leading-tight">
                 {product.name}
               </h1>
             </div>
@@ -126,8 +129,8 @@ export default async function ProductPage({ params }: Props) {
             )}
 
             {/* Price */}
-            <div className="flex items-baseline gap-3">
-              <span className="font-bold text-[32px] tracking-tight text-[#0758A7] dark:text-sky-300">{formatTZS(product.price,lang)}</span>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="font-display font-extrabold text-[29px] tracking-tight text-slate-950 dark:text-white">{formatTZS(product.price,lang)}</span>
               {product.compare_at_price != null && product.compare_at_price > product.price && (
                 <>
                   <span className="text-muted-foreground line-through text-lg">{formatTZS(product.compare_at_price,lang)}</span>
@@ -152,6 +155,7 @@ export default async function ProductPage({ params }: Props) {
 
             {/* Add to cart */}
             <AddToCartSection product={product} />
+            <FavouriteButton productId={product.id}/>
 
             {/* WhatsApp + In-app chat */}
             {seller && (
@@ -164,7 +168,7 @@ export default async function ProductPage({ params }: Props) {
 
             {/* Description */}
             <div>
-              <h3 className="font-semibold text-sm text-foreground mb-2"><LText k="description" /></h3>
+              <h3 className="font-display font-bold text-base text-foreground mb-2"><LText k="description" /></h3>
               <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">
                 {product.description || <LText k="noDescription" />}
               </p>
@@ -172,7 +176,7 @@ export default async function ProductPage({ params }: Props) {
 
             {/* Seller card */}
             {seller && (
-              <div className="market-surface rounded-[18px] p-4">
+              <div className="rounded-[20px] border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900">
                 <p className="text-xs text-muted-foreground font-semibold mb-3 uppercase tracking-wide"><LText k="aboutStore" /></p>
                 <Link href={`/sellers/${seller.store_slug}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
                   {seller.logo_url ? (

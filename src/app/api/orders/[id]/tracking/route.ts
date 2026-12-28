@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { readMapPoint } from '@/components/admin/mapPoint'
+import { checkedPoint, readMapPoint } from '@/components/admin/mapPoint'
 
 export const dynamic = 'force-dynamic'
 const reply = (body: unknown, status = 200) =>
@@ -29,30 +29,41 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
   const delivery = {
     id: trip.delivery_id,
     status: trip.status,
-    pickup: { lat: trip.pickup_lat, lng: trip.pickup_lng },
-    dropoff:
-      trip.delivery_lat == null || trip.delivery_lng == null
-        ? null
-        : { lat: trip.delivery_lat, lng: trip.delivery_lng },
+    pickup: checkedPoint(trip.pickup_lat, trip.pickup_lng),
+    dropoff: checkedPoint(trip.delivery_lat, trip.delivery_lng),
   }
   // Limit the server-only read to the current assignment for the authenticated buyer.
   // Never expose the rider's online location before acceptance or after handover.
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return reply({ order, delivery })
-  const { data: active } = await createAdminClient()
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY || !trip.rider_id || !['accepted','picked_up'].includes(trip.status)) return reply({ order, delivery })
+  const admin = createAdminClient()
+  const { data: active } = await admin
     .from('deliveries')
-    .select('accepted_at,rider:rider_profiles!inner(current_location,location_updated_at,is_online)')
+    .select('accepted_at,rider:rider_profiles!inner(current_location,location_updated_at,is_online,is_verified,account_status,motorcycle_registration,rating_average,total_ratings,total_deliveries)')
     .eq('id', trip.delivery_id)
     .eq('order_id', params.id)
     .eq('rider_id', trip.rider_id)
     .in('status', ['accepted', 'picked_up'])
     .maybeSingle()
   const gps = Array.isArray(active?.rider) ? active.rider[0] : active?.rider
-  const point = readMapPoint(gps?.current_location)
+  if (!gps?.is_verified || gps.account_status !== 'active') return reply({ order, delivery, rider: null })
+  const point = readMapPoint(gps.current_location)
   const ts = Date.parse(gps?.location_updated_at)
   const now = Date.now()
   const rider =
     point && gps?.is_online && ts >= Date.parse(active?.accepted_at) && ts <= now && now - ts < 120000
       ? { ...point, ts }
       : null
-  return reply({ order, delivery, rider })
+  // Read only the current assignment's already verified courier's display name.
+  // No phone number, identity documents, balances, or payout data are returned.
+  const {data: profile} = await admin.from('profiles').select('full_name').eq('id', trip.rider_id).maybeSingle()
+  const score = Number(gps.rating_average)
+  const ratings = Number(gps.total_ratings)
+  const trips = Number(gps.total_deliveries)
+  const courier = typeof profile?.full_name === 'string' && profile.full_name.trim() ? {
+    name: profile.full_name,
+    plate: typeof gps.motorcycle_registration === 'string' ? gps.motorcycle_registration : null,
+    rating: Number.isFinite(score) && score >= 0 && score <= 5 && ratings > 0 ? score : null,
+    completed: Number.isInteger(trips) && trips >= 0 ? trips : null,
+  } : null
+  return reply({ order, delivery, rider, courier })
 }

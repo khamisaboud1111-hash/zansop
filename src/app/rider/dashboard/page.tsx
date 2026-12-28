@@ -6,12 +6,14 @@ import { useEffect, useMemo, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
-import { Power, Wallet, Package, Star, TrendingUp, ShieldAlert, RefreshCw, Clock, MapPin, Navigation, Banknote, Phone, MessageCircle, ChevronRight, Zap, ArrowUpRight, Calendar, CheckCircle, Car, Route, DollarSign, Activity, Gauge, TrendingDown } from 'lucide-react'
+import { Power, Wallet, Package, Star, TrendingUp, ShieldAlert, RefreshCw, Banknote, Zap, ArrowUpRight } from 'lucide-react'
 import { useUser } from '@/hooks/useUser'
 import { useRiderTracking } from '@/hooks/useRiderTracking'
 import { createClient } from '@/lib/supabase/client'
 import { PageLoader } from '@/components/ui'
 import ActiveJobOverlay from '@/components/rider/ActiveJobOverlay'
+import { RiderDriveMap } from '@/components/rider/RiderDriveMap'
+import { RiderBootIllustration } from '@/components/rider/scooter'
 import { formatTZS } from '@/utils'
 import { useLangStore } from '@/store'
 
@@ -68,6 +70,7 @@ export default function RiderDashboardPage() {
 
   const [riderProfile, setRiderProfile] = useState<RiderProfileRow | null>(null)
   const [metrics, setMetrics] = useState<Metrics>({ todayEarnings: 0, weekEarnings: 0, monthEarnings: 0, completedToday: 0, completedWeek: 0, avgRating: 0 })
+  const [metricsAvailable,setMetricsAvailable]=useState(false)
   const [loadingData, setLoadingData] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [togglingOnline, setTogglingOnline] = useState(false)
@@ -78,7 +81,7 @@ export default function RiderDashboardPage() {
   const [updatingDeliveryStatus, setUpdatingDeliveryStatus] = useState(false)
   const [confirmDelivery, setConfirmDelivery] = useState(false)
 
-  const { isOnline, setIsOnline, toggleOnline, offer, acceptOffer, declineOffer, activeDeliveryId, activeDeliveryStatus } = useRiderTracking(profile?.id)
+  const { position,isOnline, setIsOnline, toggleOnline, offer, acceptOffer, declineOffer, activeDeliveryId, activeDeliveryStatus } = useRiderTracking(profile?.id)
 
   const loadRiderData = useCallback(async () => {
     if (!profile) return
@@ -107,6 +110,7 @@ export default function RiderDashboardPage() {
 
       if (metricsResult.error) throw new Error(metricsResult.error.message)
       if (metricsResult.data) {
+        setMetricsAvailable(true)
         setMetrics({
           todayEarnings: metricsResult.data.todayEarnings || 0,
           weekEarnings: metricsResult.data.weekEarnings || 0,
@@ -228,17 +232,14 @@ export default function RiderDashboardPage() {
   }
 
   if (userLoading || loadingData) {
-    return (
-      <div className="min-h-screen bg-black p-4 sm:p-6">
-        <div className="max-w-3xl mx-auto space-y-4">
-          <div className="h-32 bg-neutral-900 rounded-2xl motion-safe:animate-pulse" />
-          <div className="grid grid-cols-2 gap-3">
-            {[1,2,3,4].map(i => <div key={i} className="h-24 bg-neutral-900 rounded-2xl motion-safe:animate-pulse" />)}
-          </div>
-          <div className="h-48 bg-neutral-900 rounded-2xl motion-safe:animate-pulse" />
-        </div>
+    return <div role="status" className="min-h-[calc(100dvh_-_96px)] bg-white text-neutral-900 grid place-items-center px-5 text-center">
+      <div className="flex flex-col items-center gap-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
+        <RiderBootIllustration/>
+        <div><p className="text-2xl font-bold tracking-tight">Zanshop <span className="text-[#2478ed]">{riderCopy(lang,'Drive')}</span></p>
+        <p className="text-sm text-neutral-500 mt-1">{riderT('riderDashboard',lang)}</p></div>
+        <span aria-hidden className="h-1 w-16 rounded-full bg-neutral-200 overflow-hidden"><span className="h-full block w-1/2 bg-[#2478ed] rounded-full motion-safe:animate-pulse"/></span>
       </div>
-    )
+    </div>
   }
 
   if (loadError && !activeDelivery) {
@@ -320,119 +321,74 @@ export default function RiderDashboardPage() {
     </div>
   }
 
+  if(offer) return <ActiveJobOverlay
+    key={offer.id}
+    offer={offer}
+    onAccept={acceptOffer}
+    onDecline={declineOffer}
+    driverName={profile.full_name??undefined}
+    isOnline={isOnline}
+    todayEarnings={metricsAvailable?metrics.todayEarnings:undefined}
+    position={position}
+  />
+
   return (
-    <div className="min-h-screen bg-black">
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-xl border-b border-neutral-800">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-neutral-500">{riderT('riderDashboard',lang)}</p>
-            <p className="font-display font-bold text-lg text-white">{profile.full_name ?? riderCopy(lang,'Driver')}</p>
+    <div className="bg-[#f5f6f3] min-h-[calc(100dvh_-_90px)] text-[#18212a]">
+      <section aria-label={riderCopy(lang,'Driver overview')} className="h-[clamp(250px,48dvh,520px)] sm:h-[min(54dvh,540px)]">
+        <RiderDriveMap lang={lang} name={profile.full_name??undefined} isOnline={isOnline} todayEarnings={metricsAvailable?metrics.todayEarnings:undefined} position={position}/>
+      </section>
+
+      <div className="relative rounded-t-[30px] bg-white border-t border-white shadow-[0_-8px_28px_rgba(25,35,52,.10)] p-5 sm:px-8 sm:py-6">
+        <div className="w-full max-w-3xl mx-auto space-y-5">
+          <div className="h-1 w-10 mx-auto bg-neutral-200 rounded-full" aria-hidden/>
+          <div className="flex gap-3 items-center">
+            <div className={`w-12 h-12 rounded-2xl grid place-items-center shrink-0 ${isOnline?'bg-[#edf5e5] text-[#68863b]':'bg-neutral-100 text-neutral-500'}`}>
+              {isOnline?<Zap className="w-6 h-6"/>:<Power className="w-6 h-6"/>}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-lg font-bold tracking-tight">{isOnline?riderT('searchingForTrips',lang):riderT('offline',lang)}</p>
+              <p className="text-sm text-neutral-500">{isOnline?riderCopy(lang,'New offers will appear here.'):riderT('switchOnlineDesc',lang)}</p>
+            </div>
+            <button
+              onClick={handleToggle}
+              disabled={togglingOnline || Boolean(activeDeliveryId&&isOnline)}
+              role="switch" aria-label={riderCopy(lang,'Accept new deliveries')} aria-checked={isOnline}
+              className={`w-[56px] h-[34px] rounded-full relative flex-shrink-0 disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2478ed] motion-safe:transition-colors ${isOnline?'bg-[#789746]':'bg-[#d0d3cf]'}`}
+            >
+              <span className={`absolute top-[4px] start-[4px] w-[26px] h-[26px] rounded-full bg-white shadow-sm motion-safe:transition-transform ${isOnline?'translate-x-[22px] rtl:-translate-x-[22px]':''}`}/>
+            </button>
           </div>
-          <div className="flex items-center gap-2">
-            <div className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-400 motion-safe:animate-pulse' : 'bg-neutral-600'}`} />
-            <span className="text-xs text-neutral-400">{isOnline ? riderT('online',lang) : riderT('offline',lang)}</span>
+          {isOnline && <Link href="/rider/available" className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#ffcb61] text-neutral-950 font-bold motion-safe:transition-transform motion-safe:active:scale-[.98]"><Package className="w-5 h-5"/>{riderT('availableDeliveries',lang)}<ArrowUpRight className="w-4 h-4"/></Link>}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="bg-[#f7f8f6] rounded-[18px] border border-[#eef0ed] p-3.5">
+              <Wallet className="w-4.5 h-4.5 text-[#326faf] mb-3"/>
+              <p className="text-xs leading-tight font-medium text-neutral-500">{riderT('todayEarnings',lang)}</p>
+              <p className="font-bold text-base tracking-tight tabular-nums mt-1">{metricsAvailable?formatTZS(metrics.todayEarnings,lang):'—'}</p>
+            </div>
+            <div className="bg-[#f7f8f6] rounded-[18px] border border-[#eef0ed] p-3.5">
+              <TrendingUp className="w-4.5 h-4.5 text-[#68863b] mb-3"/>
+              <p className="text-xs leading-tight font-medium text-neutral-500">{riderT('weekEarnings',lang)}</p>
+              <p className="font-bold text-base tracking-tight tabular-nums mt-1">{metricsAvailable?formatTZS(metrics.weekEarnings,lang):'—'}</p>
+            </div>
+            <Link href="/rider/wallet" className="bg-[#f7f8f6] rounded-[18px] border border-[#eef0ed] p-3.5 motion-safe:active:scale-[.98]">
+              <Banknote className="w-4.5 h-4.5 text-[#aa7927] mb-3"/>
+              <p className="text-xs leading-tight font-medium text-neutral-500">{riderT('walletBalance',lang)}</p>
+              <p className="font-bold text-base tracking-tight tabular-nums mt-1">{formatTZS(riderProfile.wallet_balance,lang)}</p>
+            </Link>
+            <div className="bg-[#f7f8f6] rounded-[18px] border border-[#eef0ed] p-3.5">
+              <Star className="w-4.5 h-4.5 text-[#aa7927] mb-3"/>
+              <p className="text-xs leading-tight font-medium text-neutral-500">{riderT('rating',lang)}</p>
+              <p className="font-bold text-base tracking-tight tabular-nums mt-1">{Number(riderProfile.rating_average??0).toFixed(1)}</p>
+              <p className="text-[10px] text-neutral-500">{riderProfile.total_ratings} {riderT('ratingCount',lang)}</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 border-t border-neutral-100 pt-4 pb-3 text-center">
+            <div><p className="font-bold text-lg tabular-nums">{riderProfile.total_deliveries}</p><p className="text-xs text-neutral-500">{riderT('totalDeliveries',lang)}</p></div>
+            <div><p className="font-bold text-lg tabular-nums">{metricsAvailable?metrics.completedToday:'—'}</p><p className="text-xs text-neutral-500">{riderT('today',lang)}</p></div>
+            <div><p className="font-bold text-lg tabular-nums">{metricsAvailable?metrics.completedWeek:'—'}</p><p className="text-xs text-neutral-500">{riderT('week',lang)}</p></div>
           </div>
         </div>
-      </header>
-
-      <div className="max-w-3xl mx-auto px-4 py-4 space-y-4">
-        {/* Online Toggle */}
-        <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-emerald-400 motion-safe:animate-pulse' : 'bg-neutral-600'}`} />
-            <div>
-              <p className="font-display font-bold text-white">{isOnline ? riderT('online',lang) : riderT('offline',lang)}</p>
-              <p className="text-xs text-neutral-500">{activeDelivery ? (riderCopy(lang,'Delivery in progress')) : isOnline ? riderT('receivingNewTrips',lang) : riderT('goOnlineToStart',lang)}</p>
-            </div>
-          </div>
-          <button
-            onClick={handleToggle}
-            disabled={togglingOnline || Boolean(activeDeliveryId && isOnline)}
-            role="switch" aria-label={riderCopy(lang,'Accept new deliveries')} aria-checked={isOnline}
-            className={`w-14 h-8 rounded-full relative transition-colors flex-shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-neutral-700'} disabled:opacity-60 cursor-pointer`}
-          >
-            <span className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-white shadow-sm flex items-center justify-center transition-transform ${isOnline ? 'translate-x-6' : ''}`}>
-              <Power className={`w-3 h-3 ${isOnline ? 'text-emerald-600' : 'text-neutral-400'}`} />
-            </span>
-          </button>
-        </div>
-
-        {/* Waiting State */}
-        {!activeDelivery && isOnline && (
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-8 text-center">
-            <div className="w-16 h-16 rounded-full bg-brand-500/20 flex items-center justify-center mx-auto mb-4">
-              <Zap className="w-8 h-8 text-brand-400 motion-safe:animate-pulse" />
-            </div>
-            <p className="font-semibold text-white mb-1">{riderT('searchingForTrips',lang)}</p>
-            <p className="text-sm text-neutral-300">{riderCopy(lang,'New offers will appear here.')}</p>
-            <Link href="/rider/available" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-white text-black px-5 mt-5 font-semibold">{riderT('availableDeliveries',lang)}</Link>
-          </div>
-        )}
-
-        {!activeDelivery && !isOnline && (
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-8 text-center">
-            <div className="w-16 h-16 rounded-full bg-neutral-800 flex items-center justify-center mx-auto mb-4">
-              <Power className="w-8 h-8 text-neutral-500" />
-            </div>
-            <p className="font-semibold text-white mb-1">{riderT('offline',lang)}</p>
-            <p className="text-sm text-neutral-500">{riderT('switchOnlineDesc',lang)}</p>
-          </div>
-        )}
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Wallet className="w-4 h-4 text-brand-400" />
-              <span className="text-xs text-neutral-500">{riderT('todayEarnings',lang)}</span>
-            </div>
-            <p className="font-display font-bold text-xl text-white">{formatTZS(metrics.todayEarnings,lang)}</p>
-          </div>
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <TrendingUp className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs text-neutral-500">{riderT('weekEarnings',lang)}</span>
-            </div>
-            <p className="font-display font-bold text-xl text-white">{formatTZS(metrics.weekEarnings,lang)}</p>
-          </div>
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Banknote className="w-4 h-4 text-amber-400" />
-              <span className="text-xs text-neutral-500">{riderT('walletBalance',lang)}</span>
-            </div>
-            <p className="font-display font-bold text-xl text-white">{formatTZS(riderProfile.wallet_balance,lang)}</p>
-          </div>
-          <div className="bg-neutral-900 rounded-2xl border border-neutral-800 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Star className="w-4 h-4 text-amber-400" />
-              <span className="text-xs text-neutral-500">{riderT('rating',lang)}</span>
-            </div>
-            <p className="font-display font-bold text-xl text-white">{Number(riderProfile.rating_average ?? 0).toFixed(1)}</p>
-            <p className="text-[10px] text-neutral-500">{riderProfile.total_ratings} {riderT('ratingCount',lang)}</p>
-          </div>
-        </div>
-
-        {/* Quick Summary */}
-        <div className="grid grid-cols-3 gap-3">
-          <div className="bg-neutral-900 rounded-xl border border-neutral-800 p-3 text-center">
-            <p className="font-display font-bold text-lg text-white">{riderProfile.total_deliveries}</p>
-            <p className="text-[10px] text-neutral-500">{riderT('totalDeliveries',lang)}</p>
-          </div>
-          <div className="bg-neutral-900 rounded-xl border border-neutral-800 p-3 text-center">
-            <p className="font-display font-bold text-lg text-emerald-400">{metrics.completedToday}</p>
-            <p className="text-[10px] text-neutral-500">{riderT('today',lang)}</p>
-          </div>
-          <div className="bg-neutral-900 rounded-xl border border-neutral-800 p-3 text-center">
-            <p className="font-display font-bold text-lg text-brand-400">{metrics.completedWeek}</p>
-            <p className="text-[10px] text-neutral-500">{riderT('week',lang)}</p>
-          </div>
-        </div>
-
-        {/* Offer Overlay */}
-        {offer && <ActiveJobOverlay offer={offer} onAccept={acceptOffer} onDecline={declineOffer} />}
       </div>
     </div>
   )
 }
-

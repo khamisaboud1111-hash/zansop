@@ -3,6 +3,14 @@ import { t, type Language, type TranslationKey } from './translations'
 // Rider-specific text: use full, natural sentences rather than falling back
 // to English when the selected language is French or Arabic.
 const copy = {
+  'Approx. distance to pickup': ['Umbali unaokadiriwa hadi mahali pa kuchukua','Distance approximative jusqu’au retrait','المسافة التقريبية إلى موقع الاستلام'],
+  'Pickup shown; your GPS is unavailable.': ['Mahali pa kuchukua panaonekana; GPS yako haipatikani.','Lieu de retrait affiché ; votre GPS est indisponible.','يظهر موقع الاستلام؛ موقع GPS غير متاح.'],
+  'Zanzibar overview · GPS unavailable': ['Ramani ya Zanzibar · GPS haipatikani','Aperçu de Zanzibar · GPS indisponible','نظرة عامة على زنجبار · GPS غير متاح'],
+  'Drive': ['Endesha','Conduire','القيادة'],
+  'Connection lost': ['Muunganisho umekatika','Connexion perdue','انقطع الاتصال'],
+  'Weak GPS; showing pickup only.': ['GPS ni dhaifu; mahali pa kuchukua panaonekana.','GPS faible ; lieu de retrait affiché.','إشارة GPS ضعيفة؛ يظهر موقع الاستلام.'],
+  'Road route unavailable; pickup is pinned.': ['Njia ya barabara haipatikani; pini ya kuchukua ipo.','Itinéraire routier indisponible ; retrait épinglé.','مسار الطريق غير متاح؛ موقع الاستلام محدد.'],
+  'Driver overview': ['Muhtasari wa dereva','Vue d’ensemble du livreur','نظرة عامة على المندوب'],
   'New delivery': ['Safari mpya','Nouvelle livraison','توصيل جديد'],
   'Seconds remaining': ['Sekunde zilizobaki','Secondes restantes','الثواني المتبقية'],
   'Check the pickup and fee before accepting.': ['Angalia mahali pa kuchukua bidhaa na malipo kabla ya kukubali.','Vérifiez le lieu de retrait et la rémunération avant d’accepter.','تحقق من موقع الاستلام والأجرة قبل القبول.'],

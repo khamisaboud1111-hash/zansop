@@ -10,10 +10,12 @@ export default function ShareButton({
   path,
   title,
   label = false,
+  className,
 }: {
   path: string
   title: string
   label?: boolean
+  className?: string
 }) {
   const lang = useLangStore((s) => s.lang); const sw = lang === "sw"
   const text = marketplaceCopy(lang,"Share","Shiriki")
@@ -34,7 +36,7 @@ export default function ShareButton({
   return (
     <button
       type="button"
-      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-sm font-semibold hover:bg-muted"
+      className={className ?? "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-sm font-semibold hover:bg-muted"}
       aria-label={text + ' · ' + title}
       onClick={share}
     >

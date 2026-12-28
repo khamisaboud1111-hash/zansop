@@ -89,7 +89,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
       </header>
     )
   return (
-    <header className="market-glass-nav sticky top-0 z-40">
+    <header className={cn("market-glass-nav sticky top-0 z-40", pathname.startsWith("/products/") && "hidden lg:block")}>
       <div className="page-container flex min-h-14 flex-wrap items-center gap-2 pb-3 pt-2 sm:gap-4 sm:py-3 lg:gap-7">
         <BrandLogo href="/" size="md" />
         <form

@@ -43,7 +43,7 @@ export default function OnboardingShell({children}: {children: React.ReactNode})
             <LanguageSwitcher variant="pill" className="auth-language hidden sm:block"/>
           </div>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col justify-center px-5 pb-8 pt-3 sm:px-10 lg:px-12">
+        <div className="flex min-h-0 flex-1 flex-col justify-start px-5 pb-8 pt-3 sm:px-10 lg:justify-center lg:px-12">
           <section className="mx-auto w-full max-w-[420px]">{children}</section>
         </div>
         <footer className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-500 dark:text-slate-400">© {new Date().getFullYear()} Zanshop</footer>

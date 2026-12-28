@@ -1,126 +1,53 @@
 'use client'
 
 import { Check, Package, PackageCheck, Truck, Home, XCircle } from 'lucide-react'
-import { cn, ORDER_STATUS_STEPS, getOrderStatusIndex } from '@/utils'
+import { cn, formatDate } from '@/utils'
 import { useLangStore } from '@/store'
 import { t, type TranslationKey } from '@/i18n/translations'
+import { orderCopy, orderSteps } from './orderPresentation'
 import type { OrderStatus, OrderTracking } from '@/types'
-import { formatDate } from '@/utils'
+import type { Language } from '@/i18n/translations'
 
-const STATUS_CONFIG: Record<string, { icon: React.ReactNode; labelKey: TranslationKey }> = {
-  pending:          { icon: <Package className="w-4 h-4" />,      labelKey: 'pending' },
-  confirmed:        { icon: <Check className="w-4 h-4" />,         labelKey: 'confirmed' },
-  packed:           { icon: <PackageCheck className="w-4 h-4" />, labelKey: 'packed' },
-  out_for_delivery: { icon: <Truck className="w-4 h-4" />,         labelKey: 'outForDelivery' },
-  delivered:        { icon: <Home className="w-4 h-4" />,          labelKey: 'delivered' },
+const config: Record<OrderStatus, { icon: typeof Package; labelKey: TranslationKey }> = {
+  pending:{icon:Package,labelKey:'pending'},confirmed:{icon:Check,labelKey:'confirmed'},
+  packed:{icon:PackageCheck,labelKey:'packed'},out_for_delivery:{icon:Truck,labelKey:'outForDelivery'},
+  delivered:{icon:Home,labelKey:'delivered'},cancelled:{icon:XCircle,labelKey:'cancelled'},refunded:{icon:XCircle,labelKey:'refunded'},
+}
+function shortLabel(step:OrderStatus,lang:Language) {
+  if(step==='pending')return orderCopy(lang,'Placed','Agizo','Passée','مقدم')
+  if(step==='out_for_delivery')return orderCopy(lang,'On the way','Njiani','En route','في الطريق')
+  return t(config[step].labelKey,lang)
+}
+export function OrderProgress({status,inverse=false,lang}: {status:OrderStatus; inverse?:boolean;lang:Language}) {
+  const current=orderSteps.indexOf(status)
+  if(current<0)return null
+  return <ol aria-label={orderCopy(lang,'Order progress','Maendeleo ya agizo','Progression de la commande','تقدم الطلب')} className="grid grid-cols-5 gap-1.5">
+    {orderSteps.map((step,index)=>{
+      const done=index<=current
+      return <li key={step} aria-current={index===current?'step':undefined} className="min-w-0">
+        <div className={cn('h-1.5 rounded-full motion-safe:transition-colors', done?(inverse?'bg-[#d2e7ac]':'bg-emerald-700 dark:bg-emerald-400'):(inverse?'bg-white/25':'bg-muted-foreground/20'))}/>
+        <p className={cn('mt-2 text-[10px] sm:text-xs break-words leading-tight',done?(inverse?'font-semibold text-white':'font-semibold text-foreground'):(inverse?'text-white/70':'text-muted-foreground'))}>{shortLabel(step,lang)}</p>
+      </li>
+    })}
+  </ol>
 }
 
-// A status without a config must never take the page down with it.
-function configFor(status: string): { icon: React.ReactNode; labelKey: TranslationKey } {
-  return STATUS_CONFIG[status] ?? { icon: <Package className="w-4 h-4" />, labelKey: 'pending' }
+export default function OrderTracker({currentStatus,tracking=[],hideProgress=false}: {currentStatus:OrderStatus;tracking?:OrderTracking[];hideProgress?:boolean}) {
+  const lang=useLangStore(s=>s.lang)
+  const events=[...tracking].sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime())
+  if (currentStatus==='cancelled'||currentStatus==='refunded') return <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-900 dark:border-red-900 dark:bg-red-950/20 dark:text-red-200"><XCircle className="mt-0.5 size-6 shrink-0" aria-hidden/><div><p className="font-semibold">{t(config[currentStatus].labelKey,lang)}</p>{events.at(-1)?.note&&<p className="mt-1 text-sm">{events.at(-1)?.note}</p>}</div></div>
+  if(hideProgress&&!events.length)return <p className="py-2 text-sm text-muted-foreground">{orderCopy(lang,'Detailed status updates will appear here.','Taarifa za kina zitaonekana hapa.','Les mises à jour détaillées apparaîtront ici.','ستظهر التحديثات المفصلة هنا.')}</p>
+  return <div className="space-y-4">
+    {!hideProgress&&<OrderProgress status={currentStatus} lang={lang}/>}
+    {events.length>0&&<ol className="space-y-0">
+      {events.map((event,index)=>{
+        const Icon=(config[event.status]??config.pending).icon
+        return <li key={event.id} className="relative flex gap-3 pb-5 last:pb-0">
+          {index<events.length-1&&<span className="absolute start-[15px] top-8 h-[calc(100%-25px)] w-px bg-border" aria-hidden/>}
+          <span className="z-10 grid size-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Icon className="size-4" aria-hidden/></span>
+          <div className="min-w-0 flex-1 pt-1"><div className="flex flex-wrap items-baseline justify-between gap-1"><p className="text-sm font-semibold">{config[event.status]?t(config[event.status].labelKey,lang):event.status}</p><span className="text-xs text-muted-foreground">{formatDate(event.created_at,lang)}</span></div>{event.note&&<p className="mt-1 break-words text-sm text-muted-foreground">{event.note}</p>}</div>
+        </li>
+      })}
+    </ol>}
+  </div>
 }
-
-interface OrderTrackerProps {
-  currentStatus: OrderStatus
-  tracking?: OrderTracking[]
-}
-
-export default function OrderTracker({ currentStatus, tracking = [] }: OrderTrackerProps) {
-  const { lang } = useLangStore()
-
-  if (currentStatus === 'cancelled' || currentStatus === 'refunded') {
-    return (
-      <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 border border-red-100 dark:bg-red-950/30 dark:border-red-900">
-        <XCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
-        <div>
-          <p className="font-semibold text-red-700 dark:text-red-300 text-sm">{t(currentStatus === 'refunded' ? 'refunded' : 'cancelled', lang)}</p>
-          {tracking[tracking.length - 1]?.note && (
-            <p className="text-xs text-red-500 mt-0.5">{tracking[tracking.length - 1].note}</p>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  const currentIndex = getOrderStatusIndex(currentStatus)
-
-  return (
-    <div className="space-y-1">
-      {/* Step indicator */}
-      <div className="flex items-center">
-        {ORDER_STATUS_STEPS.map((step, idx) => {
-          const isCompleted = idx <= currentIndex
-          const isCurrent   = idx === currentIndex
-          const config = configFor(step)
-
-          return (
-            <div key={step} aria-current={isCurrent?'step':undefined} className="flex items-center flex-1 last:flex-none">
-              {/* Circle */}
-              <div className={cn(
-                'relative flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all',
-                isCompleted
-                  ? 'bg-brand-500 border-brand-500 text-white'
-                  : 'bg-card border-border text-muted-foreground',
-                isCurrent && 'ring-2 ring-brand-200'
-              )}>
-                {config.icon}
-                {isCurrent && (
-                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-spice-500 rounded-full border-2 border-white" />
-                )}
-              </div>
-
-              {/* Line */}
-              {idx < ORDER_STATUS_STEPS.length - 1 && (
-                <div className={cn(
-                  'flex-1 h-0.5 mx-1',
-                  idx < currentIndex ? 'bg-brand-500' : 'bg-ink-200'
-                )} />
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Labels */}
-      <div className="flex justify-between">
-        {ORDER_STATUS_STEPS.map((step, idx) => {
-          const isCompleted = idx <= currentIndex
-          const config = configFor(step)
-          return (
-            <div key={step} className={cn(
-              'text-center',
-              idx === 0 ? 'text-left' : idx === ORDER_STATUS_STEPS.length - 1 ? 'text-right' : 'text-center',
-              'flex-1'
-            )}>
-              <p className={cn(
-                'text-xs font-medium leading-tight',
-                isCompleted ? 'text-brand-700' : 'text-ink-400'
-              )}>
-                {t(config.labelKey, lang)}
-              </p>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Tracking timeline */}
-      {tracking.length > 0 && (
-        <div className="mt-4 pt-4 border-t border-border space-y-3">
-          {[...tracking].reverse().map((event) => (
-            <div key={event.id} className="flex gap-3">
-              <div className="w-1.5 h-1.5 rounded-full bg-brand-400 mt-1.5 flex-shrink-0" />
-              <div>
-                <p className="text-xs font-semibold text-foreground">
-                  {STATUS_CONFIG[event.status] ? t(STATUS_CONFIG[event.status].labelKey, lang) : event.status}
-                </p>
-                {event.note && <p className="text-xs text-muted-foreground">{event.note}</p>}
-                <p className="text-xs text-ink-400 mt-0.5">{formatDate(event.created_at, lang)}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-

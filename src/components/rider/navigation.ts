@@ -34,3 +34,27 @@ export function routeRequestUrl(start: Coordinate, destination: Coordinate, orig
     return `${base.origin}/route/v1/driving/${start.lng},${start.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`
   } catch {return null}
 }
+
+// PostgREST may serialize PostGIS geography as a GeoJSON point or hex EWKB.
+// Read only the actual pickup point; never infer a coordinate from an address.
+export function pointFromPostgis(value: unknown): Coordinate | null {
+  if (value && typeof value === 'object' && 'type' in value && value.type === 'Point' && 'coordinates' in value && Array.isArray(value.coordinates)) {
+    return coordinate(value.coordinates[1],value.coordinates[0])
+  }
+  if (typeof value !== 'string') return null
+  const ewkb = value.replace(/^\\x/i,'')
+  if (!/^[a-f0-9]+$/i.test(ewkb) || ewkb.length%2!==0 || ewkb.length<42) return null
+  try {
+    const bytes=Uint8Array.from(ewkb.match(/../g)!,b=>parseInt(b,16))
+    const view=new DataView(bytes.buffer)
+    if (bytes[0]!==0 && bytes[0]!==1) return null
+    const little=bytes[0]===1
+    const type=view.getUint32(1,little)
+    // Standard Point or EWKB Point with SRID (WGS84).
+    if ((type&0x1fffffff)!==1 || (type&0xc0000000)!==0) return null
+    const hasSrid=(type&0x20000000)!==0
+    if (hasSrid && view.getUint32(5,little)!==4326) return null
+    const offset=hasSrid?9:5
+    return coordinate(view.getFloat64(offset+8,little),view.getFloat64(offset,little))
+  } catch {return null}
+}

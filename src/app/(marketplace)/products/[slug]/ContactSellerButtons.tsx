@@ -22,7 +22,7 @@ export default function ContactSellerButtons({ seller, productName, priceLabel }
     <div className="grid grid-cols-1 gap-2">
       {seller.id && (
         <Link href={`/messages/${seller.id}`}
-          className="flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-brand-500 text-brand-600 dark:text-brand-300 font-semibold hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-colors text-sm">
+          className="native-press flex min-h-12 items-center justify-center gap-2 rounded-full border border-slate-300 text-[#0758A7] dark:text-sky-300 dark:border-slate-600 font-semibold hover:bg-sky-50 dark:hover:bg-sky-900/30 transition-colors text-sm">
           <MessageCircle className="w-4 h-4" />
           {t('chatHere', lang)}
         </Link>

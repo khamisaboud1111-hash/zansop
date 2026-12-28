@@ -1,0 +1,39 @@
+.overlay {
+  background: rgb(247 251 255 / .75);
+  -webkit-backdrop-filter: blur(11px);
+  backdrop-filter: blur(11px);
+  animation: reveal 160ms ease-out both;
+}
+:global(.dark) .overlay {
+  background: rgb(8 19 35 / .79);
+}
+.truck {
+  transform-origin: 50% 80%;
+  animation: roll 1.4s ease-in-out infinite;
+}
+.trail {
+  animation: road 1.1s ease-in-out infinite;
+}
+.clockHand {
+  transform-origin: 46px 37px;
+  animation: tick 1.6s linear infinite;
+}
+@keyframes reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes roll {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes road {
+  0% { opacity: .15; transform: translateX(5px); }
+  50% { opacity: .9; }
+  100% { opacity: .15; transform: translateX(-9px); }
+}
+@keyframes tick {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay, .truck, .trail, .clockHand { animation: none; }
+}

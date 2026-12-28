@@ -1,12 +1,13 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import OnboardingCard from './OnboardingCard'
+import OnboardingPage from '@/app/(onboarding)/onboarding/page'
 
 const mocks=vi.hoisted(()=>({
-  lang:'en',signUp:vi.fn(),signIn:vi.fn(),resend:vi.fn(),signOut:vi.fn(),single:vi.fn(),replace:vi.fn(),refresh:vi.fn(),fetch:vi.fn(),finishSignIn:vi.fn()
+  lang:'en',query:'',signUp:vi.fn(),signIn:vi.fn(),resend:vi.fn(),signOut:vi.fn(),single:vi.fn(),replace:vi.fn(),refresh:vi.fn(),fetch:vi.fn(),finishSignIn:vi.fn()
 }))
 vi.mock('@/lib/auth/finishSignIn',()=>({finishSignIn:mocks.finishSignIn}))
-vi.mock('next/navigation',()=>({useRouter:()=>({replace:mocks.replace,refresh:mocks.refresh})}))
+vi.mock('next/navigation',()=>({useRouter:()=>({replace:mocks.replace,refresh:mocks.refresh}),useSearchParams:()=>new URLSearchParams(mocks.query)}))
 vi.mock('@/store',()=>({useLangStore:(selector:Function)=>selector({lang:mocks.lang})}))
 vi.mock('@/lib/supabase/client',()=>({createClient:()=>({
   auth:{signUp:mocks.signUp,signInWithPassword:mocks.signIn,resend:mocks.resend,signOut:mocks.signOut},
@@ -22,7 +23,7 @@ function completeDetails(){
   fireEvent.change(screen.getByLabelText('Password',{exact:true}),{target:{value:'testpass123'}})
 }
 describe('onboarding flows',()=>{
-  beforeEach(()=>{mocks.lang='en';vi.clearAllMocks();vi.stubGlobal('fetch',mocks.fetch)})
+  beforeEach(()=>{mocks.lang='en';mocks.query='';vi.clearAllMocks();vi.stubGlobal('fetch',mocks.fetch)})
   afterEach(()=>vi.unstubAllGlobals())
   it('respects seller deep link and preserves entered details on back',()=>{
     render(<OnboardingCard initialMode="signup" initialType="seller"/>)
@@ -121,4 +122,85 @@ describe('onboarding flows',()=>{
     expect(screen.getByLabelText('الاسم الكامل')).toBeInTheDocument()
     expect(screen.getByText('أدخل اسمك الكامل.')).toBeInTheDocument()
   })
+  it('shows the authentic pending transit overlay once, then releases controls immediately on error',async()=>{
+    let resolve!: (value: unknown)=>void
+    mocks.fetch.mockReturnValueOnce(new Promise(r=>{resolve=r}))
+    render(<OnboardingCard initialMode="signin"/>)
+    const email=screen.getByLabelText('Email')
+    const password=screen.getByLabelText('Password',{exact:true})
+    fireEvent.change(email,{target:{value:'buyer@example.com'}})
+    fireEvent.change(password,{target:{value:'wrong-password'}})
+    expect(screen.queryByTestId('signin-transit')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    expect(await screen.findByTestId('signin-transit')).toHaveTextContent('Signing in…')
+    expect(screen.getByTestId('signin-transit')).toHaveAttribute('role','status')
+    expect(password).toBeDisabled()
+    expect(email).toBeDisabled()
+    fireEvent.submit(password.closest('form')!)
+    expect(mocks.fetch).toHaveBeenCalledTimes(1)
+    await act(async()=>resolve({ok:false,status:401,json:async()=>({code:'invalid_credentials'})}))
+    expect(screen.queryByTestId('signin-transit')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(/incorrect/)
+    expect(password).toHaveValue('wrong-password')
+    expect(screen.getByRole('button',{name:'Sign in'})).not.toBeDisabled()
+    expect(screen.getByRole('button',{name:'Sign in'})).toHaveFocus()
+    mocks.fetch.mockResolvedValueOnce({ok:true,status:200,json:async()=>({destination:'/orders'})})
+    fireEvent.change(password,{target:{value:'correct-password'}})
+    fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    await waitFor(()=>expect(mocks.finishSignIn).toHaveBeenCalledWith('/orders'))
+  })
+  it('clears the blurred overlay on a network error, not on a fake minimum timer',async()=>{
+    mocks.fetch.mockRejectedValueOnce(new Error('network'))
+    render(<OnboardingCard initialMode="signin"/>)
+    fireEvent.change(screen.getByLabelText('Email'),{target:{value:'buyer@example.com'}})
+    fireEvent.change(screen.getByLabelText('Password',{exact:true}),{target:{value:'testpass123'}})
+    fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    await waitFor(()=>expect(screen.getByRole('alert')).toHaveTextContent(/could not reach/i))
+    expect(screen.queryByTestId('signin-transit')).not.toBeInTheDocument()
+    expect(screen.getByRole('button',{name:'Sign in'})).not.toBeDisabled()
+  })
+  it('uses inline resend progress rather than a misleading sign-in overlay',async()=>{
+    let resolve!: (value:unknown)=>void
+    mocks.fetch.mockResolvedValueOnce({ok:false,status:403,json:async()=>({code:'email_not_confirmed'})})
+    mocks.resend.mockReturnValueOnce(new Promise(r=>{resolve=r}))
+    render(<OnboardingCard initialMode="signin"/>)
+    fireEvent.change(screen.getByLabelText('Email'),{target:{value:'buyer@example.com'}})
+    fireEvent.change(screen.getByLabelText('Password',{exact:true}),{target:{value:'testpass123'}})
+    fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    fireEvent.click(await screen.findByRole('button',{name:'Resend confirmation link'}))
+    expect(screen.queryByTestId('signin-transit')).not.toBeInTheDocument()
+    expect(screen.getByRole('button',{name:'Sending…'})).toBeDisabled()
+    await act(async()=>resolve({error:null}))
+    expect(screen.getByRole('status')).toHaveTextContent(/confirmation link has been sent/i)
+  })
+
+  it('renders the real onboarding entry with sign-in controls and preserves the requested destination',async()=>{
+    mocks.query='mode=signin&redirect=%2Fcheckout%3Fseller%3Dstore123'
+    mocks.fetch.mockResolvedValueOnce({ok:true,status:200,json:async()=>({destination:'/checkout?seller=store123'})})
+    render(<OnboardingPage/>)
+    expect(await screen.findByRole('heading',{name:'Welcome back.'})).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toHaveAttribute('autocomplete','username')
+    expect(screen.getByLabelText('Password',{exact:true})).toHaveAttribute('autocomplete','current-password')
+    expect(screen.getByRole('link',{name:'Forgot password?'})).toHaveAttribute('href','/forgot-password?redirect=%2Fcheckout%3Fseller%3Dstore123')
+    fireEvent.change(screen.getByLabelText('Email'),{target:{value:'buyer@example.com'}})
+    fireEvent.change(screen.getByLabelText('Password',{exact:true}),{target:{value:'testpass123'}})
+    fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
+    await waitFor(()=>expect(mocks.finishSignIn).toHaveBeenCalledWith('/checkout?seller=store123'))
+  })
+  it('releases a stalled request after the bounded network timeout',async()=>{
+    vi.useFakeTimers()
+    try {
+      mocks.fetch.mockImplementationOnce((_url,options)=>new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('aborted')))))
+      render(<OnboardingCard initialMode="signin"/>)
+      fireEvent.change(screen.getByLabelText('Email'),{target:{value:'buyer@example.com'}})
+      fireEvent.change(screen.getByLabelText('Password',{exact:true}),{target:{value:'testpass123'}})
+      fireEvent.click(screen.getByRole('button',{name:'Sign in'}))
+      expect(screen.getByTestId('signin-transit')).toBeInTheDocument()
+      await act(async()=>vi.advanceTimersByTimeAsync(25000))
+      expect(screen.queryByTestId('signin-transit')).not.toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(/could not reach/i)
+      expect(screen.getByRole('button',{name:'Sign in'})).not.toBeDisabled()
+    } finally {vi.useRealTimers()}
+  })
+
 })

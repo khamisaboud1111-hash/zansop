@@ -571,3 +571,16 @@ html:not([data-hydrated]) [data-reveal] {
 .market-sector:focus-visible { outline: 2px solid #3e9be6; outline-offset: 2px; }
 .market-bottom-nav { pointer-events: none; }
 .market-bottom-nav > div { pointer-events: auto; }
+
+/* Native-feeling product detail: browser scroll-snap, real photos, tactile controls. */
+.product-photo-scroll { scrollbar-width: none; }
+.product-photo-scroll::-webkit-scrollbar { display: none; }
+.product-round-action { display:inline-flex; width:44px; height:44px; flex-shrink:0; align-items:center; justify-content:center; border-radius:999px; background:rgb(255 255 255 / .94); border:1px solid rgb(148 163 184 / .25); color:#17243a; box-shadow:0 2px 8px rgb(15 23 42 / .06); }
+.dark .product-round-action { background:#192334; color:#e2e8f0; border-color:#334155; }
+.native-press { transition:scale 140ms ease,background-color 140ms ease,box-shadow 140ms ease; }
+.product-round-action { transition:scale 140ms ease,background-color 140ms ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .native-press:active:not(:disabled),.product-round-action:active:not(:disabled) { scale:.97; }
+  .product-added-check { animation: product-check-pop 240ms cubic-bezier(.22,.7,.3,1) both; }
+}
+@keyframes product-check-pop { from{ transform:scale(.65); opacity:.3 } to{ transform:scale(1); opacity:1 } }
