@@ -347,11 +347,11 @@ html:not([data-hydrated]) [data-reveal] {
 }
 
 /* One-pass brand arrival: never blocks the feed or repeats in the background. */
-@keyframes brand-sun-rise {
+@keyframes brand-handle-rise {
   from { transform: translateY(7px); opacity: .55; }
   to { transform: translateY(0); opacity: 1; }
 }
-@keyframes brand-sail-set {
+@keyframes brand-z-set {
   from { transform: translate(-4px, 3px) rotate(-7deg); opacity: .55; }
   to { transform: translate(0, 0) rotate(0); opacity: 1; }
 }
@@ -364,15 +364,12 @@ html:not([data-hydrated]) [data-reveal] {
   to { transform: translateX(0); opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .brand-arrival .brand-sun { animation: brand-sun-rise 720ms cubic-bezier(.2,.8,.2,1) both; }
-  .brand-arrival .brand-sail,
-  .brand-arrival .brand-sail-far {
+  .brand-arrival .brand-handle { animation: brand-handle-rise 720ms cubic-bezier(.2,.8,.2,1) both; }
+  .brand-arrival .brand-z {
     transform-box: fill-box;
     transform-origin: 50% 100%;
-    animation: brand-sail-set 840ms cubic-bezier(.2,.8,.2,1) 60ms both;
+    animation: brand-z-set 840ms cubic-bezier(.2,.8,.2,1) 60ms both;
   }
-  .brand-arrival .brand-sail-far { animation-delay: 140ms; }
-  .brand-arrival .brand-hull { animation: brand-hull-arrive 740ms cubic-bezier(.2,.8,.2,1) both; }
   .brand-arrival .brand-wordmark { animation: brand-wordmark-arrive 800ms cubic-bezier(.2,.8,.2,1) 200ms both; }
 }
 
@@ -411,19 +408,11 @@ html:not([data-hydrated]) [data-reveal] {
     transform-origin: center;
     animation: welcome-icon-enter 300ms cubic-bezier(.22,1,.36,1) both;
   }
-  .welcome-brand .brand-launch .brand-sun {
-    animation: brand-sun-rise 380ms cubic-bezier(.2,.8,.2,1) 50ms both;
+  .welcome-brand .brand-launch .brand-handle {
+    animation: brand-handle-rise 380ms cubic-bezier(.2,.8,.2,1) 50ms both;
   }
-  .welcome-brand .brand-launch .brand-sail {
+  .welcome-brand .brand-launch .brand-z {
     animation-delay: 70ms;
-    animation-duration: 350ms;
-  }
-  .welcome-brand .brand-launch .brand-sail-far {
-    animation-delay: 110ms;
-    animation-duration: 350ms;
-  }
-  .welcome-brand .brand-launch .brand-hull {
-    animation-delay: 50ms;
     animation-duration: 350ms;
   }
   .welcome-brand .brand-launch .brand-wordmark { animation: none; }

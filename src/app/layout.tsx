@@ -30,7 +30,7 @@ const baseMetadata: Metadata = {
   metadataBase: new URL(getSiteOrigin()),
   applicationName: 'Zanshop',
   manifest: '/manifest.json',
-  icons: { icon: '/dhow.svg', apple: '/dhow-192.png' },
+  icons: { icon: '/zanshop-bag.svg', apple: '/zanshop-bag-192.png' },
   authors: [{ name: 'Zanshop Team' }],
   creator: 'Zanshop',
   publisher: 'Zanshop',
@@ -56,7 +56,7 @@ const baseMetadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: '/dhow-512.png',
+        url: '/zanshop-bag-512.png',
         width: 512,
         height: 512,
         alt: 'Zanshop Marketplace',
@@ -67,7 +67,7 @@ const baseMetadata: Metadata = {
     card: 'summary_large_image',
     title: 'Zanshop - Zanzibar Marketplace',
     description: 'Soko la kuaminika Zanzibar na Tanzania.',
-    images: ['/dhow-512.png'],
+    images: ['/zanshop-bag-512.png'],
   },
   appleWebApp: {
     capable: true,

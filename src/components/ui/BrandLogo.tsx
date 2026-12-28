@@ -13,7 +13,7 @@ export function BrandLogo({ variant = 'wordmark', href, size = 'md', className, 
   const height = size === 'sm' ? 'h-7' : size === 'lg' ? 'h-11' : 'h-[30px] sm:h-[34px]'
   const content =
     variant === 'mark' ? (
-      <img src="/dhow.svg" alt="Zanshop" className={cn('w-auto', height)} />
+      <img src="/zanshop-bag.svg" alt="Zanshop" className={cn('w-auto', height)} />
     ) : animated ? (
       <AnimatedBrandLogo className={height} />
     ) : (

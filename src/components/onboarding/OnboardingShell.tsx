@@ -19,7 +19,7 @@ export default function OnboardingShell({children}: {children: React.ReactNode})
         </a>
         <div className="relative z-10 mx-auto flex w-full max-w-[430px] flex-col items-center py-10 text-center">
           <div className="auth-glass-icon mb-8">
-            <img src="/dhow.svg" alt="" width="156" height="156" className="h-auto w-[156px] xl:w-[182px]" />
+            <img src="/zanshop-bag.svg" alt="" width="156" height="156" className="h-auto w-[156px] xl:w-[182px]" />
           </div>
           <img src="/zanshop-wordmark-blue.svg" alt="Zanshop" width="225" height="61" className="h-auto w-[218px] xl:w-[244px]"/>
           <p className="mt-8 max-w-[16ch] text-balance font-display text-[clamp(1.5rem,2.5vw,2.25rem)] font-semibold leading-tight tracking-[-.025em] text-white">{authT(lang,'shopCloser')}</p>
