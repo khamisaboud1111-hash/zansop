@@ -83,10 +83,10 @@ export default function SellersPage() {
   const hasFilters = !!(q || category || sort!=='rating')
 
   return (
-    <main className="pb-20 sm:pb-8 dark:bg-ink-950 min-h-screen">
+    <section className="pb-20 sm:pb-8 min-h-screen">
       <div className="page-container py-4 sm:py-6">
         <div className="mb-6">
-          <h1 className="font-display font-semibold text-2xl sm:text-3xl text-ink-900 dark:text-white mb-2">
+          <h1 className="market-title text-[30px] sm:text-[42px] text-ink-900 dark:text-white mb-2">
             {marketplaceCopy(lang,"All Sellers","Wauzaji wote")}
           </h1>
           <p className="text-ink-500 dark:text-ink-400">
@@ -97,10 +97,10 @@ export default function SellersPage() {
         <div className="flex items-center gap-3 mb-4 relative" ref={searchWrapRef}>
           <form onSubmit={(e) => { e.preventDefault(); runSearch(inputValue) }} className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-400 dark:text-ink-500 z-10" />
-            <input name="q" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onFocus={() => setSuggestOpen(true)} placeholder={marketplaceCopy(lang,"Search sellers...","Tafuta duka...")} className="input pl-9 w-full" autoComplete="off" />
+            <input name="q" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onFocus={() => setSuggestOpen(true)} placeholder={marketplaceCopy(lang,"Search sellers...","Tafuta duka...")} className="market-field min-h-12 rounded-[15px] ps-10 pe-10 w-full" autoComplete="off" />
             {inputValue && <button type="button" onClick={() => { setInputValue(''); setParam('q', null) }} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 dark:text-ink-500 hover:text-ink-600 dark:hover:text-ink-300"><X className="w-4 h-4" /></button>}
           </form>
-          <button onClick={() => setFiltersOpen(!filtersOpen)} className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors ${filtersOpen ? 'bg-brand-500 text-white border-brand-500' : 'bg-white dark:bg-ink-900 border-ink-200 dark:border-ink-700 text-ink-700 dark:text-ink-200 hover:border-brand-300'}`}>
+          <button onClick={() => setFiltersOpen(!filtersOpen)} className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors ${filtersOpen ? 'bg-[#0758A7] text-white border-[#0758A7]' : 'bg-white dark:bg-ink-900 border-ink-200 dark:border-ink-700 text-ink-700 dark:text-ink-200 hover:border-brand-300'}`}>
             <SlidersHorizontal className="w-4 h-4" />
             <span className="inline">{marketplaceCopy(lang,"Filters","Vichujio")}</span>
           </button>
@@ -109,17 +109,17 @@ export default function SellersPage() {
         {hasFilters && <div className="flex flex-wrap gap-2 mb-4"><button onClick={clearAll} className="text-xs text-red-500 dark:text-red-400 font-medium hover:underline px-1">{marketplaceCopy(lang,"Clear all filters","Futa chujio zote")}</button></div>}
 
         {filtersOpen && (
-          <div className="card dark:bg-ink-900 dark:border-ink-800 p-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-up">
+          <div className="market-surface rounded-[20px] p-4 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fade-up">
             <div>
               <p className="text-xs font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide mb-2">{marketplaceCopy(lang,"Category","Aina")}</p>
               <div className="flex flex-wrap gap-1.5">
-                {categories.map((cat) => <button key={cat.id} onClick={() => setParam('category', category === cat.slug ? null : cat.slug)} className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${category === cat.slug ? 'bg-brand-500 text-white border-brand-500' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{categoryLabel(cat,lang)}</button>)}
+                {categories.map((cat) => <button key={cat.id} onClick={() => setParam('category', category === cat.slug ? null : cat.slug)} className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${category === cat.slug ? 'bg-[#0758A7] text-white border-[#0758A7]' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{categoryLabel(cat,lang)}</button>)}
               </div>
             </div>
             <div>
               <p className="text-xs font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide mb-2">{marketplaceCopy(lang,"Sort by","Panga kwa")}</p>
               <div className="flex flex-col gap-1.5">
-                {[['rating', marketplaceCopy(lang,"Rating: High","Tathmini: ya juu")], ['sales', marketplaceCopy(lang,"Most Sales","Mauzo mengi zaidi")], ['newest', marketplaceCopy(lang,"Newest","Mpya zaidi")]].map(([v, label]) => <button key={v} onClick={() => setParam('sort', v)} className={`text-xs text-left px-3 py-1.5 rounded-lg border transition-colors ${sort === v ? 'bg-brand-50 dark:bg-brand-500/15 border-brand-400 text-brand-700 dark:text-brand-300 font-semibold' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{label}</button>)}
+                {[['rating', marketplaceCopy(lang,"Rating: High","Tathmini: ya juu")], ['sales', marketplaceCopy(lang,"Most Sales","Mauzo mengi zaidi")], ['newest', marketplaceCopy(lang,"Newest","Mpya zaidi")]].map(([v, label]) => <button key={v} onClick={() => setParam('sort', v)} className={`text-xs text-left px-3 py-1.5 rounded-lg border transition-colors ${sort === v ? 'bg-sky-100 dark:bg-sky-900/50 border-sky-400 text-[#0758A7] dark:text-sky-300 font-semibold' : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:border-brand-300'}`}>{label}</button>)}
               </div>
             </div>
           </div>
@@ -149,7 +149,7 @@ export default function SellersPage() {
           </div>
         )}
       </div>
-    </main>
+    </section>
   )
 }
 
@@ -159,7 +159,7 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
 
 function SellerCardSkeleton() {
   return (
-    <div className="card dark:bg-ink-900 dark:border-ink-800 p-4">
+    <div className="market-surface rounded-[20px] p-4">
       <div className="flex items-center gap-3">
         <Skeleton className="w-12 h-12 rounded-full" />
         <div className="flex-1 space-y-2">

@@ -1,56 +1,34 @@
 'use client'
 
-import { authT } from '@/i18n/auth-copy'
-
-import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
-import { useLangStore } from '@/store'
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher'
 import { AnimatedBrandLogo } from '@/components/ui/AnimatedBrandLogo'
-import { onboardingHref } from '@/lib/auth/navigation'
+import OnboardingCard from '@/components/onboarding/OnboardingCard'
 
+/**
+ * The intro runs only on the public welcome route. The actual form is already
+ * mounted and hydrated while the logo holds; direct /login and checkout
+ * redirects still open immediately.
+ */
 export default function WelcomePage() {
-  const lang = useLangStore(s => s.lang)
-
   return (
-    <section className="welcome-shell relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#102D51] lg:grid lg:grid-cols-2">
-      <header className="welcome-language absolute inset-x-0 top-0 z-20 flex justify-end px-5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 sm:pt-6">
-        <LanguageSwitcher variant="icon" />
-      </header>
-
-      <div className="welcome-stage relative flex min-h-[250px] flex-1 items-center justify-center px-8 pb-8 pt-16 lg:min-h-[100svh] lg:py-20">
-        <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 w-full text-[#98D5E8] opacity-[.09]" viewBox="0 0 600 170" fill="none" preserveAspectRatio="none">
-          <path d="M-80 116C55 13 152 158 300 94S520 28 680 128M-80 140C63 37 151 182 300 118S520 52 680 152M-80 164C63 61 151 206 300 142S520 76 680 176" stroke="currentColor" strokeWidth="1.3" />
-        </svg>
-        <div className="welcome-brand relative z-10 flex w-full flex-col items-center gap-5 text-center">
-          <AnimatedBrandLogo layout="stacked" className="h-auto max-w-full w-[clamp(178px,55vw,236px)] lg:w-[clamp(236px,23vw,290px)]" />
-
+    <section className="welcome-shell relative isolate flex min-h-[100svh] flex-col overflow-hidden lg:grid lg:grid-cols-2">
+      <div className="welcome-stage relative z-20 flex shrink-0 items-center justify-center px-6 lg:min-h-[100svh]">
+        <div aria-hidden="true" className="welcome-orbit"/>
+        <div aria-hidden="true" className="welcome-orbit welcome-orbit-inner"/>
+        <div className="welcome-brand relative flex w-full flex-col items-center text-center">
+          <AnimatedBrandLogo layout="stacked" className="h-auto w-[158px] max-w-full sm:w-[196px] lg:w-[clamp(236px,23vw,290px)]" />
         </div>
       </div>
-
-      <div className="welcome-actions relative z-10 w-full rounded-t-[32px] bg-[#FAFAF7] px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8 text-[#132A34] dark:bg-[#111F29] dark:text-[#F3FAFC] sm:px-10 sm:pt-10 lg:my-auto lg:mx-auto lg:w-[calc(100%_-_4rem)] lg:max-w-[452px] lg:rounded-[32px] lg:px-12 lg:py-12">
-        <div className="mx-auto max-w-[380px]">
-          <h1 className="font-sans text-[clamp(1.95rem,5vw,2.6rem)] font-[650] leading-[1.12] tracking-[-.025em]">
-            {authT(lang,'marketTitle')}<br />{authT(lang,'closerTitle')}
-          </h1>
-          <p className="mt-4 max-w-[31ch] font-sans text-base font-medium leading-[1.6] text-[#536774] dark:text-[#ABC2CF]">
-            {authT(lang,'welcomeIntro')}
-          </p>
-
-          <div className="mt-8 grid gap-3">
-            <Link href={onboardingHref('signin')} className="group flex min-h-14 items-center justify-between rounded-2xl bg-[#0758A7] px-5 py-3.5 font-semibold text-white transition-colors hover:bg-[#064580] dark:bg-[#76C9FF] dark:text-[#062244] dark:hover:bg-[#A5DFFF]">
-              <span>{authT(lang,'signIn')}</span>
-              <ArrowRight aria-hidden className="size-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
-            </Link>
-            <Link href={onboardingHref('signup')} className="flex min-h-14 items-center justify-center rounded-2xl border border-[#AEBCC0] px-5 py-3.5 font-semibold text-[#173B45] transition-colors hover:bg-[#EBF1EF] dark:border-[#45606D] dark:text-[#E2F3F9] dark:hover:bg-[#203544]">
-              {authT(lang,'createAccount')}
-            </Link>
+      <div className="welcome-actions relative z-10 flex min-w-0 flex-1 flex-col rounded-t-[30px] bg-white text-slate-950 dark:bg-[#081323] dark:text-slate-50 lg:min-h-[100svh] lg:rounded-none">
+        <header className="mx-auto flex w-full max-w-2xl justify-end px-5 pt-3 sm:px-10 sm:pt-5">
+          <LanguageSwitcher variant="pill" className="auth-language"/>
+        </header>
+        <div className="flex flex-1 flex-col justify-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1 sm:px-10 lg:px-12">
+          <div className="mx-auto w-full max-w-[420px]">
+            <OnboardingCard initialMode="signin"/>
           </div>
-          {/* Document navigation prevents prefetch from opting a visitor in. */}
-          <a href="/?browse=1" className="mt-3 flex min-h-12 items-center justify-center text-sm font-medium text-[#536774] underline-offset-4 hover:underline dark:text-[#ABC2CF]">
-            {authT(lang,'browseGuest')}
-          </a>
         </div>
+        <footer className="px-5 pb-5 text-center text-xs text-slate-500 dark:text-slate-400">© {new Date().getFullYear()} Zanshop</footer>
       </div>
     </section>
   )

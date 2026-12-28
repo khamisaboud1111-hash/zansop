@@ -74,10 +74,10 @@ export default function Navbar(_props: { categories?: Category[] }) {
     try { await endSession() } catch { toast.error(t('tryAgain',lang)) }
   }
   const iconClass =
-    'relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+    'relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-foreground hover:bg-sky-100/70 dark:hover:bg-sky-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600'
   if (pathname === '/checkout')
     return (
-      <header className="sticky top-0 z-40 border-b border-border bg-card">
+      <header className="market-glass-nav sticky top-0 z-40">
         <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <BrandLogo href="/" size="md" />
           <div className="hidden sm:flex items-center gap-2 text-sm font-semibold text-muted-foreground">
@@ -89,13 +89,13 @@ export default function Navbar(_props: { categories?: Category[] }) {
       </header>
     )
   return (
-    <header className="sticky top-0 z-40 border-b border-[#e3e7e2] bg-white dark:border-border dark:bg-card">
-      <div className="page-container flex min-h-14 flex-wrap items-center gap-1.5 pb-2 pt-1.5 sm:gap-3 sm:py-3 lg:gap-8">
-        <BrandLogo href="/" size="md" animated={pathname === '/'} />
+    <header className="market-glass-nav sticky top-0 z-40">
+      <div className="page-container flex min-h-14 flex-wrap items-center gap-2 pb-3 pt-2 sm:gap-4 sm:py-3 lg:gap-7">
+        <BrandLogo href="/" size="md" />
         <form
           role="search"
           onSubmit={search}
-          className="order-3 flex h-11 min-w-0 basis-full items-center gap-2 rounded-full border border-transparent bg-[#f2f5f4] px-3 focus-within:border-[#17483c] dark:border-border dark:bg-background lg:order-none lg:flex-1 lg:basis-auto"
+          className="market-search order-3 flex h-12 min-w-0 basis-full items-center gap-3 rounded-[16px] px-3.5 lg:order-none lg:flex-1 lg:basis-auto"
         >
           <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           <input
@@ -103,11 +103,11 @@ export default function Navbar(_props: { categories?: Category[] }) {
             onChange={(e) => setQuery(e.target.value)}
             aria-label={marketplaceCopy(lang,"Search products","Tafuta bidhaa")}
             placeholder={marketplaceCopy(lang,"Search products or @store","Tafuta bidhaa au @duka")}
-            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
           />
           <button
             type="submit"
-            className="grid h-9 w-9 -mr-2 place-items-center rounded-full bg-[#09493f] text-white"
+            className="market-primary grid size-9 -me-2 place-items-center rounded-[12px]"
           >
             <ArrowRight className="size-4" />
             <span className="sr-only">{marketplaceCopy(lang,"Search","Tafuta")}</span>
@@ -170,7 +170,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
             <ShoppingBag className="size-5" />
             <span className="hidden text-sm font-medium xl:inline">{t('cart', lang)}</span>
             {count > 0 && (
-              <span className="absolute -right-0.5 top-0 grid size-4 place-items-center rounded-full bg-[#17483c] text-[10px] font-bold text-white">
+              <span className="absolute -right-0.5 top-0 grid size-4 place-items-center rounded-full bg-[#0758A7] text-[10px] font-bold text-white">
                 {Math.min(count, 99)}
               </span>
             )}
@@ -227,7 +227,7 @@ export default function Navbar(_props: { categories?: Category[] }) {
           ) : (
             <Link
               href="/login"
-              className="inline-flex min-h-10 items-center gap-1 rounded-full bg-muted px-2.5 text-sm font-semibold text-foreground hover:bg-muted"
+              className="market-primary inline-flex min-h-10 items-center gap-1 rounded-[12px] px-3 text-sm font-semibold"
             >
               <UserRound className="hidden sm:block size-4" />
               <span>{marketplaceCopy(lang,"Sign in","Ingia")}</span>

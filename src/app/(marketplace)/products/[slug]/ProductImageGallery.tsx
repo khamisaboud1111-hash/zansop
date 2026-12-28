@@ -18,7 +18,7 @@ export default function ProductImageGallery({ images, product }: ProductImageGal
   return (
     <div className="space-y-3">
       {/* Main image — zoom on hover */}
-      <div className="relative aspect-square rounded-lg overflow-hidden border border-[#dce2da] bg-white dark:border-border dark:bg-card group cursor-zoom-in">
+      <div className="relative aspect-square rounded-[22px] overflow-hidden border border-slate-200 bg-white dark:border-border dark:bg-card group cursor-zoom-in">
         {primaryImage ? (
           <Image
             src={primaryImage.url}
@@ -47,7 +47,7 @@ export default function ProductImageGallery({ images, product }: ProductImageGal
             <button type="button" aria-label={`${product.name} ${idx + 1}`} aria-pressed={selectedIdx===idx}
               key={img.id}
               onClick={() => setSelectedIdx(idx)}
-              className={`relative aspect-square rounded-md overflow-hidden border-2 cursor-pointer transition-colors ${selectedIdx === idx ? 'border-brand-500 ring-1 ring-brand-500' : 'border-transparent hover:border-brand-400'}`}
+              className={`relative aspect-square rounded-md overflow-hidden border-2 cursor-pointer transition-colors ${selectedIdx === idx ? 'border-sky-600 ring-1 ring-sky-600' : 'border-transparent hover:border-sky-400'}`}
             >
               <Image src={img.url} alt={`${product.name} ${idx + 1}`} fill sizes="80px" className="object-contain bg-white" />
             </button>

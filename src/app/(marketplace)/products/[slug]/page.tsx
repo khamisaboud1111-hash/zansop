@@ -68,7 +68,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title:productData.name,
     alternates:{canonical:'/products/'+productData.slug},
-    openGraph:{title:productData.name,description:productData.description?.slice(0,160),url:'/products/'+productData.slug,images:(productData.images??[]).slice(0,1).map((i:ProductImage)=>i.url)},
+    openGraph:{title:productData.name,description:productData.description?.slice(0,160),url:'/products/'+productData.slug,images:[(productData.images??[]).find((i:ProductImage)=>i.is_primary)?.url ?? productData.images?.[0]?.url ?? "/zanshop-bag-512.png"]},
     description: productData.description?.slice(0, 160),
   }
 }
@@ -85,7 +85,7 @@ export default async function ProductPage({ params }: Props) {
   const isVerifiedSeller = seller?.national_id_verified ?? false
 
   return (
-    <main className="pb-32 lg:pb-8 min-h-screen">
+    <section className="pb-32 lg:pb-8 min-h-screen">
       <TrackView productId={product.id} />
       <div className="page-container py-4 sm:py-6">
         {/* Breadcrumb */}
@@ -101,13 +101,13 @@ export default async function ProductPage({ params }: Props) {
           <ProductImageGallery images={images} product={product} />
 
           {/* Product info */}
-          <div className="space-y-4 rounded-3xl border border-[#dce2da] bg-card p-5 sm:p-7 dark:border-border">
+          <div className="space-y-4 market-surface rounded-[24px] p-5 sm:p-7">
             <div>
-              <div className="flex items-center justify-between"><Link href={`/sellers/${seller?.store_slug}`} className="text-sm text-brand-600 dark:text-brand-300 font-medium hover:underline flex items-center gap-1">
+              <div className="flex items-center justify-between"><Link href={`/sellers/${seller?.store_slug}`} className="text-sm text-[#0758A7] dark:text-sky-300 font-medium hover:underline flex items-center gap-1">
                 {seller?.store_name}
                 {isVerifiedSeller && <BadgeCheck className="w-3.5 h-3.5" />}
               </Link><ShareButton path={'/products/'+product.slug} title={product.name}/></div>
-              <h1 className="font-display font-semibold text-3xl sm:text-4xl text-foreground mt-1 leading-tight">
+              <h1 className="market-title text-[30px] sm:text-[40px] text-foreground mt-1 leading-tight">
                 {product.name}
               </h1>
             </div>
@@ -127,10 +127,10 @@ export default async function ProductPage({ params }: Props) {
 
             {/* Price */}
             <div className="flex items-baseline gap-3">
-              <span className="font-semibold text-3xl text-foreground">{formatTZS(product.price)}</span>
+              <span className="font-bold text-[32px] tracking-tight text-[#0758A7] dark:text-sky-300">{formatTZS(product.price,lang)}</span>
               {product.compare_at_price != null && product.compare_at_price > product.price && (
                 <>
-                  <span className="text-muted-foreground line-through text-lg">{formatTZS(product.compare_at_price)}</span>
+                  <span className="text-muted-foreground line-through text-lg">{formatTZS(product.compare_at_price,lang)}</span>
                   <span className="badge-orange">
                     -{Math.round((1 - product.price / product.compare_at_price) * 100)}%
                   </span>
@@ -158,7 +158,7 @@ export default async function ProductPage({ params }: Props) {
               <ContactSellerButtons
                 seller={seller}
                 productName={product.name}
-                priceLabel={formatTZS(product.price)}
+                priceLabel={formatTZS(product.price,lang)}
               />
             )}
 
@@ -172,14 +172,14 @@ export default async function ProductPage({ params }: Props) {
 
             {/* Seller card */}
             {seller && (
-              <div className="rounded-lg border border-border bg-background p-4">
+              <div className="market-surface rounded-[18px] p-4">
                 <p className="text-xs text-muted-foreground font-semibold mb-3 uppercase tracking-wide"><LText k="aboutStore" /></p>
                 <Link href={`/sellers/${seller.store_slug}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
                   {seller.logo_url ? (
                     <Image src={seller.logo_url} alt={seller.store_name} width={48} height={48} unoptimized className="w-12 h-12 rounded-xl object-cover" />
                   ) : (
-                    <div className="w-12 h-12 rounded-xl bg-brand-100 dark:bg-brand-500/20 flex items-center justify-center flex-shrink-0">
-                      <span className="text-brand-700 dark:text-brand-300 font-bold text-xl">{seller.store_name.charAt(0)}</span>
+                    <div className="w-12 h-12 rounded-xl bg-sky-100 dark:bg-sky-900/50 flex items-center justify-center flex-shrink-0">
+                      <span className="text-[#0758A7] dark:text-sky-300 font-bold text-xl">{seller.store_name.charAt(0)}</span>
                     </div>
                   )}
                   <div>
@@ -210,7 +210,7 @@ export default async function ProductPage({ params }: Props) {
 
         <RecentlyViewedRow excludeProductId={product.id} />
       </div>
-    </main>
+    </section>
   )
 }
 

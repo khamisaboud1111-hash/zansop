@@ -20,6 +20,14 @@ import {
   Store,
   Rows2,
   Check,
+  Shirt,
+  Smartphone,
+  Utensils,
+  Leaf,
+  Paintbrush,
+  House,
+  Sparkles,
+  Sprout,
 } from 'lucide-react'
 import { useCartStore, useLangStore } from '@/store'
 import { useWishlist } from '@/hooks/useWishlist'
@@ -37,6 +45,8 @@ import {
 } from '@/components/ui/sheet'
 import ProductCard from '@/components/product/ProductCard'
 import Footer from '@/components/layout/Footer'
+
+const categoryIcons: Record<string, typeof LayoutGrid> = { "": LayoutGrid, spices: Leaf, fashion: Shirt, food: Utensils, crafts: Paintbrush, electronics: Smartphone, home: House, beauty: Sparkles, agriculture: Sprout }
 
 interface Props {
   products: Product[]
@@ -72,13 +82,13 @@ export function HomePageClient({
   const all = [{ slug: '', name_sw: 'Zote', name_en: 'All' }, ...categories]
   return (
     <>
-      <main className="page-container pb-10">
-        <div className="flex items-center justify-between gap-3 pt-3 sm:pt-6">
-          <h1 className="font-display text-[26px] font-extrabold tracking-[-.025em] sm:text-4xl">
+      <section className="page-container pb-10">
+        <div className="flex items-center justify-between gap-3 pt-5 sm:pt-8">
+          <h1 className="market-title text-[30px] sm:text-[42px]">
             {marketplaceCopy(lang,"Discover","Sokoni")}
           </h1>
           <Sheet>
-            <SheetTrigger className="flex min-h-11 min-w-0 items-center gap-1.5 text-sm font-bold text-[#0b6253] dark:text-brand-300">
+            <SheetTrigger className="market-surface flex min-h-11 max-w-[48%] min-w-0 items-center gap-1.5 rounded-[14px] px-3 text-sm font-semibold text-[#0758A7] dark:text-sky-300">
               <MapPin className="size-4 shrink-0" />
               <span className="truncate">{area || 'Zanzibar'}</span>
               <ChevronDown className="size-4 shrink-0" />
@@ -114,32 +124,34 @@ export function HomePageClient({
             </SheetContent>
           </Sheet>
         </div>
-        <div className="mb-2 mt-1 flex items-center gap-2 sm:mb-5 sm:mt-4">
+        <div className="mb-5 mt-4 flex items-center gap-2 sm:mb-7 sm:mt-5">
           <nav
             aria-label={marketplaceCopy(lang,"Categories","Aina za bidhaa")}
-            className="scrollbar-hide flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1"
+            className="scrollbar-hide flex min-w-0 flex-1 items-stretch gap-2.5 overflow-x-auto px-0.5 py-1 sm:gap-3"
           >
-            {all.map((c) => (
+            {all.map((c) => { const Icon=categoryIcons[c.slug] ?? LayoutGrid; return (
               <Link
                 key={c.slug}
                 prefetch={false} href={href(area, c.slug)}
                 aria-current={category === c.slug ? 'page' : undefined}
                 className={cn(
-                  'inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold transition-colors',
+                  'market-sector inline-flex min-h-[66px] min-w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[17px] px-3 py-2 text-xs font-semibold transition-colors sm:min-w-[102px] sm:min-h-[74px]',
                   category === c.slug
-                    ? 'bg-[#09493f] text-white dark:bg-brand-300 dark:text-ink-900'
-                    : 'border border-border bg-card hover:border-primary',
+                    ? 'market-sector-active'
+                    : 'market-surface text-slate-700 dark:text-slate-200 hover:border-sky-400',
                 )}
               >
-                {categoryLabel(c,lang)}
+                <Icon className="size-[23px]" aria-hidden="true"/>
+                <span className="max-w-[110px] text-center leading-tight">{categoryLabel(c,lang)}</span>
               </Link>
-            ))}
+            )})}
           </nav>
           <button
             type="button"
+            aria-pressed={grid}
             aria-label={grid ? (marketplaceCopy(lang,"Show feed","Onyesha machapisho")) : marketplaceCopy(lang,"Show grid","Onyesha gridi")}
             onClick={() => setGrid(!grid)}
-            className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-muted"
+            className="market-surface grid size-11 shrink-0 place-items-center rounded-[15px] text-[#0758A7] dark:text-sky-300 hover:border-sky-400"
           >
             {grid ? <Rows2 className="size-5" /> : <LayoutGrid className="size-5" />}
           </button>
@@ -167,8 +179,8 @@ export function HomePageClient({
           <div
             className={
               grid
-                ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'
-                : 'grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6'
+                ? 'grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4'
+                : 'grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6'
             }
           >
             {products.map((p, i) =>
@@ -198,7 +210,7 @@ export function HomePageClient({
             <ArrowRight className="size-4" />
           </Link>
         </div>
-      </main>
+      </section>
       <Footer />
     </>
   )
@@ -225,13 +237,13 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
     setIndex((i + photos.length) % photos.length)
   }
   return (
-    <article className="min-w-0 overflow-hidden rounded-[22px] border border-black/[.065] bg-card shadow-[0_4px_16px_-12px_rgba(10,59,43,.22)] dark:border-border">
-      <header className="flex items-center gap-1 py-2 pl-3 pr-1.5">
+    <article className="market-surface min-w-0 overflow-hidden rounded-[24px]">
+      <header className="flex items-center gap-1 px-3 py-2.5">
         <Link
           prefetch={false} href={'/sellers/' + seller.store_slug}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5"
         >
-          <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#d9f3e8] font-display text-lg font-extrabold text-[#09493f]">
+          <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky-100 font-sans text-lg font-bold text-[#0758A7] dark:bg-sky-900/60 dark:text-sky-200">
             {seller.logo_url ? (
               <Image src={seller.logo_url} fill sizes="40px" alt="" className="object-cover" />
             ) : (
@@ -241,7 +253,7 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
           <span className="min-w-0">
             <span className="flex items-center gap-1 text-[15px] font-bold leading-5">
               <span className="truncate">{seller.store_name}</span>
-              {seller.national_id_verified && <BadgeCheck className="size-4 shrink-0 text-teal-600" />}
+              {seller.national_id_verified && <BadgeCheck className="size-4 shrink-0 text-sky-600" />}
             </span>
             <span className="block truncate text-xs text-muted-foreground">
               {area || '@' + seller.store_slug}
@@ -250,7 +262,7 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
         </Link>
         <ShareButton path={path} title={p.name} />
       </header>
-      <div className="relative aspect-[6/5] overflow-hidden bg-muted sm:aspect-square">
+      <div className="relative mx-2.5 aspect-[6/5] overflow-hidden rounded-[18px] bg-muted sm:aspect-square">
         <Link prefetch={first ? null : false} href={path} aria-label={p.name} className="absolute inset-0 grid place-items-center">
           {photos[index]?.url && !broken ? (
             <Image
@@ -297,11 +309,11 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
       <div className="p-4">
         <div className="flex items-start justify-between gap-2">
           <Link prefetch={first ? null : false} href={path} className="min-w-0">
-            <h2 className="line-clamp-2 break-words text-lg font-bold leading-tight tracking-tight">
+            <h2 className="line-clamp-2 break-words font-sans text-[18px] font-[650] leading-tight tracking-[-.025em]">
               {p.name}
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-x-2">
-              <span className="text-[19px] font-bold tabular-nums tracking-tight text-[#09493f] dark:text-brand-300">
+              <span className="text-[20px] font-bold tabular-nums tracking-tight text-[#0758A7] dark:text-sky-300">
                 {formatTZS(p.price, lang)}
               </span>
               {Number(p.compare_at_price) > p.price && (
@@ -314,7 +326,7 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
             aria-pressed={isWishlisted}
             disabled={loading}
             onClick={() => toggleWishlist()}
-            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full hover:bg-muted"
+            className="-mr-2 market-surface grid size-11 shrink-0 place-items-center rounded-[15px] text-[#0758A7] dark:text-sky-300 hover:border-sky-400"
           >
             <Heart className={cn('size-6', isWishlisted && 'fill-rose-600 text-rose-600')} />
           </button>
@@ -329,18 +341,18 @@ function Post({ product: p, first }: { product: Product; first: boolean }) {
             disabled={!ready || quantity >= p.stock_quantity}
             aria-label={t('addToCart', lang) + ' · ' + p.name}
             onClick={() => add(p)}
-            className="flex min-h-12 min-w-14 items-center justify-center gap-2 rounded-full border border-border bg-muted px-4 font-bold motion-safe:active:scale-95"
+            className="flex market-surface min-h-12 min-w-14 items-center justify-center gap-2 rounded-[15px] px-4 font-semibold text-[#0758A7] dark:text-sky-300 motion-safe:active:scale-95"
           >
             <ShoppingBag className="size-5" />
             {quantity || '+'}
           </button>
           <button
-            disabled={!ready}
+            disabled={!ready || (!quantity && p.stock_quantity <= 0)}
             onClick={() => {
               if (!quantity) add(p)
               router.push('/checkout?seller=' + encodeURIComponent(p.seller_id))
             }}
-            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#09493f] px-2 text-[15px] font-bold text-white hover:bg-[#07362e] motion-safe:active:scale-[.98]"
+            className="flex market-primary min-h-12 flex-1 items-center justify-center gap-2 rounded-[15px] px-2 text-[15px] font-semibold motion-safe:active:scale-[.98]"
           >
             {quantity ? (marketplaceCopy(lang,"Review order","Kagua agizo")) : marketplaceCopy(lang,"Buy now","Nunua sasa")}
             <ArrowRight className="size-4" />

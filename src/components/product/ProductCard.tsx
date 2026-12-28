@@ -38,10 +38,10 @@ export default function ProductCard({
     compare != null && compare > product.price ? Math.round((1 - product.price / compare) * 100) : 0
   const inStock = product.stock_quantity > 0
   return (
-    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#dfe5dc] bg-card dark:border-border transition-shadow hover:border-primary/50 focus-within:ring-2 focus-within:ring-brand-500/30">
+    <article className="market-surface group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[20px] transition-shadow hover:border-sky-300 focus-within:ring-2 focus-within:ring-sky-500/30">
       <Link
         prefetch={false} href={`/products/${product.slug}`}
-        className="relative block aspect-square overflow-hidden bg-white dark:bg-ink-900"
+        className="relative m-1.5 block aspect-square overflow-hidden rounded-[15px] bg-slate-50 dark:bg-ink-900"
         aria-label={product.name}
       >
         {image && !imageless && !imageError ? (
@@ -59,7 +59,7 @@ export default function ProductCard({
           </div>
         )}
         {discount > 0 && (
-          <span className="absolute left-2 top-2 rounded-lg bg-[#17483c] px-2 py-1 text-xs font-bold text-white">
+          <span className="absolute left-2 top-2 rounded-lg bg-[#0758A7] px-2 py-1 text-xs font-bold text-white">
             −{discount}%
           </span>
         )}
@@ -81,7 +81,7 @@ export default function ProductCard({
         disabled={loading}
         onClick={() => toggleWishlist()}
         className={cn(
-          'absolute right-2 top-2 grid size-10 place-items-center rounded-full border border-border bg-card text-foreground shadow-sm',
+          'absolute right-3 top-3 grid size-10 place-items-center rounded-full border border-white/70 bg-white/90 text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100',
           isWishlisted && 'text-red-600',
         )}
       >
@@ -96,11 +96,11 @@ export default function ProductCard({
           ) : (
             <span className="truncate">{product.seller?.store_name}</span>
           )}
-          {product.seller?.national_id_verified && <BadgeCheck className="size-4 shrink-0 text-teal-700" />}
+          {product.seller?.national_id_verified && <BadgeCheck className="size-4 shrink-0 text-sky-600" />}
         </div>
         <Link
           prefetch={false} href={`/products/${product.slug}`}
-          className="min-h-[2.5rem] font-semibold leading-snug text-foreground hover:text-primary line-clamp-2"
+          className="min-h-[2.5rem] font-sans font-semibold leading-snug text-foreground hover:text-primary line-clamp-2"
         >
           {product.name}
         </Link>
@@ -114,7 +114,7 @@ export default function ProductCard({
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-[15px] font-bold text-foreground sm:text-lg">
+            <div className="text-[15px] font-bold text-[#0758A7] dark:text-sky-300 sm:text-lg">
               {formatTZS(product.price, lang)}
             </div>
             {discount > 0 && (
@@ -137,7 +137,7 @@ export default function ProductCard({
               if (timeout.current) clearTimeout(timeout.current)
               timeout.current = setTimeout(() => setAdded(false), 1100)
             }}
-            className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#17483c] text-white transition-transform motion-safe:active:scale-95 hover:bg-[#103c31] disabled:bg-muted disabled:text-muted-foreground"
+            className="market-primary grid size-11 shrink-0 place-items-center rounded-[13px] transition-transform motion-safe:active:scale-95 disabled:opacity-50"
           >
             {added ? (
               <Check className="size-5 motion-safe:animate-in motion-safe:zoom-in-75" />

@@ -1,13 +1,15 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import WelcomePage from './page'
 
 const { language } = vi.hoisted(() => ({ language: { value: 'sw' } }))
 vi.mock('@/store', () => ({ useLangStore: (select: (s: { lang: string }) => unknown) => select({ lang: language.value }) }))
 vi.mock('@/components/layout/LanguageSwitcher', () => ({ default: () => null }))
+vi.mock('@/lib/supabase/client', () => ({createClient: () => ({auth:{}})}))
 
 describe('welcome account access', () => {
-  it('shows the brand and direct account choices in Kiswahili', () => {
+  it('shows the logo and mounts the real Kiswahili account form', async () => {
+    language.value='sw'
     render(<WelcomePage />)
     const logo = screen.getByRole('img', { name: 'Zanshop' })
     expect(logo).toBeVisible()
@@ -16,23 +18,23 @@ describe('welcome account access', () => {
     expect(logo.querySelectorAll('.brand-wordmark path')).toHaveLength(7)
     expect(screen.getByRole('link', { name: 'Ingia' })).toHaveAttribute('href', '/onboarding?mode=signin')
     expect(screen.getByRole('link', { name: 'Fungua akaunti' })).toHaveAttribute('href', '/onboarding?mode=signup')
-    expect(screen.getByRole('link', { name: 'Vinjari bila akaunti' })).toHaveAttribute('href', '/?browse=1')
-  })
-
-  it('supports the English account choices', () => {
-    language.value = 'en'
-    render(<WelcomePage />)
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/onboarding?mode=signin')
-    expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/onboarding?mode=signup')
+    expect(screen.getByRole('link', { name: 'Endelea bila akaunti' })).toHaveAttribute('href', '/?browse=1')
+    await waitFor(()=>expect(screen.getByLabelText('Barua pepe')).toBeEnabled())
+    expect(screen.getByLabelText('Nywila',{exact:true})).toBeEnabled()
+    expect(screen.getByRole('button',{name:'Ingia'})).toBeEnabled()
+    expect(screen.getByRole('link',{name:'Umesahau nywila?'})).toHaveAttribute('href','/forgot-password')
   })
   it.each([
-    ['fr','Se connecter','Créer un compte','Parcourir sans compte'],
-    ['ar','تسجيل الدخول','إنشاء حساب','تصفح دون حساب'],
-  ])('localizes the %s welcome choices without changing their destinations',(lang,signin,signup,guest)=>{
+    ['en','Sign in','Create account','Continue as a guest','Welcome back.'],
+    ['fr','Se connecter','Créer un compte','Continuer sans compte','Bon retour.'],
+    ['ar','تسجيل الدخول','إنشاء حساب','المتابعة دون حساب','مرحبًا بعودتك.'],
+  ])('localizes the %s actual login without changing destinations',(lang,signin,signup,guest,heading)=>{
     language.value=lang
     render(<WelcomePage />)
+    expect(screen.getByRole('heading',{name:heading})).toBeInTheDocument()
     expect(screen.getByRole('link',{name:signin})).toHaveAttribute('href','/onboarding?mode=signin')
-    expect(screen.getByRole('link',{name:signup})).toHaveAttribute('href','/onboarding?mode=signup')
+    expect(screen.getByRole('button',{name:signin})).toBeEnabled()
+    for(const link of screen.getAllByRole('link',{name:signup})) expect(link).toHaveAttribute('href','/onboarding?mode=signup')
     expect(screen.getByRole('link',{name:guest})).toHaveAttribute('href','/?browse=1')
   })
 })
