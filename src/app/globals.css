@@ -368,7 +368,7 @@ html:not([data-hydrated]) [data-reveal] {
 /* Welcome only: lift the bag, ride A to B, confirm delivery, then rise.
    Direct login/deep links remain immediate; no timers or animation library. */
 .welcome-shell {
-  --welcome-stage-height: clamp(200px, 29svh, 246px);
+  --welcome-stage-height: clamp(216px, 31svh, 266px);
   --welcome-lift: 600ms;
   --welcome-ride: 1450ms;
   --welcome-arrival: calc(var(--welcome-lift) + var(--welcome-ride));
@@ -399,15 +399,24 @@ html:not([data-hydrated]) [data-reveal] {
   font-family: var(--font-display), system-ui, sans-serif;
 }
 /* Final pose is also the static reduced-motion / no-animation state. */
-.journey-rider { transform: translateX(240px); }
+.journey-rider { transform: translate(334px,112px); }
 .journey-bag { transform: translate(0,0); }
 .journey-wheel, .journey-arrival { transform-box: fill-box; transform-origin: center; }
 @keyframes journey-lift {
-  0% { transform: translate(-54px,74px) rotate(-8deg); }
-  66% { transform: translate(-4px,-9px) rotate(7deg); }
+  0% { transform: translate(-25px,24px) rotate(-8deg); }
+  66% { transform: translate(-4px,-6px) rotate(7deg); }
   100% { transform: translate(0,0) rotate(0); }
 }
-@keyframes journey-ride { from { transform: translateX(0); } to { transform: translateX(240px); } }
+/* Waypoints share the exact coordinates and proportional distances of the map route.
+   A continuous linear interpolation keeps the scooter aligned with the drawn progress. */
+@keyframes journey-ride {
+  0% { transform: translate(68px,190px); }
+  19% { transform: translate(126px,190px); }
+  33.4% { transform: translate(150px,153px); }
+  52.3% { transform: translate(208px,153px); }
+  68.7% { transform: translate(238px,112px); }
+  100% { transform: translate(334px,112px); }
+}
 @keyframes journey-wheel-turn { from { transform: rotate(0); } to { transform: rotate(720deg); } }
 @keyframes journey-route { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes journey-arrived {
@@ -434,9 +443,9 @@ html:not([data-hydrated]) [data-reveal] {
 @media (prefers-reduced-motion: no-preference) {
   .welcome-brand { animation: welcome-logo-dock var(--welcome-dock) cubic-bezier(.16,1,.3,1) var(--welcome-reveal) both; }
   .journey-bag { animation: journey-lift var(--welcome-lift) cubic-bezier(.22,.74,.25,1) both; transform-box: fill-box; transform-origin: center; }
-  .journey-rider { animation: journey-ride var(--welcome-ride) cubic-bezier(.42,0,.34,1) var(--welcome-lift) both; }
-  .journey-wheel { animation: journey-wheel-turn var(--welcome-ride) cubic-bezier(.42,0,.34,1) var(--welcome-lift) both; }
-  .journey-progress { animation: journey-route var(--welcome-ride) cubic-bezier(.42,0,.34,1) var(--welcome-lift) both; }
+  .journey-rider { animation: journey-ride var(--welcome-ride) linear var(--welcome-lift) both; }
+  .journey-wheel { animation: journey-wheel-turn var(--welcome-ride) linear var(--welcome-lift) both; }
+  .journey-progress { animation: journey-route var(--welcome-ride) linear var(--welcome-lift) both; }
   .journey-arrival { animation: journey-arrived 240ms cubic-bezier(.2,.8,.2,1) var(--welcome-arrival) both; }
   .journey-tick { animation: journey-check 200ms ease-out calc(var(--welcome-arrival) + 110ms) both; }
   .welcome-actions { animation: welcome-form-rise var(--welcome-dock) cubic-bezier(.16,1,.3,1) var(--welcome-reveal) both; }
