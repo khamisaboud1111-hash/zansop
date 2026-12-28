@@ -16,6 +16,7 @@ describe('welcome account access', () => {
     expect(screen.queryByText(/Zanzibar · Tanzania/i)).not.toBeInTheDocument()
     expect(logo).toHaveAttribute('viewBox', '0 0 236 154')
     expect(logo.querySelectorAll('.brand-wordmark path')).toHaveLength(7)
+    expect(logo.querySelector('.brand-bag-turn')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ingia' })).toHaveAttribute('href', '/onboarding?mode=signin')
     expect(screen.getByRole('link', { name: 'Fungua akaunti' })).toHaveAttribute('href', '/onboarding?mode=signup')
     expect(screen.getByRole('link', { name: 'Endelea bila akaunti' })).toHaveAttribute('href', '/?browse=1')

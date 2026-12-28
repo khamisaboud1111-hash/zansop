@@ -374,6 +374,8 @@ html:not([data-hydrated]) [data-reveal] {
   --welcome-hold: 2000ms;
   --welcome-reveal: calc(var(--welcome-intro-in) + var(--welcome-hold));
   --welcome-dock: 420ms;
+  --welcome-spin-delay: calc(var(--welcome-intro-in) + 80ms);
+  --welcome-spin-duration: calc(var(--welcome-hold) - 240ms);
   --welcome-center-x: 0px;
   --welcome-center-y: calc(50svh - var(--welcome-stage-height) / 2);
   --welcome-hero-scale: 1.35;
@@ -398,6 +400,12 @@ html:not([data-hydrated]) [data-reveal] {
   from { transform: translate3d(var(--welcome-center-x),var(--welcome-center-y),0) scale(var(--welcome-hero-scale)); }
   to { transform: translate3d(0,0,0) scale(1); }
 }
+/* Turn only the bag, not the wordmark or the positioning group. The full
+   turn finishes before the login sheet begins to enter. */
+@keyframes welcome-bag-turn {
+  from { transform: perspective(240px) rotateY(0deg); }
+  to { transform: perspective(240px) rotateY(360deg); }
+}
 @keyframes welcome-form-rise {
   from { opacity: 0; visibility: hidden; transform: translate3d(0,100%,0); }
   1% { visibility: visible; }
@@ -413,13 +421,19 @@ html:not([data-hydrated]) [data-reveal] {
     animation: welcome-logo-slide var(--welcome-intro-in) cubic-bezier(.16,1,.3,1) both,
       welcome-logo-dock var(--welcome-dock) cubic-bezier(.16,1,.3,1) var(--welcome-reveal) forwards;
   }
+  .welcome-brand .brand-bag-turn {
+    transform-box: fill-box;
+    transform-origin: center;
+    backface-visibility: visible;
+    animation: welcome-bag-turn var(--welcome-spin-duration) cubic-bezier(.38,.12,.25,1) var(--welcome-spin-delay) both;
+  }
   .welcome-brand .brand-arrival .brand-handle,
   .welcome-brand .brand-arrival .brand-wordmark { animation: none; }
   .welcome-actions { animation: welcome-form-rise var(--welcome-dock) cubic-bezier(.16,1,.3,1) var(--welcome-reveal) both; }
   .welcome-actions:focus-within { animation: none; visibility: visible; opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .welcome-brand, .welcome-actions { animation: none; transform: none; visibility: visible; opacity: 1; }
+  .welcome-brand, .welcome-actions, .welcome-brand .brand-bag-turn { animation: none; transform: none; visibility: visible; opacity: 1; }
 }
 
 /* Account access: lightweight, high-contrast blue glass brand stage. */

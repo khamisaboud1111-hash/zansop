@@ -10,6 +10,10 @@ describe('Zanshop brand lockup', () => {
     expect(container.querySelectorAll('.brand-wordmark path')).toHaveLength(7)
     expect(container.querySelector('.brand-handle')).not.toBeNull()
     expect(container.querySelector('.brand-z')).toBeNull()
+    const rotatingBag = container.querySelector('.brand-bag-turn')
+    expect(rotatingBag?.querySelector('.brand-icon-bg')).not.toBeNull()
+    expect(rotatingBag?.querySelector('.brand-handle')).not.toBeNull()
+    expect(rotatingBag?.querySelector('.brand-wordmark')).toBeNull()
   })
   it('isolates the glass gradient IDs when two animated brand marks coexist', () => {
     const { container } = render(<><BrandLogo animated/><BrandLogo animated/></>)

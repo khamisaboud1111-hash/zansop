@@ -26,6 +26,7 @@ export function AnimatedBrandLogo({ className, layout = 'horizontal' }: {
 <linearGradient id={gradientId+"-handle"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#F8FDFF"/><stop offset=".62" stopColor="#D7F0FF"/><stop offset="1" stopColor="#77BCF9"/></linearGradient>
 </defs>
       <g transform={stacked ? "translate(76 2) scale(1.3125)" : undefined}>
+        <g className="brand-bag-turn">
         <g className="brand-icon-bg">
 <path d="M13 18H51Q54 18 54.7 21L59 53Q60 61 52 61H12Q4 61 5 53L9.3 21Q10 18 13 18Z" fill={paint("base")} stroke={paint("rim")} strokeWidth="1.2"/>
 <path d="M14 19.5H50Q53 19.5 53.5 23L54.8 33C38 27 22 34 8.7 43L10.9 23Q11.3 19.5 14 19.5Z" fill={paint("shine")}/>
@@ -37,7 +38,7 @@ export function AnimatedBrandLogo({ className, layout = 'horizontal' }: {
 <path d="M22 24V14C22 7.4 26.1 3.5 32 3.5S42 7.4 42 14V24" stroke="#1462B1" strokeWidth="5.3"/>
 <path d="M22 24V14C22 7.4 26.1 3.5 32 3.5S42 7.4 42 14V24" stroke={paint("handle")} strokeWidth="3.25"/>
 </g>
-
+        </g>
       </g>
       <g transform={stacked ? "translate(-72 87)" : undefined}>
         <g className={cn("brand-wordmark", stacked ? "fill-[#B9E4FA]" : "fill-[#075985] dark:fill-[#BAE6FD]")}>
