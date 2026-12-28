@@ -6,9 +6,9 @@ import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { cn } from '@/utils'
 
-export const actionClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-[0.99]'
-export const secondaryClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:opacity-50'
-const fieldClass = 'min-h-12 w-full rounded-xl border border-border bg-background px-3.5 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:opacity-60'
+export const actionClass = 'inline-flex min-h-[54px] items-center justify-center gap-2 rounded-[14px] bg-[#0758A7] px-5 py-3 text-[15px] font-semibold text-white shadow-[0_5px_14px_rgba(7,88,167,.16)] transition-colors hover:bg-[#064580] dark:bg-[#76C9FF] dark:text-[#062244] dark:hover:bg-[#A5DFFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-[0.99]'
+export const secondaryClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-white dark:bg-[#101F32] px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 disabled:opacity-50'
+const fieldClass = 'min-h-[54px] w-full rounded-[14px] border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-slate-700 dark:bg-[#101F32] text-base text-foreground outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-sky-600 focus:ring-2 focus:ring-sky-600/20 disabled:opacity-60'
 
 export function AuthField({ label, id, error, hint, trailing, className, ...props }: InputHTMLAttributes<HTMLInputElement> & {
   label: string; id: string; error?: string; hint?: string; trailing?: ReactNode;
@@ -28,7 +28,7 @@ export function PasswordField({ label, id, lang, error, hint, ...props }: InputH
     <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
     <div className="relative">
       <input {...props} id={id} type={visible ? 'text' : 'password'} aria-invalid={!!error} aria-describedby={error ? id+'-error' : hint ? id+'-hint' : undefined} className={cn(fieldClass, 'pe-14', error && 'border-red-500')}/>
-      <button type="button" onClick={()=>setVisible(x=>!x)} className="absolute end-0 top-0 grid size-12 place-items-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 rounded-lg" aria-label={visible ? (authT(lang,'hidePassword')) : (authT(lang,'showPassword'))} aria-pressed={visible} disabled={props.disabled}>{visible ? <EyeOff className="size-5" aria-hidden/> : <Eye className="size-5" aria-hidden/>}</button>
+      <button type="button" onClick={()=>setVisible(x=>!x)} className="absolute end-0 top-0 grid h-[54px] w-12 place-items-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 rounded-lg" aria-label={visible ? (authT(lang,'hidePassword')) : (authT(lang,'showPassword'))} aria-pressed={visible} disabled={props.disabled}>{visible ? <EyeOff className="size-5" aria-hidden/> : <Eye className="size-5" aria-hidden/>}</button>
     </div>
     {error ? <p role="alert" id={id+'-error'} className="mt-1.5 text-sm text-red-700 dark:text-red-300">{error}</p> : hint && <p id={id+'-hint'} className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
   </div>

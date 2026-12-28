@@ -1,33 +1,53 @@
 'use client'
 
 import { authT } from '@/i18n/auth-copy'
-import Link from 'next/link'
-import Image from 'next/image'
-import { ArrowLeft, MapPin } from 'lucide-react'
+import { ArrowLeft, ShoppingBag, Store, Bike } from 'lucide-react'
 import { BrandLogo } from '@/components/ui/BrandLogo'
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher'
 import { useLangStore } from '@/store'
 
 export default function OnboardingShell({children}: {children: React.ReactNode}) {
   const lang = useLangStore(s=>s.lang)
-  return <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
-    <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-8 sm:py-6">
-      <BrandLogo href="/" variant="wordmark" size="md" className="min-h-11"/>
-      <div className="flex items-center gap-2 sm:gap-5">
-        <Link href="/search" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden/><span>{authT(lang,'backToShop')}</span></Link>
-        <LanguageSwitcher variant="icon"/>
+  return (
+    <div className="auth-shell min-h-[100dvh] bg-white text-slate-950 dark:bg-[#081323] dark:text-slate-50 lg:grid lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1fr)]">
+      {/* A CSS-only blue glass stage. No hero photograph or animation download. */}
+      <aside className="auth-brand-stage relative isolate hidden min-h-[100dvh] overflow-hidden px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between xl:px-16">
+        <div className="auth-orbit auth-orbit-one" aria-hidden="true"/>
+        <div className="auth-orbit auth-orbit-two" aria-hidden="true"/>
+        <a href="/?browse=1" className="relative z-10 flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/[.07] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/15">
+          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true"/>{authT(lang,'backToShop')}
+        </a>
+        <div className="relative z-10 mx-auto flex w-full max-w-[430px] flex-col items-center py-10 text-center">
+          <div className="auth-glass-icon mb-8">
+            <img src="/dhow.svg" alt="" width="156" height="156" className="h-auto w-[156px] xl:w-[182px]" />
+          </div>
+          <img src="/zanshop-wordmark-blue.svg" alt="Zanshop" width="225" height="61" className="h-auto w-[218px] xl:w-[244px]"/>
+          <p className="mt-8 max-w-[16ch] text-balance font-display text-[clamp(1.5rem,2.5vw,2.25rem)] font-semibold leading-tight tracking-[-.025em] text-white">{authT(lang,'shopCloser')}</p>
+          <p className="mt-3 max-w-[33ch] text-[15px] leading-relaxed text-[#CAE4FA]">{authT(lang,'shopIntro')}</p>
+        </div>
+        <div className="relative z-10 mx-auto grid w-full max-w-[430px] grid-cols-3 gap-2">
+          {([{id:'buyer',icon:ShoppingBag},{id:'seller',icon:Store},{id:'rider',icon:Bike}] as const).map(({id,icon:Icon})=>(
+            <div key={id} className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-white/[.15] bg-white/[.07] px-2 py-3 text-center text-xs font-semibold text-[#D6EBFF]">
+              <Icon className="size-5 text-[#93D9FF]" aria-hidden="true"/><span className="break-words">{authT(lang,id)}</span>
+            </div>
+          ))}
+        </div>
+      </aside>
+      <div className="flex min-w-0 flex-col lg:min-h-[100dvh]">
+        <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-5 py-4 sm:px-10 sm:py-6">
+          <BrandLogo href="/welcome" variant="wordmark" size="md" className="min-h-11 lg:hidden"/>
+          <span className="hidden text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 lg:block">Zanshop</span>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+            <a href="/?browse=1" aria-label={authT(lang,'backToShop')} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/10 lg:hidden"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true"/><span className="hidden sm:inline">{authT(lang,'backToShop')}</span></a>
+            <LanguageSwitcher variant="icon" className="sm:hidden"/>
+            <LanguageSwitcher variant="pill" className="auth-language hidden sm:block"/>
+          </div>
+        </header>
+        <main className="flex min-h-0 flex-1 flex-col justify-center px-5 pb-8 pt-3 sm:px-10 lg:px-12">
+          <section className="mx-auto w-full max-w-[420px]">{children}</section>
+        </main>
+        <footer className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center text-xs text-slate-500 dark:text-slate-400">© {new Date().getFullYear()} Zanshop</footer>
       </div>
-    </header>
-    <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-4 pb-8 pt-2 sm:px-8 lg:grid-cols-[1fr_1fr] lg:px-12 lg:py-10">
-      <section className="relative hidden min-h-[560px] isolate flex-col justify-end overflow-hidden rounded-3xl bg-teal-950 p-9 text-white lg:flex">
-        <Image src="/dddd.webp" alt="" fill priority className="-z-20 object-cover" sizes="45vw"/>
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-teal-950 via-teal-950/75 to-teal-950/10"/>
-        <span className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-white/40 bg-teal-950/50 px-3 py-1 text-xs font-semibold"><MapPin className="size-4" aria-hidden/>{authT(lang,'location')}</span>
-        <p className="max-w-sm font-display text-4xl font-bold leading-tight">{authT(lang,'shopCloser')}</p>
-        <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/90">{authT(lang,'shopIntro')}</p>
-      </section>
-      <section className="mx-auto flex w-full max-w-[460px] flex-col justify-center lg:px-3">{children}</section>
     </div>
-    <footer className="px-4 pb-5 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} Zanshop · {authT(lang,'location')}</footer>
-  </div>
+  )
 }

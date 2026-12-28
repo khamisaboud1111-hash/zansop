@@ -10,6 +10,15 @@ describe('Zanshop brand lockup', () => {
     expect(container.querySelectorAll('.brand-wordmark path')).toHaveLength(7)
     expect(container.querySelector('.brand-sun')).not.toBeNull()
   })
+  it('isolates the glass gradient IDs when two animated brand marks coexist', () => {
+    const { container } = render(<><BrandLogo animated/><BrandLogo animated/></>)
+    const paints = [...container.querySelectorAll('linearGradient')].map(gradient => gradient.id)
+    expect(paints).toHaveLength(12)
+    expect(new Set(paints).size).toBe(paints.length)
+    for (const rect of container.querySelectorAll('.brand-icon-bg')) {
+      expect(paints).toContain(rect.getAttribute('fill')?.slice(5, -1))
+    }
+  })
   it('keeps the ordinary logo static off the landing pages', () => {
     const { container } = render(<BrandLogo href="/" />)
     expect(container.querySelector('.brand-arrival')).toBeNull()

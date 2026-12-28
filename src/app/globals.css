@@ -447,3 +447,33 @@ html:not([data-hydrated]) [data-reveal] {
     .welcome-brand { animation-name: welcome-brand-settle-wide; }
   }
 }
+
+/* Account access: lightweight, high-contrast blue glass brand stage. */
+.auth-brand-stage {
+  background:
+    radial-gradient(ellipse at 49% 38%, rgba(54,151,232,.52) 0, rgba(21,92,154,.4) 25%, transparent 56%),
+    linear-gradient(145deg,#102d51 0%,#071a32 52%,#051327 100%);
+}
+.auth-orbit {
+  position: absolute;
+  z-index: -1;
+  inset-inline-start: 50%;
+  top: 42%;
+  width: min(62vw,680px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(147,217,255,.15);
+  transform: translate(-50%,-50%);
+  pointer-events: none;
+}
+[dir="rtl"] .auth-orbit { transform: translate(50%,-50%); }
+.auth-orbit-two { width: min(46vw,490px); box-shadow: 0 0 60px rgba(80,166,252,.07) inset; }
+.auth-glass-icon {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 19px 32px rgba(0,0,0,.24));
+}
+.auth-language { min-width: 106px; max-width: 150px; }
+@media (max-width: 420px) {
+  .auth-language { min-width: 82px; max-width: 122px; }
+}

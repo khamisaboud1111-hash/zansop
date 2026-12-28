@@ -109,14 +109,14 @@ export function SimplifiedOnboarding({ initialRole = 'buyer', redirect }: {initi
 
   const signIn=onboardingHref('signin',{redirect,role})
   if(verifiedEmailPending) return <div className="space-y-5">
-    <div className="grid size-14 place-items-center rounded-2xl bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-200"><MailCheck aria-hidden className="size-7"/></div>
+    <div className="grid size-14 place-items-center rounded-2xl bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200"><MailCheck aria-hidden className="size-7"/></div>
     <h1 ref={stepHeading} tabIndex={-1} className="text-3xl font-semibold focus:outline-none">{authT(lang,'checkEmail')}</h1>
     <p className="text-sm text-muted-foreground">{authT(lang,'verifyPrefix')} <strong className="break-all text-foreground">{email.trim().toLowerCase()}</strong> {authT(lang,'verifySuffix')}</p>
     <Link href={signIn} className={secondaryClass+' w-full'}>{authT(lang,'alreadyVerified')} <ArrowRight className="size-4 rtl:rotate-180" aria-hidden/></Link>
     <div className="rounded-xl border border-border bg-card p-4">
       <p className="text-sm text-muted-foreground">{authT(lang,'spamFolder')}</p>
-      <button type="button" disabled={loading} onClick={resend} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 dark:text-teal-300 hover:underline disabled:opacity-50">{loading?(authT(lang,'sending')):(authT(lang,'resendConfirmation'))}</button>
-      {resendMessage&&<p role="status" className="text-sm text-teal-700 dark:text-teal-300">{resendMessage && authT(lang,resendMessage)}</p>}
+      <button type="button" disabled={loading} onClick={resend} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#0758A7] dark:text-[#9AD9FF] hover:underline disabled:opacity-50">{loading?(authT(lang,'sending')):(authT(lang,'resendConfirmation'))}</button>
+      {resendMessage&&<p role="status" className="text-sm text-[#0758A7] dark:text-[#9AD9FF]">{resendMessage && authT(lang,resendMessage)}</p>}
       {problem&&<InlineAuthError>{problem && authT(lang,problem)}</InlineAuthError>}
     </div>
   </div>
@@ -124,10 +124,10 @@ export function SimplifiedOnboarding({ initialRole = 'buyer', redirect }: {initi
   return <div>
     <div className="mb-6">
       <div role="progressbar" aria-label={authT(lang,'registrationProgress')} aria-valuemin={1} aria-valuemax={3} aria-valuenow={step} className="mb-3 flex gap-1.5">
-        {[1,2,3].map(n=><span key={n} className={cn('h-1.5 flex-1 rounded-full motion-safe:transition-colors',n<=step?'bg-teal-700 dark:bg-teal-400':'bg-muted')}/>)}
+        {[1,2,3].map(n=><span key={n} className={cn('h-1.5 flex-1 rounded-full motion-safe:transition-colors',n<=step?'bg-[#0758A7] dark:bg-sky-400':'bg-muted')}/>)}
       </div>
       <p className="mb-2 text-xs font-medium text-muted-foreground">{authT(lang,'step')} {step}/3 · {titles[step-1]}</p>
-      <h1 ref={stepHeading} tabIndex={-1} className="text-[1.9rem] font-semibold tracking-tight focus:outline-none sm:text-[2.25rem]">
+      <h1 ref={stepHeading} tabIndex={-1} className="font-sans text-[clamp(2rem,5vw,2.55rem)] font-[680] leading-[1.12] tracking-[-.045em] focus:outline-none">
         {step===1?(authT(lang,'getStarted')):step===2?(authT(lang,'tellUs')):(authT(lang,'secureAccount'))}
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">{step===1?(authT(lang,'chooseHow')):step===2?(authT(lang,'useRealDetails')):(authT(lang,'chooseUniquePassword'))}</p>
@@ -136,11 +136,11 @@ export function SimplifiedOnboarding({ initialRole = 'buyer', redirect }: {initi
       <fieldset className="space-y-2.5" aria-label={titles[0]}>
         {ROLES.map(r=>{
           const Icon=r.icon;const selected=role===r.id
-          return <label key={r.id} className={cn('flex min-h-[76px] cursor-pointer items-center gap-3 rounded-2xl border bg-card p-3.5 transition-colors focus-within:ring-2 focus-within:ring-teal-600', selected?'border-teal-600 bg-teal-50 dark:bg-teal-950/40':'border-border hover:border-teal-600/50')}>
+          return <label key={r.id} className={cn('flex min-h-[76px] cursor-pointer items-center gap-3 rounded-2xl border bg-card p-3.5 transition-colors focus-within:ring-2 focus-within:ring-sky-600', selected?'border-sky-500 bg-sky-50 dark:bg-sky-950/40':'border-border hover:border-sky-600/50')}>
             <input type="radio" name="accountRole" value={r.id} checked={selected} onChange={()=>setRole(r.id)} className="sr-only"/>
-            <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl',selected?'bg-teal-700 text-white':'bg-muted text-muted-foreground')}><Icon className="size-5" aria-hidden/></span>
+            <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl',selected?'bg-[#0758A7] text-white':'bg-muted text-muted-foreground')}><Icon className="size-5" aria-hidden/></span>
             <span className="flex-1"><span className="block font-semibold text-foreground">{authT(lang,r.id)}</span><span className="block text-xs leading-relaxed text-muted-foreground">{authT(lang,`${r.id}Desc`)}</span></span>
-            <span className={cn('grid size-5 shrink-0 place-items-center rounded-full border',selected?'border-teal-700 bg-teal-700 text-white':'border-muted-foreground/50')}>{selected&&<Check className="size-3.5" aria-hidden/>}</span>
+            <span className={cn('grid size-5 shrink-0 place-items-center rounded-full border',selected?'border-[#0758A7] bg-[#0758A7] text-white':'border-muted-foreground/50')}>{selected&&<Check className="size-3.5" aria-hidden/>}</span>
           </label>
         })}
       </fieldset>
@@ -158,6 +158,6 @@ export function SimplifiedOnboarding({ initialRole = 'buyer', redirect }: {initi
       <p className="text-xs leading-relaxed text-muted-foreground">{authT(lang,'termsPrefix')} <Link href="/terms" target="_blank" className="font-medium underline">{authT(lang,'terms')}</Link> {authT(lang,'and')} <Link href="/privacy" target="_blank" className="font-medium underline">{authT(lang,'privacy')}</Link></p>
       <div className="flex gap-3 pt-1"><button type="button" onClick={()=>setStep(2)} disabled={loading} className={secondaryClass}><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden/>{authT(lang,'back')}</button><AuthAction type="submit" loading={loading}>{loading?(authT(lang,'creating')):(authT(lang,'createAccount'))}</AuthAction></div>
     </form>}
-    <p className="mt-6 text-center text-sm text-muted-foreground">{authT(lang,'alreadyHaveAccount')} <Link href={signIn} className="font-semibold text-teal-700 dark:text-teal-300 hover:underline">{authT(lang,'signIn')}</Link></p>
+    <p className="mt-6 text-center text-sm text-muted-foreground">{authT(lang,'alreadyHaveAccount')} <Link href={signIn} className="font-semibold text-[#0758A7] dark:text-[#9AD9FF] hover:underline">{authT(lang,'signIn')}</Link></p>
   </div>
 }

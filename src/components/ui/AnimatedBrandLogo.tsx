@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { cn } from '@/utils'
 
 // The outlined Manrope wordmark and dhow paths match the original brand SVGs.
@@ -6,6 +7,8 @@ export function AnimatedBrandLogo({ className, layout = 'horizontal' }: {
   layout?: 'horizontal' | 'stacked'
 }) {
   const stacked = layout === 'stacked'
+  const gradientId = useId().replace(/:/g, '')
+  const paint = (name: string) => `url(#${gradientId}-${name})`
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -16,12 +19,22 @@ export function AnimatedBrandLogo({ className, layout = 'horizontal' }: {
       aria-label="Zanshop"
       className={cn('brand-arrival w-auto shrink-0', stacked && 'brand-launch', className)}
     >
+      <defs>
+<linearGradient id={gradientId+"-base"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#8BE9FF"/><stop offset=".32" stopColor="#2587CD"/><stop offset=".73" stopColor="#104C9F"/><stop offset="1" stopColor="#06254F"/></linearGradient>
+<linearGradient id={gradientId+"-rim"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#EAFBFF"/><stop offset=".45" stopColor="#9BE4FF" stopOpacity=".7"/><stop offset="1" stopColor="#2A8AE7" stopOpacity=".35"/></linearGradient>
+<linearGradient id={gradientId+"-shine"} x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#FFFFFF" stopOpacity=".53"/><stop offset="1" stopColor="#FFFFFF" stopOpacity="0"/></linearGradient>
+<linearGradient id={gradientId+"-sail"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#FFFFFF"/><stop offset=".5" stopColor="#C7F3FF"/><stop offset="1" stopColor="#6EC7FF"/></linearGradient>
+<linearGradient id={gradientId+"-far"} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#BAF5FF"/><stop offset="1" stopColor="#4AA7F7"/></linearGradient>
+<linearGradient id={gradientId+"-hull"} x1="0" y1="0" x2=".4" y2="1"><stop stopColor="#F5FEFF"/><stop offset="1" stopColor="#6ED7FF"/></linearGradient>
+</defs>
       <g transform={stacked ? "translate(76 2) scale(1.3125)" : undefined}>
-        <rect className="brand-icon-bg" width="64" height="64" rx="18" fill="#09493F" />
-        <circle cx="18" cy="20" r="6" fill="#FFAA69" className="brand-sun" />
-        <path d="M39 8 15 39Q26 35 38 40Q32 25 39 8Z" fill="#FFF9EB" className="brand-sail" />
-        <path d="M41 17Q38 30 42 40L54 36Z" fill="#59E2BE" className="brand-sail-far" />
-        <path d="M9 43Q20 40 32 44T55 42Q48 56 31 54Q15 53 9 43Z" fill="#FFF9EB" className="brand-hull" />
+        <rect className="brand-icon-bg" x=".75" y=".75" width="62.5" height="62.5" rx="17.25" fill={paint("base")} stroke={paint("rim")} strokeWidth="1.5"/>
+<path d="M18 2H46Q62 2 62 18V21Q36 11 2 31V18Q2 2 18 2Z" fill={paint("shine")}/>
+<path d="M5 45Q5 59 18 59H46Q59 59 59 45" fill="none" stroke="#B1EEFF" strokeOpacity=".36" strokeWidth=".8"/>
+<circle cx="18" cy="20" r="6" fill="#DDF9FF" className="brand-sun" stroke="#F4FDFF" strokeWidth=".6"/>
+<path d="M39 8 15 39Q26 35 38 40Q32 25 39 8Z" fill={paint("sail")} className="brand-sail" stroke="#F5FDFF" strokeWidth=".5" strokeLinejoin="round"/>
+<path d="M41 17Q38 30 42 40L54 36Z" fill={paint("far")} className="brand-sail-far" stroke="#D4F5FF" strokeWidth=".5" strokeLinejoin="round"/>
+<path d="M9 43Q20 40 32 44T55 42Q48 56 31 54Q15 53 9 43Z" fill={paint("hull")} className="brand-hull" stroke="#D4F5FF" strokeWidth=".5"/>
       </g>
       <g transform={stacked ? "translate(-72 87)" : undefined}>
         <g className={cn("brand-wordmark", stacked ? "fill-[#B9E4FA]" : "fill-[#075985] dark:fill-[#BAE6FD]")}>

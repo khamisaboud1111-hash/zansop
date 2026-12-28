@@ -13,7 +13,7 @@ export default function WelcomePage() {
   const lang = useLangStore(s => s.lang)
 
   return (
-    <section className="welcome-shell relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#10384A] lg:grid lg:grid-cols-2">
+    <section className="welcome-shell relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-[#102D51] lg:grid lg:grid-cols-2">
       <header className="welcome-language absolute inset-x-0 top-0 z-20 flex justify-end px-5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 sm:pt-6">
         <LanguageSwitcher variant="icon" />
       </header>
@@ -38,7 +38,7 @@ export default function WelcomePage() {
           </p>
 
           <div className="mt-8 grid gap-3">
-            <Link href={onboardingHref('signin')} className="group flex min-h-14 items-center justify-between rounded-2xl bg-[#09493F] px-5 py-3.5 font-semibold text-white transition-colors hover:bg-[#073a33] dark:bg-[#83E1C5] dark:text-[#092F29] dark:hover:bg-[#A3EBD7]">
+            <Link href={onboardingHref('signin')} className="group flex min-h-14 items-center justify-between rounded-2xl bg-[#0758A7] px-5 py-3.5 font-semibold text-white transition-colors hover:bg-[#064580] dark:bg-[#76C9FF] dark:text-[#062244] dark:hover:bg-[#A5DFFF]">
               <span>{authT(lang,'signIn')}</span>
               <ArrowRight aria-hidden className="size-5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
             </Link>
