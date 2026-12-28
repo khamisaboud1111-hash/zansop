@@ -1,12 +1,12 @@
 'use client'
 
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher'
-import { AnimatedBrandLogo } from '@/components/ui/AnimatedBrandLogo'
+import DeliveryJourney from './DeliveryJourney'
 import OnboardingCard from '@/components/onboarding/OnboardingCard'
 
 /**
  * The intro runs only on the public welcome route. The actual form is already
- * mounted and hydrated while the logo holds; direct /login and checkout
+ * mounted and hydrated while the delivery story plays; direct /login and checkout
  * redirects still open immediately.
  */
 export default function WelcomePage() {
@@ -16,7 +16,7 @@ export default function WelcomePage() {
         <div aria-hidden="true" className="welcome-orbit"/>
         <div aria-hidden="true" className="welcome-orbit welcome-orbit-inner"/>
         <div className="welcome-brand relative flex w-full flex-col items-center text-center">
-          <AnimatedBrandLogo layout="stacked" className="h-auto w-[158px] max-w-full sm:w-[196px] lg:w-[clamp(236px,23vw,290px)]" />
+          <DeliveryJourney />
         </div>
       </div>
       <div className="welcome-actions relative z-10 flex min-w-0 flex-1 flex-col rounded-t-[30px] bg-white text-slate-950 dark:bg-[#081323] dark:text-slate-50 lg:min-h-[100svh] lg:rounded-none">
